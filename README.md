@@ -149,6 +149,8 @@ docs/
 
 多半是清理软件删掉了目录联接。再运行一次 `.\一键启动.bat 迁移缓存到其他盘`，或安装 `登录自愈 -Install` 让系统在登录时自动修复。
 
+**Q：提示「此脚本未进行数字签名」无法运行？**  不是安全问题，是 Windows 对从网上下载的脚本的默认限制。两种处理：① 双击同目录的 `一键启动.bat`（已内置绕过执行策略）；② 右键下载的压缩包 → 属性 → 勾选「解除锁定」，或解压后对文件夹执行 `Unblock-File`。如需正式数字签名（商业分发），可用自己的 Authenticode 代码签名证书对脚本签名。
+
 ## 来源
 
 - 视频：[BV1C714zyEs7](https://www.bilibili.com/video/BV1C714zyEs7/)、[BV1xv1Nz9Ewf](https://www.bilibili.com/video/BV1xv1Nz9Ewf)、[BV1js11zXEBd](https://www.bilibili.com/video/BV1js11zXEBd)

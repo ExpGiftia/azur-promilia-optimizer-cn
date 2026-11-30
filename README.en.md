@@ -50,6 +50,9 @@ For cache restoration, review the junctions and logon repair tasks, then type `Y
 - Windows 10 / 11, PowerShell 5.1 (UTF-8 with BOM scripts). Admin only for `系统设置`.
 - Windows 11: on Modern Standby (S0) laptops the High performance plan may be missing — the scripts fall back automatically; if it still fails, set Settings > System > Power mode to "Best performance".
 
+**Q: PowerShell says the scripts are "not digitally signed" and refuses to run?**
+That is a default Windows restriction for scripts downloaded from the internet, not a security problem. Either double-click `一键启动.bat` (it bypasses the execution policy), or right-click the zip > Properties > Unblock, or run `Unblock-File` on the extracted folder. For a formal digital signature (commercial distribution) you can sign the scripts with your own Authenticode code-signing certificate.
+
 Dual license: the **code** (`.ps1` / `.psm1`) is licensed under [PolyForm Noncommercial License 1.0.0](LICENSE-PolyForm-Noncommercial-1.0.0.md); the **docs** are licensed under [CC BY-SA 4.0](LICENSE).
 
 ## Playing both CN and international servers

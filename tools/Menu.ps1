@@ -2,7 +2,7 @@
 
 function Start-Tool($name, $options) {
     $file = Join-Path $PSScriptRoot ($name + '.ps1')
-    & "$PSHOME\powershell.exe" -NoProfile -ExecutionPolicy RemoteSigned -File $file @options
+    & "$PSHOME\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File $file @options
 }
 
 if ($args.Count -and $args[0] -eq '-RestorePerformance') {
