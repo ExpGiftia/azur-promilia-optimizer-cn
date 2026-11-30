@@ -3,6 +3,10 @@
 [![简体中文](https://img.shields.io/badge/Language-简体中文-b07219)](README.md) [![English](https://img.shields.io/badge/Language-English-2ea44f)](README.en.md)
 [![License: CC BY-SA 4.0](https://img.shields.io/badge/License-CC%20BY--SA%204.0-lightgrey)](LICENSE) [![Code: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/Code-PolyForm%20Noncommercial%201.0.0-blue)](LICENSE-PolyForm-Noncommercial-1.0.0.md)
 
+> **Windows may still report an untrusted publisher by default.** This is a trust limitation of self-signed certificates. The tool does not change Windows certificate trust settings.
+>
+> To trust the signature for your Windows user account, verify the certificate’s SHA-256 hash before importing it manually. [Verify and trust the self-signed certificate](docs/SIGNING.en.md)
+
 One-click PowerShell toolkit for the **mainland-CN server** of Azur Promilia (蓝色星原：旅谣, operated by Manjuu) that fixes two well-known PC issues:
 
 1. **The system drive gets endlessly filled with shader cache** — every launch re-writes ~450 MB of `ShaderProgramCodeCache` into `%TEMP%\manjuu` and never cleans up old files.

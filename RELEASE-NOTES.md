@@ -1,5 +1,9 @@
 # 蓝色星原：旅谣 国服优化工具
 
+> **Windows 默认仍会显示发行者不受信任。** 这是自签证书的信任限制。工具不会修改 Windows 的证书信任设置。
+>
+> 如果要让当前 Windows 用户信任此签名，请先核对证书 SHA-256，再按需手动导入。 [自签名证书核验与信任](docs/SIGNING.cn.md)
+
 [![简体中文](https://img.shields.io/badge/Language-简体中文-b07219)](RELEASE-NOTES.md) [![English](https://img.shields.io/badge/Language-English-2ea44f)](RELEASE-NOTES.en.md)
 
 Windows PC 优化工具，提供着色器缓存清理、目录迁移和游戏运行优化。
