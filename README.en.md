@@ -27,6 +27,8 @@ This project is **CN-first** (Manjuu, client `AzurPromilia.exe` / `launcher.exe`
 
 Extract the entire ZIP, double-click `一键启动.bat`, then choose **1** in the tools list. After an operation, the mode menu reopens. Enter **0** to return to the tools list.
 
+The BAT launchers and PowerShell menu child processes use `-ExecutionPolicy Bypass` only for their own processes so scripts extracted from a downloaded ZIP can run. Only run a copy you trust. Execution policies configured by Group Policy still take precedence.
+
 ```powershell
 .\一键启动.bat 迁移缓存到其他盘   # optional: move cache off C:
 .\一键启动.bat           # open the tools list, then choose 1

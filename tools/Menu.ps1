@@ -1,8 +1,9 @@
-﻿$tools = @('一键启动', '性能优化', '性能恢复', '性能诊断', '清理缓存', '登录自愈', '系统设置', '缓存监控', '迁移缓存到其他盘')
+$tools = @('一键启动', '性能优化', '性能恢复', '性能诊断', '清理缓存', '登录自愈', '系统设置', '缓存监控', '迁移缓存到其他盘')
 
 function Start-Tool($name, $options) {
     $file = Join-Path $PSScriptRoot ($name + '.ps1')
-    & "$PSHOME\powershell.exe" -NoProfile -ExecutionPolicy RemoteSigned -File $file @options
+    # Menu subprocesses also need the process-scoped policy setting.
+    & "$PSHOME\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File $file @options
 }
 
 if ($args.Count -and $args[0] -eq '-RestorePerformance') {
