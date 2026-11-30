@@ -16,6 +16,8 @@ This project is **CN-first** (Manjuu, client `AzurPromilia.exe` / `launcher.exe`
 
 ## What's included
 
+Double-click `性能监控.bat` while playing to capture CPU, memory, and GPU metrics for five minutes. The CSV is saved in the project folder.
+
 - **一键启动 (Start menu script)** — one-click menu: clean only / clean + optimize + launch / optimize + launch / optimize only
 - **清理缓存** — standalone cache cleaner with full auto-detection (no hardcoded paths)
 - **性能优化 / 性能恢复** — High performance power plan, close the launcher, high game priority, one-command restore
@@ -47,13 +49,14 @@ For cache restoration, review the junctions and logon repair tasks, then type `Y
 ## Notes
 
 - Deleting the cache is safe; the game regenerates it. Account/saves unaffected.
-- Windows 10 / 11, PowerShell 5.1 (UTF-8 with BOM scripts). Admin only for `系统设置`.
+- Windows 10 / 11, PowerShell 5.1 (UTF-8 with BOM scripts).
 - Windows 11: on Modern Standby (S0) laptops the High performance plan may be missing — the scripts fall back automatically; if it still fails, set Settings > System > Power mode to "Best performance".
 
 **Q: PowerShell says the scripts are "not digitally signed" and refuses to run?**
 That is a default Windows restriction for scripts downloaded from the internet, not a security problem. Either double-click `一键启动.bat` (it bypasses the execution policy), or right-click the zip > Properties > Unblock, or run `Unblock-File` on the extracted folder. For a formal digital signature (commercial distribution) you can sign the scripts with your own Authenticode code-signing certificate.
 
 Dual license: the **code** (`.ps1` / `.psm1`) is licensed under [PolyForm Noncommercial License 1.0.0](LICENSE-PolyForm-Noncommercial-1.0.0.md); the **docs** are licensed under [CC BY-SA 4.0](LICENSE).
+- Modes 2 and 3 and standalone optimization that waits for the game request administrator privileges when needed. Cache cleanup, detection, and power-plan-only mode do not request elevation.
 
 ## Playing both CN and international servers
 

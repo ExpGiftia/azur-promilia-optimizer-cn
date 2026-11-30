@@ -31,6 +31,34 @@ param(
     [switch]$ShutdownWsl
 )
 
+$script:OptimizerEntryPath = $PSCommandPath
+if (!$NoWait) {
+    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+    $principal = [Security.Principal.WindowsPrincipal]::new($identity)
+    if (!$principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+        Write-Host '性能优化需要管理员权限，请在 UAC 窗口确认。' -ForegroundColor Yellow
+        $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"{0}"' -f $script:OptimizerEntryPath),
+            '-WaitSeconds', $WaitSeconds, '-Priority', $Priority)
+        if ($KeepLauncher) { $arguments += '-KeepLauncher' }
+        if ($ShutdownWsl) { $arguments += '-ShutdownWsl' }
+        $processOptions = @{
+            FilePath = Join-Path $PSHOME 'powershell.exe'
+            Verb = 'RunAs'
+            ArgumentList = $arguments
+            PassThru = $true
+            ErrorAction = 'Stop'
+        }
+        try {
+            $child = Start-Process @processOptions
+            $child.WaitForExit()
+            if ($child.ExitCode -ne 0) { throw "PowerShell exit code: $($child.ExitCode)" }
+        } catch {
+            throw ('管理员启动失败或已取消: {0}' -f $_.Exception.Message)
+        }
+        return
+    }
+}
+
 $ErrorActionPreference = 'Continue'
 Import-Module (Join-Path $PSScriptRoot 'lib\Azur-Tools.psm1') -Force
 $StateFile = Join-Path (Split-Path -Parent $PSScriptRoot) '状态-电源方案.txt'
@@ -72,12 +100,39 @@ Write-Host ("检测到游戏进程: {0} (PID {1})" -f $game[0].ProcessName, $gam
 
 # 4) 关闭启动器（路径自动检测，不写死）
 if (-not $KeepLauncher) {
-    $launcherPaths = @()
-    foreach ($c in @(Get-AzurClients)) {
-        if ($c.LauncherPath) { $launcherPaths += $c.LauncherPath }
+    $readyGame = $null
+    do {
+        foreach ($process in $game) {
+            $process.Refresh()
+            if (!$process.HasExited -and $process.MainWindowHandle -ne [IntPtr]::Zero) {
+                $readyGame = $process
+                break
+            }
+        }
+        if ($readyGame -or (Get-Date) -ge $deadline) { break }
+        Start-Sleep -Milliseconds 500
+    } while ($true)
+
+    if ($readyGame) {
+        Start-Sleep -Seconds 5
+        $readyGame.Refresh()
     }
+    if (!$readyGame -or $readyGame.HasExited -or $readyGame.MainWindowHandle -eq [IntPtr]::Zero) {
+        Write-Warning '游戏主窗口尚未就绪，保留启动器。'
+        return
+    }
+
+    $clients = @(Get-AzurClients | Where-Object {
+        $client = $_
+        if (!$client.ExePath -or !$client.LauncherPath) { return $false }
+        $name = [IO.Path]::GetFileNameWithoutExtension($client.ExePath)
+        @($game | Where-Object {
+            $_.ProcessName -ieq $name -and (!$_.Path -or $_.Path -ieq $client.ExePath)
+        }).Count -gt 0
+    })
+    $launcherPaths = @($clients | ForEach-Object { $_.LauncherPath })
     $launchers = @(Get-Process -ErrorAction SilentlyContinue | Where-Object {
-        ($_.Path -and $launcherPaths -contains $_.Path)
+        ($_.Path -and $_.Path -in $launcherPaths)
     })
     foreach ($l in $launchers) {
         try {
@@ -87,7 +142,7 @@ if (-not $KeepLauncher) {
             } else { Write-Warning ("PID {0}: timeout" -f $l.Id) }
         } catch { Write-Warning $_.Exception.Message }
     }
-    if ($launchers.Count -eq 0) { Write-Host "未发现仍在运行的启动器（可能已自动退出）。" -ForegroundColor DarkGray }
+    if ($launchers.Count -eq 0) { Write-Host "未匹配到可确认身份的启动器，请检查启动器是否仍在运行。" -ForegroundColor DarkGray }
 }
 
 # 5) 游戏进程优先级

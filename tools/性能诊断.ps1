@@ -16,66 +16,42 @@
 #>
 [CmdletBinding()]
 param(
-    [int]$Seconds = 300,
-    [int]$Interval = 3
+    [ValidateRange(1, 86400)][int]$Seconds = 300,
+    [ValidateRange(1, 3600)][int]$Interval = 3,
+    [string]$OutCsv
 )
 
-$ErrorActionPreference = 'SilentlyContinue'
-$OutCsv = Join-Path $PSScriptRoot '性能诊断.csv'
-
-$cpuC  = '\Processor(_Total)\% Processor Time'
-$memC  = '\Memory\Available MBytes'
-$commC = '\Memory\% Committed Bytes In Use'
-$gpuC  = '\GPU Engine(*)\Utilization Percentage'
-
-$rows = New-Object System.Collections.Generic.List[object]
-$deadline = (Get-Date).AddSeconds($Seconds)
-
-Write-Host ("诊断开始，采样 {0} 秒，每 {1} 秒一次……" -f $Seconds, $Interval) -ForegroundColor Yellow
-Write-Host "请在游戏里正常游玩（尤其触发卡顿的场景）。按 Ctrl+C 可提前结束。`n"
-
-while ((Get-Date) -lt $deadline) {
-    $ts = (Get-Date).ToString('HH:mm:ss')
-    $cpu = $null; $avail = $null; $comm = $null; $gmax = $null
-
-    $s = Get-Counter -Counter $cpuC -ErrorAction SilentlyContinue
-    if ($s) { $cpu = [math]::Round($s.CounterSamples[0].CookedValue, 1) }
-
-    $s = Get-Counter -Counter $memC -ErrorAction SilentlyContinue
-    if ($s) { $avail = [math]::Round($s.CounterSamples[0].CookedValue, 0) }
-
-    $s = Get-Counter -Counter $commC -ErrorAction SilentlyContinue
-    if ($s) { $comm = [math]::Round($s.CounterSamples[0].CookedValue, 1) }
-
-    $s = Get-Counter -Counter $gpuC -ErrorAction SilentlyContinue
-    if ($s -and $s.CounterSamples) { $gmax = [math]::Round(($s.CounterSamples | Measure-Object CookedValue -Maximum).Maximum, 1) }
-
-    $rows.Add([pscustomobject]@{
-        Time          = $ts
-        CPU_Pct       = $cpu
-        RAMFree_MB    = $avail
-        RAMCommit_Pct = $comm
-        GPUbusiest_Pct = $gmax
-    }) | Out-Null
-
-    Write-Host ("{0}  CPU {1}%  可用内存 {2} MB  已提交 {3}%  GPU最忙 {4}%" -f $ts, $cpu, $avail, $comm, $gmax)
-    Start-Sleep -Seconds $Interval
+$ErrorActionPreference = 'Stop'
+if (!$OutCsv) {
+    $fileName = '性能诊断-{0}.csv' -f (Get-Date -Format 'yyyyMMdd-HHmmss-fff')
+    $OutCsv = Join-Path (Split-Path -Parent $PSScriptRoot) $fileName
 }
+$OutCsv = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutCsv)
+$clock = [Diagnostics.Stopwatch]::StartNew()
 
-if ($rows.Count -gt 0) {
-    $rows | Export-Csv -LiteralPath $OutCsv -NoTypeInformation -Encoding UTF8
-    Write-Host "`n明细已保存: $OutCsv" -ForegroundColor Cyan
+Write-Host ('开始采样，共 {0} 秒，间隔 {1} 秒。' -f $Seconds, $Interval) -ForegroundColor Yellow
+Write-Host ('CSV 即时写入 {0}。按 Ctrl+C 可提前停止。' -f $OutCsv) -ForegroundColor Cyan
 
-    $avgCpu = [math]::Round(($rows | Where-Object { $_.CPU_Pct -ne $null } | Measure-Object CPU_Pct -Average).Average, 1)
-    $avgGpu = [math]::Round(($rows | Where-Object { $_.GPUbusiest_Pct -ne $null } | Measure-Object GPUbusiest_Pct -Average).Average, 1)
-    $firstRam = $rows[0].RAMFree_MB
-    $lastRam  = $rows[$rows.Count - 1].RAMFree_MB
-    Write-Host "===== 汇总 =====" -ForegroundColor Yellow
-    Write-Host ("平均 CPU {0}% / GPU(最忙引擎) {1}%" -f $avgCpu, $avgGpu)
-    if ($firstRam -and $lastRam) {
-        $delta = [math]::Round($firstRam - $lastRam, 0)
-        Write-Host ("可用内存: 开始 {0} MB -> 结束 {1} MB (变化 {2} MB)" -f $firstRam, $lastRam, $delta)
-        if ($delta -gt 800) { Write-Host "内存持续下降明显，符合「内存泄漏」特征——卡顿时大退重进最有效。" -ForegroundColor DarkYellow }
+do {
+    $sampleTime = Get-Date
+    $cpu = Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'" -ErrorAction SilentlyContinue
+    $memory = Get-CimInstance Win32_PerfFormattedData_PerfOS_Memory -ErrorAction SilentlyContinue
+    $gpu = Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -ErrorAction SilentlyContinue
+    $row = [pscustomobject]@{
+        Time = $sampleTime.ToString('yyyy-MM-dd HH:mm:ss')
+        CPU_Pct = $cpu.PercentProcessorTime
+        RAMFree_MB = $memory.AvailableMBytes
+        RAMCommit_Pct = $memory.PercentCommittedBytesInUse
+        GPUbusiest_Pct = ($gpu | Measure-Object UtilizationPercentage -Maximum).Maximum
     }
-    Write-Host "解读：若 GPU 长期远低于 90% 而 CPU 高、内存下降，说明瓶颈在 CPU/内存而非显卡，超频/换显卡没用，应优先：关启动器、关后台、大退清内存、关 DLSS。" -ForegroundColor Cyan
-}
+    $row | Export-Csv -LiteralPath $OutCsv -NoTypeInformation -Encoding UTF8 -Append
+    Write-Host ('{0}  CPU {1}%  可用内存 {2} MB  已提交 {3}%  GPU 最繁忙引擎 {4}%' -f $row.Time, $row.CPU_Pct, $row.RAMFree_MB, $row.RAMCommit_Pct, $row.GPUbusiest_Pct)
+    if ($null -eq $row.CPU_Pct -and $null -eq $row.RAMFree_MB -and $null -eq $row.GPUbusiest_Pct) {
+        throw '系统未返回任何性能计数器数据。'
+    }
+
+    $remaining = $Seconds - $clock.Elapsed.TotalSeconds
+    if ($remaining -gt 0) { Start-Sleep -Milliseconds ([int](1000 * [Math]::Min($Interval, $remaining))) }
+} while ($clock.Elapsed.TotalSeconds -lt $Seconds)
+
+Write-Host ('采样完成。CSV 已保存到 {0}。' -f $OutCsv) -ForegroundColor Cyan

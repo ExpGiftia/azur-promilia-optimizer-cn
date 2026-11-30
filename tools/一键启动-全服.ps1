@@ -32,6 +32,7 @@
 #>
 [CmdletBinding()]
 param(
+    [ValidateSet('', 'CN', 'JP', 'KR', 'TW')]
     [string]$ServerKey = '',
     [ValidateSet(-1, 0, 1, 2, 3, 4)]
     [int]$Mode = -1,
@@ -44,6 +45,7 @@ param(
     [switch]$ShutdownWsl
 )
 
+$script:OptimizerEntryPath = $PSCommandPath
 $ErrorActionPreference = 'Continue'
 Import-Module (Join-Path $PSScriptRoot 'lib\Azur-Tools-All.psm1') -Force
 $StateFile = Join-Path (Split-Path -Parent $PSScriptRoot) '状态-电源方案.txt'
@@ -140,6 +142,35 @@ function Invoke-SelectedMode {
     }
 
     # ---------- 模式 2/3/4 ----------
+    if ($Mode -in 2, 3) {
+        $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+        $principal = [Security.Principal.WindowsPrincipal]::new($identity)
+        if (!$principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+            Write-Host '启动优化需要管理员权限，请在 UAC 窗口确认。' -ForegroundColor Yellow
+            $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"{0}"' -f $script:OptimizerEntryPath),
+                '-Mode', $Mode, '-WaitSeconds', $WaitSeconds, '-Priority', $Priority)
+            if ($ServerKey) { $arguments += @('-ServerKey', $ServerKey) }
+            if ($DryRun) { $arguments += '-DryRun' }
+            if ($KeepLauncher) { $arguments += '-KeepLauncher' }
+            if ($ShutdownWsl) { $arguments += '-ShutdownWsl' }
+            $processOptions = @{
+                FilePath = Join-Path $PSHOME 'powershell.exe'
+                Verb = 'RunAs'
+                ArgumentList = $arguments
+                PassThru = $true
+                ErrorAction = 'Stop'
+            }
+            try {
+                $child = Start-Process @processOptions
+                $child.WaitForExit()
+                if ($child.ExitCode -ne 0) { throw "PowerShell exit code: $($child.ExitCode)" }
+            } catch {
+                throw ('管理员启动失败或已取消: {0}' -f $_.Exception.Message)
+            }
+            return
+        }
+    }
+
     $doClean  = ($Mode -eq 2)
     $doLaunch = ($Mode -eq 2 -or $Mode -eq 3)
 
@@ -199,7 +230,7 @@ function Invoke-SelectedMode {
     }
     $launch = @{ FilePath = $startPath; ErrorAction = 'Stop' }
     if ($client.Key -eq 'CN' -and [IO.Path]::GetFileName($startPath) -ieq 'launcher.exe') { $launch.ArgumentList = 'source=2' }
-    Start-Process @launch
+    $startedProcess = Start-Process @launch -PassThru
     Write-Host ("  已启动: {0}" -f $startPath) -ForegroundColor Green
 
     $procName = ''
@@ -222,9 +253,34 @@ function Invoke-SelectedMode {
     Write-Host ("  检测到游戏进程: {0} (PID {1})" -f $game[0].ProcessName, $game[0].Id) -ForegroundColor Green
 
     # 关闭启动器（核心优化：启动器抢 CPU/内存）
-    if (-not $KeepLauncher -and $client.LauncherPath) {
+    if ($client.Key -eq 'JP') {
+        Write-Host '日服启动器将保留，以免游戏一同退出。' -ForegroundColor DarkYellow
+    } elseif (-not $KeepLauncher -and $client.LauncherPath) {
+        $readyGame = $null
+        do {
+            foreach ($process in $game) {
+                $process.Refresh()
+                if (!$process.HasExited -and $process.MainWindowHandle -ne [IntPtr]::Zero) {
+                    $readyGame = $process
+                    break
+                }
+            }
+            if ($readyGame -or (Get-Date) -ge $deadline) { break }
+            Start-Sleep -Milliseconds 500
+        } while ($true)
+
+        if ($readyGame) {
+            Start-Sleep -Seconds 5
+            $readyGame.Refresh()
+        }
+        if (!$readyGame -or $readyGame.HasExited -or $readyGame.MainWindowHandle -eq [IntPtr]::Zero) {
+            Write-Warning '游戏主窗口尚未就绪，保留启动器。'
+            return
+        }
+
         $launchers = @(Get-Process -ErrorAction SilentlyContinue | Where-Object {
-            ($_.Path -and $_.Path -ieq $client.LauncherPath)
+            ($_.Path -and $_.Path -ieq $client.LauncherPath) -or
+            ($startPath -ieq $client.LauncherPath -and $_.Id -eq $startedProcess.Id)
         })
         foreach ($l in $launchers) {
             try {
@@ -234,7 +290,7 @@ function Invoke-SelectedMode {
                 } else { Write-Warning ("PID {0}: timeout" -f $l.Id) }
             } catch { Write-Warning $_.Exception.Message }
         }
-        if ($launchers.Count -eq 0) { Write-Host "  未发现仍在运行的启动器（可能已自动退出）。" -ForegroundColor DarkGray }
+        if ($launchers.Count -eq 0) { Write-Host "  未匹配到可确认身份的启动器，请检查启动器是否仍在运行。" -ForegroundColor DarkGray }
     }
 
     # 游戏进程高优先级
@@ -246,7 +302,7 @@ function Invoke-SelectedMode {
 
     Write-Host ""
     Write-Host "==================================================" -ForegroundColor Cyan
-    Write-Host " 全部完成！游戏内建议：" -ForegroundColor Cyan
+    Write-Host " 游戏已启动。游戏内建议：" -ForegroundColor Cyan
     Write-Host "   - 关掉 DLSS（该游戏 DLSS 有降帧 bug），用 FSR/原生+TAA" -ForegroundColor Yellow
     Write-Host "   - 关闭动态分辨率；帧率上限锁到显示器刷新率" -ForegroundColor Yellow
     Write-Host "   - 玩久了越玩越卡 = 内存泄漏，大退重进即可" -ForegroundColor Yellow

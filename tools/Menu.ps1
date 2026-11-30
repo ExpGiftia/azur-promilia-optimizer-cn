@@ -11,6 +11,12 @@ if ($args.Count -and $args[0] -eq '-RestorePerformance') {
     exit $LASTEXITCODE
 }
 
+if ($args.Count -and $args[0] -eq '-PerformanceMonitor') {
+    $options = @($args | Select-Object -Skip 1)
+    Start-Tool '性能诊断' $options
+    exit $LASTEXITCODE
+}
+
 if ($args.Count) {
     $name = $tools[0]
     $options = @($args)
