@@ -1,2 +1,6 @@
 
 *.bat text eol=crlf
+
+# Keep Authenticode-signed scripts byte-for-byte on checkout.
+*.ps1 -text
+*.psm1 -text

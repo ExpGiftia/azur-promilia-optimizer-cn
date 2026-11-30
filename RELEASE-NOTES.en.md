@@ -25,6 +25,8 @@ Extract the entire ZIP, then double-click the launcher you need.
 
 The CN launcher targets mainland China. The all-server launcher detects CN, JP, KR, and TW clients. The KR client has yet to be tested on a live installation.
 
+Once the game window is ready, the optimizer attempts to close the verified CN launcher. The all-server entry keeps the JP launcher running to prevent the game from exiting with it.
+
 ## Notes
 
 - Requires Windows 10 or 11 and Windows PowerShell 5.1.

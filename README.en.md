@@ -20,7 +20,7 @@ Double-click `性能监控.bat` while playing to capture CPU, memory, and GPU me
 
 - **一键启动 (Start menu script)** — one-click menu: clean only / clean + optimize + launch / optimize + launch / optimize only
 - **清理缓存** — standalone cache cleaner with full auto-detection (no hardcoded paths)
-- **性能优化 / 性能恢复** — High performance power plan, close the launcher, high game priority, one-command restore
+- **性能优化 / 性能恢复** — High performance power plan, verified CN launcher closure after the game window is ready, high game priority, and one-command restore
 - **系统设置** — one-time admin setup: Defender exclusions + Game DVR off
 - **迁移缓存到其他盘** — move the cache off the system drive with junctions (idempotent)
 - **登录自愈** — logon scheduled task that auto-repairs the junctions
@@ -52,12 +52,13 @@ For cache restoration, review the junctions and logon repair tasks, then type `Y
 - Windows 10 / 11, PowerShell 5.1 (UTF-8 with BOM scripts).
 - Windows 11: on Modern Standby (S0) laptops the High performance plan may be missing — the scripts fall back automatically; if it still fails, set Settings > System > Power mode to "Best performance".
 
-**Q: PowerShell says the scripts are "not digitally signed" and refuses to run?**
-That is a default Windows restriction for scripts downloaded from the internet, not a security problem. Either double-click `一键启动.bat` (it bypasses the execution policy), or right-click the zip > Properties > Unblock, or run `Unblock-File` on the extracted folder. For a formal digital signature (commercial distribution) you can sign the scripts with your own Authenticode code-signing certificate.
+**Q: How are the scripts signed?**
+
+The PowerShell scripts and modules carry a self-signed Authenticode signature. Windows does not trust this publisher by default. The release includes the public [AzurPromilia-CodeSigning.cer](AzurPromilia-CodeSigning.cer) certificate, a detached signature for `SHA256SUMS.txt`, and the checksum manifest covering the BAT launchers and the other package files.
 
 Dual license: the **code** (`.ps1` / `.psm1`) is licensed under [PolyForm Noncommercial License 1.0.0](LICENSE-PolyForm-Noncommercial-1.0.0.md); the **docs** are licensed under [CC BY-SA 4.0](LICENSE).
 - Modes 2 and 3 and standalone optimization that waits for the game request administrator privileges when needed. Cache cleanup, detection, and power-plan-only mode do not request elevation.
 
 ## Playing both CN and international servers
 
-Double-click `一键启动-全服.bat` if you play on both CN and international servers. If you only play on international servers, see the [international repository](https://github.com/ExpGiftia/azur-promilia-optimizer).
+Double-click `一键启动-全服.bat` if you play on both CN and international servers. The all-server entry keeps the JP launcher open to prevent the game from exiting with it. If you only play on international servers, see the [international repository](https://github.com/ExpGiftia/azur-promilia-optimizer).
