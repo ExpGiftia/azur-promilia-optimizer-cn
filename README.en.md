@@ -1,0 +1,57 @@
+# Azur Promilia CN-Server Optimizer (PC)
+
+[![简体中文](https://img.shields.io/badge/Language-简体中文-b07219)](README.md) [![English](https://img.shields.io/badge/Language-English-2ea44f)](README.en.md)
+[![License: CC BY-SA 4.0](https://img.shields.io/badge/License-CC%20BY--SA%204.0-lightgrey)](LICENSE) [![Code: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/Code-PolyForm%20Noncommercial%201.0.0-blue)](LICENSE-PolyForm-Noncommercial-1.0.0.md)
+
+One-click PowerShell toolkit for the **mainland-CN server** of Azur Promilia (蓝色星原：旅谣, operated by Manjuu) that fixes two well-known PC issues:
+
+1. **The system drive gets endlessly filled with shader cache** — every launch re-writes ~450 MB of `ShaderProgramCodeCache` into `%TEMP%\manjuu` and never cleans up old files.
+2. **Stutter** — the real bottleneck is CPU single-thread + RAM + the engine (a buggy DLSS implementation and a resource-hungry launcher), not the GPU.
+
+The toolkit changes Windows settings and manages the shader cache. It does not inject code or modify game files.
+
+## Server coverage
+
+This project is **CN-first** (Manjuu, client `AzurPromilia.exe` / `launcher.exe`, cache `%TEMP%\manjuu`; legacy `%TEMP%\manju` also handled) and has been tested on a real CN install.
+
+## What's included
+
+- **一键启动 (Start menu script)** — one-click menu: clean only / clean + optimize + launch / optimize + launch / optimize only
+- **清理缓存** — standalone cache cleaner with full auto-detection (no hardcoded paths)
+- **性能优化 / 性能恢复** — High performance power plan, close the launcher, high game priority, one-command restore
+- **系统设置** — one-time admin setup: Defender exclusions + Game DVR off
+- **迁移缓存到其他盘** — move the cache off the system drive with junctions (idempotent)
+- **登录自愈** — logon scheduled task that auto-repairs the junctions
+- **缓存监控 / 性能诊断** — measure cache writes and find your bottleneck
+
+## Quick start
+
+Extract the entire ZIP, double-click `一键启动.bat`, then choose **1** in the tools list. After an operation, the mode menu reopens. Enter **0** to return to the tools list.
+
+```powershell
+.\一键启动.bat 迁移缓存到其他盘   # optional: move cache off C:
+.\一键启动.bat           # open the tools list, then choose 1
+```
+
+## Restore settings and cache location
+
+Close the game and launcher, then double-click `一键还原.bat`.
+
+- **1** Restore everything (default when you press Enter)
+- **2** Restore the power plan and game process priority only
+- **3** Restore the cache location only
+- **0** Exit
+
+For cache restoration, review the junctions and logon repair tasks, then type `YES`. Existing cache files on the destination drive are kept. To remove Defender exclusions, run `.\一键启动.bat 系统设置 -Remove` as an administrator.
+
+## Notes
+
+- Deleting the cache is safe; the game regenerates it. Account/saves unaffected.
+- Windows 10 / 11, PowerShell 5.1 (UTF-8 with BOM scripts). Admin only for `系统设置`.
+- Windows 11: on Modern Standby (S0) laptops the High performance plan may be missing — the scripts fall back automatically; if it still fails, set Settings > System > Power mode to "Best performance".
+
+Dual license: the **code** (`.ps1` / `.psm1`) is licensed under [PolyForm Noncommercial License 1.0.0](LICENSE-PolyForm-Noncommercial-1.0.0.md); the **docs** are licensed under [CC BY-SA 4.0](LICENSE).
+
+## Playing both CN and international servers
+
+Double-click `一键启动-全服.bat` if you play on both CN and international servers. If you only play on international servers, see the [international repository](https://github.com/ExpGiftia/azur-promilia-optimizer).
