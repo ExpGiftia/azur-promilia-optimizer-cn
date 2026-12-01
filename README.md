@@ -174,7 +174,7 @@ PowerShell 脚本和模块带有自签名 Authenticode 签名。Windows 默认�
 
 ## 许可证
 
-双许可：**代码**（`.ps1` / `.psm1`）按 [PolyForm Noncommercial License 1.0.0](LICENSE-PolyForm-Noncommercial-1.0.0.md) 授权；**文档**按 [CC BY-SA 4.0](LICENSE) 授权。
+双许可：**代码**（`.ps1` / `.psm1` / `.bat`）按 [PolyForm Noncommercial License 1.0.0](LICENSE-PolyForm-Noncommercial-1.0.0.md) 授权；**文档**按 [CC BY-SA 4.0](LICENSE) 授权。
 
 ## 同时游玩国服和国际服
 
