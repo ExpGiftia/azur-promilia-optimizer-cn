@@ -3,6 +3,8 @@
 [![简体中文](https://img.shields.io/badge/Language-简体中文-b07219)](README.md) [![English](https://img.shields.io/badge/Language-English-2ea44f)](README.en.md)
 [![License: CC BY-SA 4.0](https://img.shields.io/badge/License-CC%20BY--SA%204.0-lightgrey)](LICENSE) [![Code: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/Code-PolyForm%20Noncommercial%201.0.0-blue)](LICENSE-PolyForm-Noncommercial-1.0.0.md)
 
+**Project overview videos (YouTube)** · [中文](https://youtu.be/0kyk1XeCL9o) · [English](https://youtu.be/WTBhEeQLDuM) · [日本語](https://youtu.be/DDmrg0ne4tQ)
+
 > **Windows may still report an untrusted publisher by default.** This is a trust limitation of self-signed certificates. The tool does not change Windows certificate trust settings.
 >
 > To trust the signature for your Windows user account, verify the certificate’s SHA-256 hash before importing it manually. [Verify and trust the self-signed certificate](docs/SIGNING.en.md)
