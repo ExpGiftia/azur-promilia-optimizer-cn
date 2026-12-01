@@ -158,9 +158,9 @@ docs/
 
 多半是清理软件删掉了目录联接。再运行一次 `.\一键启动.bat 迁移缓存到其他盘`，或安装 `登录自愈 -Install` 让系统在登录时自动修复。
 
-**Q: 如何核对脚本签名？**
+**Q：如何核对脚本签名？**
 
-PowerShell 脚本和模块带有自签名 Authenticode 签名。Windows 默认不信任该发行者。发布包内含公开证书 [AzurPromilia-CodeSigning.cer](AzurPromilia-CodeSigning.cer)、`SHA256SUMS.txt` 及其独立签名，用于核对 BAT 入口与其他包内文件。
+PowerShell 脚本和模块带有自签名 Authenticode 签名。Windows 默认不信任该发行者。发布包内含公开证书 [AzurPromilia-CodeSigning.cer](AzurPromilia-CodeSigning.cer) 和 `SHA256SUMS.txt`，用于核对 BAT 入口与其他包内文件。
 
 ## 来源
 
