@@ -197,8 +197,7 @@ function Invoke-SelectedMode {
         Write-Host "  Windows 11 提示：现代待机（S0）笔记本可能没有「高性能」方案——请在 设置>系统>电源 里把电源模式设为「最佳性能」，或以管理员运行本脚本（会自动补建该方案）。" -ForegroundColor DarkYellow
     }
 
-    Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR' -Name AppCaptureEnabled -Value 0 -ErrorAction SilentlyContinue
-    Write-Host "  Game DVR 后台录屏已关闭（游戏帧时间更稳）。" -ForegroundColor Green
+    & (Join-Path $PSScriptRoot 'lib\Set-AzurGameCapture.ps1')
 
     if ($ShutdownWsl) {
         if (Get-Command wsl.exe -ErrorAction SilentlyContinue) {
@@ -346,8 +345,8 @@ while ($true) {
 # SIG # Begin signature block
 # MIIHbwYJKoZIhvcNAQcCoIIHYDCCB1wCAQExDzANBglghkgBZQMEAgEFADB5Bgor
 # BgEEAYI3AgEEoGswaTA0BgorBgEEAYI3AgEeMCYCAwEAAAQQH8w7YFlLCE63JNLG
-# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCBNn705fKbkDXA7
-# if8tinYPoqlV+jXrCFcjJaK+McQFVaCCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
+# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCClLsXMZqOGM8kd
+# mfgrFUwvL+anaajMRGkhTKIHBL2hYaCCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
 # uEf6P6t3S1+IMA0GCSqGSIb3DQEBCwUAMDkxNzA1BgNVBAMMLkV4cEdpZnRpYSBB
 # enVyIFByb21pbGlhIE9wdGltaXplciBDb2RlIFNpZ25pbmcwHhcNMjYxMTMwMjMz
 # ODEzWhcNMjkxMTMwMjM0ODEzWjA5MTcwNQYDVQQDDC5FeHBHaWZ0aWEgQXp1ciBQ
@@ -374,14 +373,14 @@ while ($true) {
 # dGlhIEF6dXIgUHJvbWlsaWEgT3B0aW1pemVyIENvZGUgU2lnbmluZwIQJK6WGtDK
 # x7hH+j+rd0tfiDANBglghkgBZQMEAgEFAKCBhDAYBgorBgEEAYI3AgEMMQowCKAC
 # gAChAoAAMBkGCSqGSIb3DQEJAzEMBgorBgEEAYI3AgEEMBwGCisGAQQBgjcCAQsx
-# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCD4FjCtZe/1VdVIPObzqnDt
-# pLzt1ZLJVWJkv1myRQ1WDjANBgkqhkiG9w0BAQEFAASCAYCAq4IAdN/F2Pr6bT8c
-# lp6qxJvLSx+gDeiC2/IGKzJw++HTBOYwG0r6nnM+5QMLL1DQ638t71k7KXyxEjV/
-# fZYFYTkbkPsyxpP1nnYGUf4guocUWRZgXmSN0ILdQGTaFI69E6a/53eBAk7TDPhU
-# Pq83M9Ubrx+k9OMeaBQpcSJ5o8SnHMausS6xGseQFFIz0fzE6OQ/ni8twZP4p2i0
-# pHGgSRKBZV4Dm6bqsVa50xvjUkfbVWAL9y3ERwpy8SW0Z16T3BJKwx66For++PF/
-# jZiC+MNVZrH/pf0Aq9x0RcXP4qpprJWrtjhHPh6plyg0JqWscdZF5aaOkpRWBILf
-# UVQc1V7CjCZXisBS+UR182/UjwFRHB8lPOejprjQnujbfSRUT/j+UxjUttQxO0sM
-# dB3+d9djBUsi4eISi6rdCkIP0PKd4exKdMRrLQgn93RjPN3e8ai6FXm8uHdUjg0B
-# fborE0Jrz7R6RsL49M1eBdela3+Rw/UcOGwUlOXq0t9OFok=
+# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCBKoxzMac8OSwgEqUIo+NMe
+# RzoAzXug2gLynw39nZH7UTANBgkqhkiG9w0BAQEFAASCAYA7UPGD3vFTHtuP2Txe
+# KnlowrNNUxXt94qQH6VFLWRYujwtAiYJRu2gm1uu+31zq+MXshcKR0KLj3mrDBe7
+# 2QwlakYf5gmD1aalMePTyodz2HZMjtPOl8dMrVRyPnYrOHf5NZdCK6cy5CO+nbHT
+# NcTVzch6YcqsDY46EvFTfKIQ8v6e2nKMc7dir5fzXUbEDNhdseXl+WgbapNMAoU+
+# n5W3xQqxH6I46ml8xOtEYNqA8R7CmddWybGbyvJYEdl71qgS2vyf4r4okSAzYW6B
+# HhZCby0ECiTInwq0qua036o9JtkB4vP03geKjQTxhZlS6xSFfETemZ5RmdHyxT2y
+# Q5PYezSxWGm7w2fI1siApVhqIhDJ1vsjiNvM0SyKQlFXNGK3JPFjc4m8p0cbYfdF
+# LBKkSbmxaS/9OmbP7pv1bM/ejNQUKGcPamf3fyLkucoDGmsJBz2ow9Olx0GMfrex
+# OFrrXtuem6Jtm6ZKwO54lH4qt3DdCdvsKIpHgmnKQDJTMIo=
 # SIG # End signature block

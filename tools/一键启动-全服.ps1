@@ -42,12 +42,12 @@ param(
     [ValidateSet('Normal', 'AboveNormal', 'High')]
     [string]$Priority = 'High',
     [switch]$KeepLauncher,
-    [switch]$ShutdownWsl
+    [switch]$ShutdownWsl,
+    [switch]$ElevatedWorker
 )
 
 $script:OptimizerEntryPath = $PSCommandPath
 $ErrorActionPreference = 'Continue'
-Import-Module (Join-Path $PSScriptRoot 'lib\Azur-Tools-All.psm1') -Force
 $StateFile = Join-Path (Split-Path -Parent $PSScriptRoot) '状态-电源方案.txt'
 
 function Write-Banner {
@@ -57,32 +57,44 @@ function Write-Banner {
     Write-Host "==================================================" -ForegroundColor Cyan
 }
 
+function Read-MenuChoice {
+    param([string]$Prompt)
+    if ([Console]::IsInputRedirected) {
+        Write-Host $Prompt
+        return [Console]::ReadLine()
+    }
+    Read-Host $Prompt
+}
+
 function Select-AzurClientAll {
     param($Clients, [string]$Key)
     $Clients = @($Clients)
-    if ($Clients.Count -eq 0) { return $null }
+    if ($Clients.Count -eq 0) { throw '未检测到客户端，请检查安装路径后重试。' }
     if ($Key) {
         $m = $Clients | Where-Object { $_.Key -ieq $Key } | Select-Object -First 1
         if ($m) { return $m }
-        Write-Host "未找到服务器 '$Key'，改用交互选择。" -ForegroundColor DarkYellow
+        throw "未找到指定服务器 $Key，请重新选择。"
     }
     if ($Clients.Count -eq 1) { return $Clients[0] }
     Write-Host "`n检测到以下客户端:" -ForegroundColor Cyan
     for ($i = 0; $i -lt $Clients.Count; $i++) {
         Write-Host ("  [{0}] {1}  ({2})" -f ($i + 1), $Clients[$i].Label, $Clients[$i].InstallDir)
     }
-    $pick = Read-Host "请选择服务器编号"
-    $idx = 0
-    if ([int]::TryParse([string]$pick, [ref]$idx) -and $idx -ge 1 -and $idx -le $Clients.Count) {
-        return $Clients[$idx - 1]
+    while ($true) {
+        $pick = Read-MenuChoice "请选择服务器编号（0 返回主菜单）"
+        if ($null -eq $pick -or $pick -eq '0') { return }
+        $idx = 0
+        if ([int]::TryParse($pick, [ref]$idx) -and $idx -ge 1 -and $idx -le $Clients.Count) {
+            return $Clients[$idx - 1]
+        }
+        Write-Warning '服务器编号无效，请重新输入。'
     }
-    return $Clients[0]
 }
 
 # ---------- 检测 ----------
-$clients = @(Get-AzurClientsAll)
-
 if ($DetectOnly) {
+    Import-Module (Join-Path $PSScriptRoot 'lib\Azur-Tools-All.psm1') -Force -ErrorAction Stop
+    $clients = @(Get-AzurClientsAll)
     Write-Banner
     Write-Host "`n[1] 客户端检测（全服）:" -ForegroundColor Cyan
     if ($clients.Count -eq 0) {
@@ -124,6 +136,7 @@ if ($DetectOnly) {
 # ---------- 菜单 ----------
 function Invoke-SelectedMode {
     param([int]$Mode)
+    Import-Module (Join-Path $PSScriptRoot 'lib\Azur-Tools-All.psm1') -Force -ErrorAction Stop
 
     # ---------- 模式 1：仅清理（所有服缓存目录） ----------
     if ($Mode -eq 1) {
@@ -142,14 +155,24 @@ function Invoke-SelectedMode {
     }
 
     # ---------- 模式 2/3/4 ----------
-    if ($Mode -in 2, 3) {
+    $doLaunch = $Mode -in 2, 3
+    if ($doLaunch) {
+        $clients = @(Get-AzurClientsAll -ErrorAction Stop)
+        $client = Select-AzurClientAll $clients $ServerKey
+        if (-not $client) { throw '已返回模式选择菜单。' }
+        $startPath = $client.LauncherPath
+        if (-not $startPath) { $startPath = $client.ExePath }
+        if (-not $startPath -or -not (Test-Path -LiteralPath $startPath -PathType Leaf)) {
+            throw '启动文件不存在，请检查安装目录后重试。'
+        }
         $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
         $principal = [Security.Principal.WindowsPrincipal]::new($identity)
         if (!$principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+            if ($ElevatedWorker) { throw '未取得管理员权限。' }
             Write-Host '启动优化需要管理员权限，请在 UAC 窗口确认。' -ForegroundColor Yellow
             $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"{0}"' -f $script:OptimizerEntryPath),
-                '-Mode', $Mode, '-WaitSeconds', $WaitSeconds, '-Priority', $Priority)
-            if ($ServerKey) { $arguments += @('-ServerKey', $ServerKey) }
+                '-ElevatedWorker', '-Mode', $Mode, '-WaitSeconds', $WaitSeconds, '-Priority', $Priority)
+            $arguments += @('-ServerKey', $client.Key)
             if ($DryRun) { $arguments += '-DryRun' }
             if ($KeepLauncher) { $arguments += '-KeepLauncher' }
             if ($ShutdownWsl) { $arguments += '-ShutdownWsl' }
@@ -163,19 +186,20 @@ function Invoke-SelectedMode {
             try {
                 $child = Start-Process @processOptions
                 $child.WaitForExit()
+                if ($child.ExitCode -eq 2) { throw '管理员窗口已结束本次操作。' }
                 if ($child.ExitCode -ne 0) { throw "PowerShell exit code: $($child.ExitCode)" }
             } catch {
-                throw ('管理员启动失败或已取消: {0}' -f $_.Exception.Message)
+                throw ('管理员操作未完成： {0}' -f $_.Exception.Message)
             }
             return
         }
     }
 
     $doClean  = ($Mode -eq 2)
-    $doLaunch = ($Mode -eq 2 -or $Mode -eq 3)
+
 
     if ($doClean) {
-        Write-Host "`n[1/3] 清理重复写入的缓存（全部服务器目录）……" -ForegroundColor Yellow
+        Write-Host "`n[缓存] 检查重复写入的缓存（全部服务器目录）……" -ForegroundColor Yellow
         $rows = @(Invoke-AzurCacheCleanupAll -DryRun:$DryRun -Force:$false)
         foreach ($r in $rows) {
             if ($r.Path -eq '(合计)') { continue }
@@ -183,55 +207,40 @@ function Invoke-SelectedMode {
             if ($r.Exists) { Write-Host ("  [{0}] {1} -> {2} 个文件 / {3} MB" -f $r.Action, $r.Path, $r.Files, $mb) -ForegroundColor Green }
         }
         $total = $rows | Where-Object { $_.Path -eq '(合计)' } | Select-Object -First 1
-        Write-Host ("  清理完成: {0} 个文件 / {1:N1} MB{2}" -f $total.Files, ($total.Bytes / 1MB), $(if ($DryRun) { '（DryRun 预览）' } else { '' })) -ForegroundColor Green
+        Write-Host ("  缓存统计: {0} 个文件 / {1:N1} MB{2}" -f $total.Files, ($total.Bytes / 1MB), $(if ($DryRun) { '（DryRun 预览）' } else { '' })) -ForegroundColor Green
     }
 
-    Write-Host "`n[2/3] 应用性能优化……" -ForegroundColor Yellow
+    Write-Host "`n[系统] 应用性能设置……" -ForegroundColor Yellow
 
     if (Set-AzurHighPerformancePowerPlan -StateFile $StateFile) {
-        Write-Host "  电源计划已切换为「高性能」。" -ForegroundColor Green
+        Write-Host "  已确认性能电源方案生效。" -ForegroundColor Green
     } else {
         Write-Host "  电源计划切换失败。" -ForegroundColor DarkYellow
         Write-Host "  Windows 11 提示：现代待机（S0）笔记本可能没有「高性能」方案——请在 设置>系统>电源 里把电源模式设为「最佳性能」，或以管理员运行本脚本（会自动补建该方案）。" -ForegroundColor DarkYellow
     }
 
-    Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR' -Name AppCaptureEnabled -Value 0 -ErrorAction SilentlyContinue
-    Write-Host "  Game DVR 后台录屏已关闭（游戏帧时间更稳）。" -ForegroundColor Green
+    & (Join-Path $PSScriptRoot 'lib\Set-AzurGameCapture.ps1')
 
     if ($ShutdownWsl) {
-        if (Get-Command wsl.exe -ErrorAction SilentlyContinue) { wsl --shutdown; Write-Host "  已关闭 WSL2，释放 vmmem 内存。" -ForegroundColor Green }
+        if (Get-Command wsl.exe -ErrorAction SilentlyContinue) { wsl --shutdown; if ($LASTEXITCODE -eq 0) { Write-Host "  WSL 关闭命令执行成功。" } else { Write-Warning "WSL 关闭命令失败，退出码 $LASTEXITCODE。" } }
         else { Write-Host "  未找到 WSL，跳过。" -ForegroundColor DarkGray }
     }
 
     if ($Mode -eq 4) {
-        Write-Host "`n性能优化已应用（未启动游戏）。玩完运行 .\性能恢复.ps1 恢复电源计划。" -ForegroundColor Cyan
+        Write-Host "`n系统设置步骤已结束，请查看上方各项结果。玩完运行 .\性能恢复.ps1 恢复电源计划。" -ForegroundColor Cyan
         return
     }
 
     # ---------- 启动 ----------
     if (-not $doLaunch) { return }
 
-    $client = Select-AzurClientAll $clients $ServerKey
-    if (-not $client) {
-        Write-Host "`n[3/3] 未自动检测到客户端。" -ForegroundColor Red
-        Write-Host "  请手动启动游戏，然后运行 .\性能优化.ps1 完成优先级设置。" -ForegroundColor Yellow
-        return
-    }
+    Write-Host ("`n[启动] 目标客户端: {0} ({1})" -f $client.Label, $client.InstallDir) -ForegroundColor Yellow
 
-    Write-Host ("`n[3/3] 启动游戏: {0} ({1})" -f $client.Label, $client.InstallDir) -ForegroundColor Yellow
-
-    $startPath = $client.LauncherPath
-    if (-not $startPath) { $startPath = $client.ExePath }
-
-
-    if (-not $startPath -or -not (Test-Path -LiteralPath $startPath)) {
-        Write-Host "  找不到可启动的程序，请手动启动游戏。" -ForegroundColor Red
-        return
-    }
     $launch = @{ FilePath = $startPath; ErrorAction = 'Stop' }
     if ($client.Key -eq 'CN' -and [IO.Path]::GetFileName($startPath) -ieq 'launcher.exe') { $launch.ArgumentList = 'source=2' }
+    $programLabel = if ($client.LauncherPath) { '官方启动器' } else { '游戏程序' }
     $startedProcess = Start-Process @launch -PassThru
-    Write-Host ("  已启动: {0}" -f $startPath) -ForegroundColor Green
+    Write-Host ("  已启动{0}进程：{1}" -f $programLabel, $startPath) -ForegroundColor Green
 
     $procName = ''
     if ($client.ExePath) { $procName = [System.IO.Path]::GetFileNameWithoutExtension($client.ExePath) }
@@ -247,14 +256,13 @@ function Invoke-SelectedMode {
     }
 
     if ($game.Count -eq 0) {
-        Write-Host "  等待超时（游戏可能启动较慢）。游戏起来后运行 .\性能优化.ps1 补做优先级设置。" -ForegroundColor DarkYellow
-        return
+        throw '等待游戏进程超时。请检查客户端是否在更新或等待登录。'
     }
     Write-Host ("  检测到游戏进程: {0} (PID {1})" -f $game[0].ProcessName, $game[0].Id) -ForegroundColor Green
 
     # 关闭启动器（核心优化：启动器抢 CPU/内存）
     if ($client.Key -eq 'JP') {
-        Write-Host '日服启动器将保留，以免游戏一同退出。' -ForegroundColor DarkYellow
+        Write-Host '日服流程会跳过关闭启动器操作。' -ForegroundColor DarkYellow
     } elseif (-not $KeepLauncher -and $client.LauncherPath) {
         $readyGame = $null
         do {
@@ -297,12 +305,12 @@ function Invoke-SelectedMode {
     $pc = [System.Diagnostics.ProcessPriorityClass]::High
     try { $pc = [System.Diagnostics.ProcessPriorityClass]$Priority } catch {}
     foreach ($p in $game) {
-        try { $p.PriorityClass = $pc; Write-Host ("  已设置 {0} (PID {1}) 优先级为 {2}" -f $p.ProcessName, $p.Id, $Priority) -ForegroundColor Green } catch {}
+        try { $p.PriorityClass = $pc; Write-Host ("  已设置 {0} (PID {1}) 优先级为 {2}" -f $p.ProcessName, $p.Id, $Priority) -ForegroundColor Green } catch { Write-Warning ("无法设置进程优先级：{0}" -f $_.Exception.Message) }
     }
 
     Write-Host ""
     Write-Host "==================================================" -ForegroundColor Cyan
-    Write-Host " 游戏已启动。游戏内建议：" -ForegroundColor Cyan
+    Write-Host " 启动流程结束。进入游戏后可参考以下设置：" -ForegroundColor Cyan
     Write-Host "   - 关掉 DLSS（该游戏 DLSS 有降帧 bug），用 FSR/原生+TAA" -ForegroundColor Yellow
     Write-Host "   - 关闭动态分辨率；帧率上限锁到显示器刷新率" -ForegroundColor Yellow
     Write-Host "   - 玩久了越玩越卡 = 内存泄漏，大退重进即可" -ForegroundColor Yellow
@@ -313,8 +321,18 @@ function Invoke-SelectedMode {
 Write-Banner
 if ($Mode -ne -1) {
     if ($Mode -eq 0) { Write-Host "已退出。" -ForegroundColor DarkGray; return }
-    Invoke-SelectedMode -Mode $Mode
-    return
+    try {
+        Invoke-SelectedMode -Mode $Mode
+        return
+    } catch {
+        Write-Warning $_.Exception.Message
+        if ($ElevatedWorker) {
+            # 在临时管理员窗口保留具体错误，确认后返回原窗口。
+            Read-Host '按回车返回原窗口' | Out-Null
+            exit 2
+        }
+        $ServerKey = ''
+    }
 }
 
 while ($true) {
@@ -324,7 +342,7 @@ while ($true) {
     Write-Host "  [3] 性能优化 + 启动游戏（不清理）"
     Write-Host "  [4] 仅应用性能优化（切电源计划，不启动游戏）"
     Write-Host "  [0] 退出"
-    $pick = Read-Host "输入编号"
+    $pick = Read-MenuChoice "输入编号"
     if ($null -eq $pick) { return }
     $choice = 0
     if (-not [int]::TryParse([string]$pick, [ref]$choice)) { $choice = -1 }
@@ -334,14 +352,15 @@ while ($true) {
         Invoke-SelectedMode -Mode $choice
     } catch {
         Write-Warning $_.Exception.Message
+        $ServerKey = ''
     }
 }
 
 # SIG # Begin signature block
 # MIIHbwYJKoZIhvcNAQcCoIIHYDCCB1wCAQExDzANBglghkgBZQMEAgEFADB5Bgor
 # BgEEAYI3AgEEoGswaTA0BgorBgEEAYI3AgEeMCYCAwEAAAQQH8w7YFlLCE63JNLG
-# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCAFzZBk1WEN6ZYN
-# GmS5nEFg+68MvvYYyE0HxIpz525zlqCCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
+# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCBJbXavTuUN/P6B
+# fdC0ZjBafFXy9xpD4o9AiXEFXi3nzaCCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
 # uEf6P6t3S1+IMA0GCSqGSIb3DQEBCwUAMDkxNzA1BgNVBAMMLkV4cEdpZnRpYSBB
 # enVyIFByb21pbGlhIE9wdGltaXplciBDb2RlIFNpZ25pbmcwHhcNMjYxMTMwMjMz
 # ODEzWhcNMjkxMTMwMjM0ODEzWjA5MTcwNQYDVQQDDC5FeHBHaWZ0aWEgQXp1ciBQ
@@ -368,14 +387,14 @@ while ($true) {
 # dGlhIEF6dXIgUHJvbWlsaWEgT3B0aW1pemVyIENvZGUgU2lnbmluZwIQJK6WGtDK
 # x7hH+j+rd0tfiDANBglghkgBZQMEAgEFAKCBhDAYBgorBgEEAYI3AgEMMQowCKAC
 # gAChAoAAMBkGCSqGSIb3DQEJAzEMBgorBgEEAYI3AgEEMBwGCisGAQQBgjcCAQsx
-# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCDMza1UNBu+4VDy+FmFQXNz
-# zHUc+p00Ip0nrcGLV0Yg/jANBgkqhkiG9w0BAQEFAASCAYCdZVdfVsZzwwmqw6TE
-# uO3P7pmh0XomL0wIhX7g0AHSw+YNcmfyqZ6lsF6+OrXOkcPbRcc2p55QwZwcaAhF
-# dSX8zJ3SkMCUWPNTBGUWTZDtlJcbvMx1hWRaI3QBwC3uVZXWuhTpumKJp6fxSduw
-# l6+K60dy0AuNBaAlqICf7pjRUP/5A/2PvuHz/gOkDKXgVGdQkNV1RrLyJLwGvgcV
-# 4HuInoB9IZgMyWEomSyPgQKCOgd7sqoKL0jshJZ2gJUmt1ThHtZA56WtpIUFZs0t
-# ga8H9FN+mt270OIejP7U2zP51Zgh3bEoDHot0N0zoRg4PQ7pGqZ4nIev+wMGYmaB
-# Ss6T+YkYQa2nH6dCBsaTlcd3iSkRHZI1sWDSyyjytbejy0Gx449Ix/PaD3UsVryE
-# ZFpktNp7JCK7xsjwQdpf4Ilg+gEIug/qb1t3RJ30dqrsWmK+23PFYqKE4qkVjbDY
-# pxvM+0ZlygPG3mL9pd2l6YkL0eU4F5ctuscwnDWosMQBN6o=
+# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCD9YROK4wJ6SzNBhFrg8pv6
+# afuja32C5zNcGKjshG5zvjANBgkqhkiG9w0BAQEFAASCAYAQAoVYEtmoUuKyGsHe
+# K4KGUIbGFJHVZ6t796V+rh5/P6ee50rHNVVOeWzp/hT3PDfkpFRP4fLg3BvTZMdi
+# GbBz6RZdieiFYbvk/m3CjQHME0ZhrMYumLNRCadbj9Yjk+Vr0hOvc0goUG5oxS3D
+# MwEBwpUsLR77iPKgOXCocn0s2vxvOzPH8PGzsLXu7/l9zNK5NpS1yk5KDOb9KFgP
+# Xs1BqGoUaP59dclAh6S/Bwsyy/fr8p/H+TWFgAO6ZX56Dove0KROYXgBOo+rIST2
+# Xs0niqYvYTNnw0eMP42nzs1AjJnou6YVz3aJTSTH/A+mOMihydJ82jsdH58+idJj
+# lqc7GwczUqfXEfx114THzNVxNlh+JjPe7gTHLr/lU3hx2ogHbYMCgFt2AQdCP9UK
+# CLV7Pw4rIeFDI71rK6Q2/wYONJ8yB7cR1YovLqhSqIHdiQI4Z6crKeBsDDLiQVz/
+# m4Im/KCI7lpWa2s0rUqN9yy5bTIEXPuu4tqfZzjUYV09bqo=
 # SIG # End signature block

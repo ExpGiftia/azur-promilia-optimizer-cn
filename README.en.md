@@ -27,7 +27,7 @@ Double-click `性能监控.bat` while playing to capture CPU, memory, and GPU me
 - **一键启动 (Start menu script)** — one-click menu: clean only / clean + optimize + launch / optimize + launch / optimize only
 - **清理缓存** — standalone cache cleaner with full auto-detection (no hardcoded paths)
 - **性能优化 / 性能恢复** — High performance power plan, verified CN launcher closure after the game window is ready, high game priority, and one-command restore
-- **系统设置** — one-time admin setup: Defender exclusions + Game DVR off
+- **系统设置** — one-time admin setup: Defender exclusions + an attempt to disable the current user Game DVR capture setting
 - **迁移缓存到其他盘** — move the cache off the system drive with junctions (idempotent)
 - **登录自愈** — logon scheduled task that auto-repairs the junctions
 - **缓存监控 / 性能诊断** — measure cache writes and find your bottleneck
@@ -35,6 +35,8 @@ Double-click `性能监控.bat` while playing to capture CPU, memory, and GPU me
 ## Quick start
 
 Extract the entire ZIP, double-click `一键启动.bat`, then choose **1** in the tools list. After an operation, the mode menu reopens. Enter **0** to return to the tools list.
+
+During launch, the launcher process and game process are separate steps. Wait for the game process after the launcher opens and review the console messages. The tool reads back the current user Game DVR capture setting to verify the value is 0. This check does not confirm that an active recording has stopped.
 
 ```powershell
 .\一键启动.bat 迁移缓存到其他盘   # optional: move cache off C:
