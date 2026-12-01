@@ -181,3 +181,7 @@ PowerShell 脚本和模块带有自签名 Authenticode 签名。Windows 默认�
 ## 同时游玩国服和国际服
 
 同时游玩国服和国际服时，可双击 `一键启动-全服.bat`。全服入口会保留日服启动器，以免游戏一同退出。只玩国际服的玩家请访问[国际服仓库](https://github.com/ExpGiftia/azur-promilia-optimizer)。
+
+**PS：日服 Foxo 屏幕翻译正在测试。** [v1.1.0-beta.1 预发布版](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.1.0-beta.1)的全服入口提供独立选项，可在启动日服并优化后尝试启动 Foxo。Foxo 需要单独安装，启动后还需手动绑定游戏窗口，安装与配置步骤见[测试分支说明](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/blob/v1.1.0-beta.1/README.md)。
+
+当前测试版在检测到多条日服记录、且第一条缺少游戏程序路径时，可能等待错误的进程名并超时。真实游戏画面中的中文覆盖、点击穿透和延迟仍待实测。使用联网翻译时，识别出的文字会发送给所选服务。

@@ -69,3 +69,7 @@ The PowerShell scripts and modules carry a self-signed Authenticode signature. W
 ## Playing both CN and international servers
 
 Double-click `一键启动-全服.bat` if you play on both CN and international servers. The all-server entry keeps the JP launcher open to prevent the game from exiting with it. If you only play on international servers, see the [international repository](https://github.com/ExpGiftia/azur-promilia-optimizer).
+
+**PS: Foxo screen translation for the Japanese client is experimental.** The all-server entry in the [v1.1.0-beta.1 prerelease](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.1.0-beta.1) offers an option to optimize and launch the Japanese client with Foxo. Install Foxo separately and bind the game window manually. See the [test branch instructions](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/blob/v1.1.0-beta.1/README.en.md).
+
+If multiple Japanese client records are detected and the first has no game executable path, the test version may wait for the wrong process name and time out. Translation overlay, click-through, and latency still need testing on a live game screen. Online translation sends recognized text to the selected provider.
