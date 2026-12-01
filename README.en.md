@@ -69,3 +69,11 @@ The PowerShell scripts and modules carry a self-signed Authenticode signature. W
 ## Playing both CN and international servers
 
 Double-click `一键启动-全服.bat` if you play on both CN and international servers. The all-server entry keeps the JP launcher open to prevent the game from exiting with it. If you only play on international servers, see the [international repository](https://github.com/ExpGiftia/azur-promilia-optimizer).
+
+### Japanese screen translation (v1.1.0-beta.1)
+
+The all-server launcher offers option **5** to optimize and start the Japanese client and Foxo. Install Foxo separately using the [Foxo installation guide](https://github.com/miaoyu2233/Foxo#readme). In the Foxo directory, create a Python 3.12 environment with `py -3.12 -m venv .venv312` and install dependencies with `.venv312\Scripts\python.exe -m pip install -r requirements.txt`.
+
+Set `AZUR_FOXO_HOME` to the Foxo directory for your Windows user, then reopen the optimizer. In PowerShell, use `[Environment]::SetEnvironmentVariable("AZUR_FOXO_HOME", "path to Foxo", "User")`. If unset, it looks for `work\Foxo` next to the optimizer directory. Option 5 checks Python and core dependencies and returns to the menu if they are unavailable. Select application-window translation in Foxo and bind the game window manually. A borderless window is recommended.
+
+Online translation services receive recognized text. Check your selected provider's privacy policy and limits. OCR accuracy, positioning, and latency still require validation in the game.

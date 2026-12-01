@@ -181,3 +181,18 @@ PowerShell 脚本和模块带有自签名 Authenticode 签名。Windows 默认�
 ## 同时游玩国服和国际服
 
 同时游玩国服和国际服时，可双击 `一键启动-全服.bat`。全服入口会保留日服启动器，以免游戏一同退出。只玩国际服的玩家请访问[国际服仓库](https://github.com/ExpGiftia/azur-promilia-optimizer)。
+
+### 日服屏幕翻译（v1.1.0-beta.1 测试功能）
+
+全服入口的 **[5]** 会在启动日服并应用性能优化后尝试启动 Foxo。Foxo 需要单独安装，首次使用时在 Foxo 选择「应用窗口翻译」并绑定游戏窗口。游戏建议使用无边框窗口模式，避免其他窗口遮挡游戏画面。
+
+请按 [Foxo 安装指南](https://github.com/miaoyu2233/Foxo#readme) 下载项目，在 Foxo 根目录运行：
+
+```powershell
+py -3.12 -m venv .venv312
+.\.venv312\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+可在 PowerShell 中执行 `[Environment]::SetEnvironmentVariable("AZUR_FOXO_HOME", "Foxo 的实际目录", "User")`，然后重新打开优化器。未设置时，工具会查找优化器目录同级的 `work\Foxo`。选项 5 会检查 Python 3.12 和部分核心依赖，失败时显示提示并返回模式菜单。普通启动选项无需 Foxo。
+
+在 Foxo 设置日语转简体中文并选择翻译服务。联网服务会接收识别出的文字，服务限制及隐私政策请查看相应提供方。游戏实际画面的识别效果、译文位置与延迟仍需在本机确认。

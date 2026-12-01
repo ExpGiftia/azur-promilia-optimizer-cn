@@ -14,6 +14,7 @@
     [2] 清理 + 性能优化 + 启动游戏（一键全套，推荐）
     [3] 性能优化 + 启动游戏（不清理）
     [4] 仅应用性能优化（切电源计划，不启动游戏）
+    [5] 性能优化 + 启动日服与 Foxo 翻译
     [0] 退出
 
   非交互示例：
@@ -22,7 +23,7 @@
     powershell -ExecutionPolicy Bypass -File .\一键启动-全服.ps1 -Mode 1 -DryRun
 
   -ServerKey    CN=国服 JP=日服 KR=韩服 TW=台服；缺省交互选择
-  -Mode        1/2/3/4/0；缺省 -1 进入交互菜单
+  -Mode        1/2/3/4/5/0；缺省 -1 进入交互菜单
   -DetectOnly  只打印检测结果后退出
   -DryRun      模式 1/2 中的清理只预览不删除
   -WaitSeconds 等待游戏进程出现的秒数（默认 180）
@@ -34,7 +35,7 @@
 param(
     [ValidateSet('', 'CN', 'JP', 'KR', 'TW')]
     [string]$ServerKey = '',
-    [ValidateSet(-1, 0, 1, 2, 3, 4)]
+    [ValidateSet(-1, 0, 1, 2, 3, 4, 5)]
     [int]$Mode = -1,
     [switch]$DetectOnly,
     [switch]$DryRun,
@@ -134,6 +135,74 @@ if ($DetectOnly) {
 }
 
 # ---------- 菜单 ----------
+function Get-JapaneseFoxoRoot {
+    $root = $env:AZUR_FOXO_HOME
+    if (-not $root) {
+        $root = [IO.Path]::Combine((Split-Path (Split-Path $PSScriptRoot)), 'work', 'Foxo')
+    }
+    foreach ($file in 'foxo\__main__.py', 'requirements.txt', '.venv312\pyvenv.cfg', '.venv312\Scripts\python.exe', '.venv312\Scripts\pythonw.exe') {
+        if (-not (Test-Path -LiteralPath ([IO.Path]::Combine($root, $file)) -PathType Leaf -ErrorAction SilentlyContinue)) {
+            Write-Warning "Foxo 环境不完整：在 $root 中找不到 $file。"
+            Write-Host '安装指南：https://github.com/miaoyu2233/Foxo#readme'
+            Write-Host '请下载 Foxo，在根目录运行 py -3.12 -m venv .venv312，再运行 .venv312\Scripts\python.exe -m pip install -r requirements.txt。'
+            Write-Host '安装在其他位置时，请将 AZUR_FOXO_HOME 指向 Foxo 根目录。'
+            return
+        }
+    }
+    $root = (Resolve-Path -LiteralPath $root -ErrorAction Stop).Path
+    $python = Join-Path $root '.venv312\Scripts\python.exe'
+    $check = 'import sys; from PySide6 import QtWidgets; import requests, mss, numpy, PIL; sys.exit(0 if sys.version_info[:2] == (3, 12) else 1)'
+    try {
+        Push-Location -LiteralPath $root -ErrorAction Stop
+        try {
+            $output = & $python -c $check 2>&1
+            if ($LASTEXITCODE -ne 0) {
+                Write-Warning "Foxo Python 3.12 环境或核心依赖检查失败。请按安装指南安装 requirements.txt。"
+                if ($output) { Write-Host ($output | Out-String) }
+                return
+            }
+        } finally {
+            Pop-Location
+        }
+    } catch {
+        Write-Warning ("无法检查 Foxo 环境：{0}" -f $_.Exception.Message)
+        return
+    }
+    return $root
+}
+
+function Start-JapaneseFoxo {
+    param([string]$Root)
+    try {
+        $python = Join-Path $Root '.venv312\Scripts\pythonw.exe'
+        $session = (Get-Process -Id $PID).SessionId
+        function Get-FoxoProcess {
+            Get-CimInstance Win32_Process -Filter "Name='pythonw.exe' OR Name='python.exe'" -ErrorAction Stop |
+            Where-Object { $_.SessionId -eq $session -and $_.CommandLine -match '(?:^|\s)-m\s+foxo(?:\s|$)' }
+        }
+        $running = Get-FoxoProcess
+        if ($running) {
+            Write-Host '已检测到现有 Foxo 进程，跳过重复启动。请在 Foxo 中确认翻译窗口已绑定 AzurPromiliaJP。'
+            return
+        }
+        # 通过交互桌面启动，避免 Foxo 继承优化器的管理员权限。
+        $desktop = New-Object -ComObject Shell.Application -ErrorAction Stop
+        $desktop.ShellExecute($python, '-m foxo', (Resolve-Path -LiteralPath $root).Path, 'open', 1)
+        $deadline = (Get-Date).AddSeconds(6)
+        do {
+            Start-Sleep -Milliseconds 750
+            $running = Get-FoxoProcess
+        } until ($running -or (Get-Date) -ge $deadline)
+        if ($running) {
+            Write-Host '已检测到 Foxo 进程。请在「应用窗口翻译」中选择 AzurPromiliaJP，并在游戏中确认译文是否显示。'
+        } else {
+            Write-Warning "未检测到 Foxo 进程。请从 $Root 运行 run_foxo.bat 检查环境；优化器将继续处理游戏进程。"
+        }
+    } catch {
+        Write-Warning ("Foxo 启动检查失败：{0}" -f $_.Exception.Message)
+    }
+}
+
 function Invoke-SelectedMode {
     param([int]$Mode)
     Import-Module (Join-Path $PSScriptRoot 'lib\Azur-Tools-All.psm1') -Force -ErrorAction Stop
@@ -155,11 +224,27 @@ function Invoke-SelectedMode {
     }
 
     # ---------- 模式 2/3/4 ----------
-    $doLaunch = $Mode -in 2, 3
+    $doLaunch = $Mode -in 2, 3, 5
     if ($doLaunch) {
         $clients = @(Get-AzurClientsAll -ErrorAction Stop)
-        $client = Select-AzurClientAll $clients $ServerKey
-        if (-not $client) { throw '已返回模式选择菜单。' }
+        if ($Mode -eq 5) {
+            $client = $clients | Where-Object Key -eq 'JP' | Select-Object -First 1
+            if (-not $client -or ($ServerKey -and $ServerKey -ne 'JP')) {
+                throw '选项 5 需要已安装的日服客户端。其他服务器请使用选项 2 或 3。'
+
+            }
+        } else {
+            $client = Select-AzurClientAll $clients $ServerKey
+        }
+        if (-not $client) {
+            throw '已返回模式选择菜单。'
+        }
+        if ($Mode -eq 5) {
+            $foxoRoot = Get-JapaneseFoxoRoot
+            if (-not $foxoRoot) {
+                throw 'Foxo 环境缺失，日服启动已取消。'
+            }
+        }
         $startPath = $client.LauncherPath
         if (-not $startPath) { $startPath = $client.ExePath }
         if (-not $startPath -or -not (Test-Path -LiteralPath $startPath -PathType Leaf)) {
@@ -262,6 +347,7 @@ function Invoke-SelectedMode {
 
     # 关闭启动器（核心优化：启动器抢 CPU/内存）
     if ($client.Key -eq 'JP') {
+        if ($Mode -eq 5) { Start-JapaneseFoxo -Root $foxoRoot }
         Write-Host '日服流程会跳过关闭启动器操作。' -ForegroundColor DarkYellow
     } elseif (-not $KeepLauncher -and $client.LauncherPath) {
         $readyGame = $null
@@ -341,12 +427,13 @@ while ($true) {
     Write-Host "  [2] 清理 + 性能优化 + 启动游戏（一键全套，推荐）"
     Write-Host "  [3] 性能优化 + 启动游戏（不清理）"
     Write-Host "  [4] 仅应用性能优化（切电源计划，不启动游戏）"
+    Write-Host "  [5] 性能优化 + 启动日服与 Foxo 翻译"
     Write-Host "  [0] 退出"
     $pick = Read-MenuChoice "输入编号"
     if ($null -eq $pick) { return }
     $choice = 0
     if (-not [int]::TryParse([string]$pick, [ref]$choice)) { $choice = -1 }
-    if ($choice -lt 0 -or $choice -gt 4) { Write-Host "无效选择，请重新输入。" -ForegroundColor Red; continue }
+    if ($choice -lt 0 -or $choice -gt 5) { Write-Host "无效选择，请重新输入。" -ForegroundColor Red; continue }
     if ($choice -eq 0) { Write-Host "已退出。" -ForegroundColor DarkGray; return }
     try {
         Invoke-SelectedMode -Mode $choice
@@ -359,8 +446,8 @@ while ($true) {
 # SIG # Begin signature block
 # MIIHbwYJKoZIhvcNAQcCoIIHYDCCB1wCAQExDzANBglghkgBZQMEAgEFADB5Bgor
 # BgEEAYI3AgEEoGswaTA0BgorBgEEAYI3AgEeMCYCAwEAAAQQH8w7YFlLCE63JNLG
-# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCBJbXavTuUN/P6B
-# fdC0ZjBafFXy9xpD4o9AiXEFXi3nzaCCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
+# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCA3USaL7K/pD5Pm
+# GKCJwckzDwuqX084ZQ6xh1VfiL3mSqCCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
 # uEf6P6t3S1+IMA0GCSqGSIb3DQEBCwUAMDkxNzA1BgNVBAMMLkV4cEdpZnRpYSBB
 # enVyIFByb21pbGlhIE9wdGltaXplciBDb2RlIFNpZ25pbmcwHhcNMjYxMTMwMjMz
 # ODEzWhcNMjkxMTMwMjM0ODEzWjA5MTcwNQYDVQQDDC5FeHBHaWZ0aWEgQXp1ciBQ
@@ -387,14 +474,14 @@ while ($true) {
 # dGlhIEF6dXIgUHJvbWlsaWEgT3B0aW1pemVyIENvZGUgU2lnbmluZwIQJK6WGtDK
 # x7hH+j+rd0tfiDANBglghkgBZQMEAgEFAKCBhDAYBgorBgEEAYI3AgEMMQowCKAC
 # gAChAoAAMBkGCSqGSIb3DQEJAzEMBgorBgEEAYI3AgEEMBwGCisGAQQBgjcCAQsx
-# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCD9YROK4wJ6SzNBhFrg8pv6
-# afuja32C5zNcGKjshG5zvjANBgkqhkiG9w0BAQEFAASCAYAQAoVYEtmoUuKyGsHe
-# K4KGUIbGFJHVZ6t796V+rh5/P6ee50rHNVVOeWzp/hT3PDfkpFRP4fLg3BvTZMdi
-# GbBz6RZdieiFYbvk/m3CjQHME0ZhrMYumLNRCadbj9Yjk+Vr0hOvc0goUG5oxS3D
-# MwEBwpUsLR77iPKgOXCocn0s2vxvOzPH8PGzsLXu7/l9zNK5NpS1yk5KDOb9KFgP
-# Xs1BqGoUaP59dclAh6S/Bwsyy/fr8p/H+TWFgAO6ZX56Dove0KROYXgBOo+rIST2
-# Xs0niqYvYTNnw0eMP42nzs1AjJnou6YVz3aJTSTH/A+mOMihydJ82jsdH58+idJj
-# lqc7GwczUqfXEfx114THzNVxNlh+JjPe7gTHLr/lU3hx2ogHbYMCgFt2AQdCP9UK
-# CLV7Pw4rIeFDI71rK6Q2/wYONJ8yB7cR1YovLqhSqIHdiQI4Z6crKeBsDDLiQVz/
-# m4Im/KCI7lpWa2s0rUqN9yy5bTIEXPuu4tqfZzjUYV09bqo=
+# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCAj7nQVZ2PvUZ+/XvdVPqLG
+# KTLWzAtmu8mGBRZIpyn86jANBgkqhkiG9w0BAQEFAASCAYBE5a0fnzG6rtprH8Vw
+# RvD2fZwpFUyT21Wh3sVBIRks3FMDFmaucPBQOmO4Pvmbw9RKYOCFA3CScDTQsPYy
+# s7zLF+umLfHO7auRbJJhNIOfEZxofJ7Ph22VmZIwZeXANCi2LQYgQsjXr4oTKL3k
+# Lj4RtidMaXdANSXZ45NhUXeX6afTeqhgnHqu9s/EalzklmlY5TqcUZD9sgvoAwx4
+# VMtSxlQRNphGL/Wx0roMlZr4OeITxy/ZQL32PR1aDugOFTpDDT/+jDRYeMetESgs
+# pvMN8oHZ8DTGlPcbZRMwxbMzOk1omyZVdnEQckGiVvO1z6kzUY8VLKOvz+L0UReN
+# hqAsvEYBhsL1n2Zmc9SV1qWUP9+rq5bFauJEGsO0R5LzAYAdZSPQnm4HRiGToaYU
+# 4y5FqOeyOWxezU8OLInWCPYv2rGYAG8UO6E9yCtTYffLaDr9UHaXjPyqJvDAy8eK
+# jIS6y3GuIddscJh863iV5R88eBiwfFWuABTAYUFKbW7hfhA=
 # SIG # End signature block
