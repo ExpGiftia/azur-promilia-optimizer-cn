@@ -30,6 +30,16 @@ One-click PowerShell toolkit for the **mainland-CN server** of Azur Promilia (�
 
 The toolkit changes Windows settings and manages the shader cache. It does not inject code or modify game files.
 
+## Screen translation with Foxo
+
+Use **Translate screen** to open Foxo v0.2.0 independently. This release translates Japanese into Simplified Chinese.
+
+1. Download the full client, `Foxo-OCR-JP-win-x64-v0.2.0.zip`, from the [Foxo v0.2.0 release](https://github.com/ExpGiftia/Foxo/releases/tag/v0.2.0) and extract it to a writable folder.
+2. Download `Foxo-ja-zh-CN-v1.zip` and leave it zipped beside `Foxo.exe`. Foxo verifies and extracts it on first launch. If the glossary is not detected, click 选择 ZIP in Foxo’s glossary setup window and select the glossary archive.
+3. Click **Translate screen**. If prompted, choose **Select folder and start** and select the folder containing `Foxo.exe`. The optimizer remembers it for the next launch. If you move Foxo, use **Foxo setup and location** in Options.
+
+In Foxo, choose application-window translation and select the game window. By default, MyMemory receives recognized text that the glossary cannot match.
+
 ## Server coverage
 
 This project is **CN-first** (Manjuu, client `AzurPromilia.exe` / `launcher.exe`, cache `%TEMP%\manjuu`; legacy `%TEMP%\manju` also handled) and has been tested on a real CN install.
@@ -88,7 +98,7 @@ Cache previews, cleanup, and migration cover all servers by default. Select **CN
 
 Double-click `一键启动-全服.bat` if you play on both CN and international servers. The all-server entry keeps the JP launcher open to prevent the game from exiting with it. If you only play on international servers, see the [international repository](https://github.com/ExpGiftia/azur-promilia-optimizer).
 
-### Japanese screen translation (v1.1.0-beta.1)
+### Source-based Foxo integration in the all-server BAT
 
 The all-server launcher offers option **5** to optimize and start the Japanese client and Foxo. Install Foxo separately using the [Foxo installation guide](https://github.com/miaoyu2233/Foxo#readme). In the Foxo directory, create a Python 3.12 environment with `py -3.12 -m venv .venv312` and install dependencies with `.venv312\Scripts\python.exe -m pip install -r requirements.txt`.
 

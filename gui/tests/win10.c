@@ -180,6 +180,35 @@ static int check_ownership(void) {
     wprintf(L"PASS exclusion ownership, shared restore, denied restore and retry (mock provider)\n");
     return 0;
 }
+static int check_portable_foxo(const wchar_t *root) {
+    Path folder, packaged, saved, found, source, marker;
+    TEST(SetEnvironmentVariableW(L"AZUR_FOXO_HOME", root));
+    TEST(!find_foxo_exe(found) && !*found);
+    TEST(pathjoin(folder, root, L"Foxo") && write_sample(folder, L".fixture", marker));
+    TEST(pathjoin(source, root, L"fixture.exe") && pathjoin(packaged, folder, L"Foxo.exe"));
+    TEST(CopyFileW(source, packaged, TRUE) && find_foxo_exe(found) && !_wcsicmp(found, packaged));
+    TEST(pathjoin(folder, root, L"custom Foxo 安装") && write_sample(folder, L".fixture", marker));
+    TEST(pathjoin(saved, folder, L"Foxo.exe") && CopyFileW(source, saved, TRUE));
+    TEST(!remember_foxo_exe(source) && remember_foxo_exe(saved));
+    TEST(find_foxo_exe(found) && !_wcsicmp(found, saved));
+    TEST(start_foxo_exe(saved));
+    Sleep(300);
+    DWORD pid = process_id(saved);
+    TEST(pid && start_foxo_exe(saved) && process_id(saved) == pid);
+    stop_fixture(saved);
+    TEST(DeleteFileW(saved) && !start_foxo_exe(saved));
+    TEST(find_foxo_exe(found) && !_wcsicmp(found, packaged));
+    TEST(DeleteFileW(packaged) && !find_foxo_exe(found));
+    TEST(CopyFileW(source, saved, TRUE) && SetEnvironmentVariableW(L"AZUR_FOXO_HOME", folder));
+    HKEY prefs;
+    TEST(RegOpenKeyExW(HKEY_CURRENT_USER, foxo_key, 0, KEY_SET_VALUE, &prefs) == ERROR_SUCCESS);
+    TEST(RegDeleteValueW(prefs, L"FoxoExe") == ERROR_SUCCESS);
+    RegCloseKey(prefs);
+    TEST(find_foxo_exe(found) && !_wcsicmp(found, saved));
+    TEST(DeleteFileW(saved) && !find_foxo_exe(found));
+    wprintf(L"PASS portable Foxo discovery, remembered selection, working directory, duplicate launch and moved folder\n");
+    return 0;
+}
 static int exercise(const wchar_t *root) {
     Job j = {0};
     j.all = TRUE;
@@ -194,6 +223,7 @@ static int exercise(const wchar_t *root) {
     PathRemoveBackslashW(verify);
     TEST(!_wcsicmp(tmp, verify));
     StringCchCopyW(appdir, CAP, root);
+    TEST(!check_portable_foxo(root));
     GetModuleFileNameW(NULL, self, CAP);
     power_state_path(state);
     cancelMonitor = CreateEventW(NULL, TRUE, FALSE, NULL);

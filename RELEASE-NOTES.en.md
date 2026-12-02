@@ -9,7 +9,7 @@
 - The dashboard uses GPU rendering when available. If the graphics device is unavailable or lost, it switches to software rendering. The activity log records the adapter name or the fallback error code.
 - The dashboard, menus, dialogs and log use embedded Source Han Sans. Body text uses weight 400, emphasized text 600 and titles 700. The font permits commercial use and requires no installation. [Font license](LICENSE-Source-Han-Sans.txt)
 - Rescanning keeps a valid custom installation selected. If the selected client has disappeared, the dashboard asks you to choose again.
-- The former Clean & launch button is now a disabled placeholder labeled Reserved. Cache cleanup remains available as a separate action.
+- Use **Translate screen** to open Foxo v0.2.0 independently. This release translates Japanese into Simplified Chinese. [Screen translation with Foxo](README.en.md)
 
 ## Quick start
 

@@ -30,6 +30,16 @@
 2. **卡顿**：瓶颈**不是显卡**，而是 CPU 单线程 + 内存 + 引擎本身。启动器在后台抢 CPU/内存、DLSS 有 bug、游戏越玩越卡（内存泄漏）。
    - 参考视频：[技术分析：性能问题究竟因何而起？](https://www.bilibili.com/video/BV1xv1Nz9Ewf)、[为什么关掉游戏启动器，游戏能够变流畅？](https://www.bilibili.com/video/BV1js11zXEBd)
 
+## 用 Foxo 进行屏幕翻译
+
+主界面的「屏幕翻译」可独立打开 Foxo v0.2.0。此版将日文翻译成简体中文。
+
+1. 从 [Foxo v0.2.0 下载页](https://github.com/ExpGiftia/Foxo/releases/tag/v0.2.0) 下载完整客户端 `Foxo-OCR-JP-win-x64-v0.2.0.zip`，解压到可写入的目录。
+2. 下载词库 `Foxo-ja-zh-CN-v1.zip`，原样放在 `Foxo.exe` 旁。Foxo 首次启动时会校验并解压词库。若未自动识别，在 Foxo 的词库安装窗口点击「选择 ZIP」。
+3. 点击「屏幕翻译」。首次提示安装时，点「选择目录并启动」，选中包含 `Foxo.exe` 的目录。以后点击按钮即可直接启动。移动程序后，可在「设置」里的「Foxo 安装与位置」重新选择。
+
+在 Foxo 中点击「应用窗口翻译」，再选择游戏窗口。默认情况下，词库未命中的识别文字会发送给 MyMemory。
+
 ## 服务器支持
 
 本项目**以国服为主**（Manjuu 直营，客户端 `AzurPromilia.exe` / `launcher.exe`，缓存目录 `%TEMP%\manjuu`，旧版本 `%TEMP%\manju` 同样兼容），已在真实国服安装上完成实测（缓存目录、进程名、启动器行为均验证）。
@@ -198,7 +208,7 @@ PowerShell 脚本和模块带有自签名 Authenticode 签名。Windows 默认�
 
 同时游玩国服和国际服时，可双击 `一键启动-全服.bat`。全服入口会保留日服启动器，以免游戏一同退出。只玩国际服的玩家请访问[国际服仓库](https://github.com/ExpGiftia/azur-promilia-optimizer)。
 
-### 日服屏幕翻译（v1.1.0-beta.1 测试功能）
+### 全服 BAT 的 Foxo 源码版联动
 
 全服入口的 **[5]** 会在启动日服并应用性能优化后尝试启动 Foxo。Foxo 需要单独安装，首次使用时在 Foxo 选择「应用窗口翻译」并绑定游戏窗口。游戏建议使用无边框窗口模式，避免其他窗口遮挡游戏画面。
 

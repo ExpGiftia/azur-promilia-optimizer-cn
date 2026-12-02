@@ -43,12 +43,15 @@ static void label(HDC dc, RECT r, const wchar_t *s, HFONT font, COLORREF color, 
         DrawTextW(dc, s, -1, &r, flags);
     }
 }
-static BOOL matches_embedded_font(HDC dc, int language, int weight) {
+static int resource_for_text(int language, int weight) {
     HMODULE module = GetModuleHandleW(NULL);
     int first = language == 2 ? 206 : language == 1 ? 203 : 200;
     if (!language && !FindResourceW(module, MAKEINTRESOURCEW(first), RT_RCDATA))
         first = 203;
-    int id = first + (weight == 400 ? 0 : weight == 600 ? 1 : 2);
+    return first + (weight == 400 ? 0 : weight == 600 ? 1 : 2);
+}
+static BOOL matches_embedded_font(HDC dc, int id) {
+    HMODULE module = GetModuleHandleW(NULL);
     HRSRC res = FindResourceW(module, MAKEINTRESOURCEW(id), RT_RCDATA);
     if (!res) return FALSE;
     const BYTE *data = LockResource(LoadResource(module, res));
@@ -66,14 +69,14 @@ static BOOL matches_embedded_font(HDC dc, int language, int weight) {
     }
     return FALSE;
 }
-static BOOL compare(Sample *a, Sample *b, int dpi, BOOL dark, const wchar_t *text, int language, int weight) {
-    const wchar_t *family = ui_font_family(language, weight);
+static BOOL compare(Sample *a, Sample *b, int dpi, BOOL dark, const wchar_t *text, const wchar_t *family,
+                    int weight, int resource) {
     RECT area = {7, 5, 599, 115}, row = {15, 12, 580, 44}, clipped = {17, 55, 156, 92};
     RECT cover = {105, 22, 125, 34};
     COLORREF bg = dark ? RGB(25, 25, 28) : RGB(244, 245, 248);
     COLORREF fg = dark ? RGB(244, 244, 248) : RGB(26, 29, 38);
     HFONT font =
-        CreateFontW(-MulDiv(14, dpi, 96), 0, 0, 0, weight, 0, 0, 0, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+        CreateFontW(-MulDiv(resource == 210 ? 19 : 14, dpi, 96), 0, 0, 0, weight, 0, 0, 0, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
                     CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, family);
     UINT flags = DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX;
     if (!font || !gpu_begin(a->dc, area))
@@ -85,7 +88,11 @@ static BOOL compare(Sample *a, Sample *b, int dpi, BOOL dark, const wchar_t *tex
     BOOL match = GetTextFaceW(b->dc, LF_FACESIZE, actual) &&
                  GetFontData(b->dc, 0x322f534f, 0, os2, sizeof(os2)) == sizeof(os2) &&
                  (os2[4] * 256 + os2[5]) == weight &&
-                 matches_embedded_font(b->dc, language, weight);
+                 matches_embedded_font(b->dc, resource);
+    if (resource == 210) {
+        WORD glyph = 0xffff;
+        match = match && GetGlyphIndicesW(b->dc, text, 1, &glyph, GGI_MARK_NONEXISTING_GLYPHS) == 1 && glyph != 0xffff && glyph != 0;
+    }
     SelectObject(b->dc, probe);
     if (!match) fwprintf(stderr, L"Expected bundled face %ls at %d, selected %ls\n", family, weight, actual);
     fill(a->dc, area, bg);
@@ -134,15 +141,20 @@ int wmain(void) {
             for (unsigned j = 0; j < COUNT(locales); ++j)
                 for (int dark = 0; dark <= 1; ++dark)
                     for (unsigned w = 0; w < COUNT(weights); ++w)
-                        if (!compare(&a, &b, scales[i], dark, labels[locales[j]], locales[j], weights[w]))
+                        if (!compare(&a, &b, scales[i], dark, labels[locales[j]], ui_font_family(locales[j], weights[w]),
+                                     weights[w], resource_for_text(locales[j], weights[w])))
                             result = 1;
+        for (unsigned i = 0; i < COUNT(scales); ++i)
+            for (int dark = 0; dark <= 1; ++dark)
+                if (!compare(&a, &b, scales[i], dark, L"\uE001", L"Azur Foxo Button", 400, 210))
+                    result = 1;
     }
     gpu_close();
     release_sample(&b);
     release_sample(&a);
     unload_ui_fonts();
     if (!result)
-        puts("PASS native text pixel parity: all edition languages x 3 weights x 4 DPI settings x 2 themes, with clipping and "
+        puts("PASS Foxo outline and native text pixel parity: all edition languages x 3 weights x 4 DPI settings x 2 themes, with clipping and "
              "overlap");
     return result;
 }

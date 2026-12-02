@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <title>Foxo ear outline</title>
+  <desc>Button outline adapted from the ear contour in ExpGiftia/Foxo v0.2.0, foxo/logo.py. MIT license.</desc>
+  <path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+        d="M 4.3 19 C 3.8 16.8 1.4 9.2 2.6 4.8 C 5.1 6.5 7.6 9.3 9.2 12.2
+           Q 12 11.1 14.8 12.2 C 16.4 9.3 18.9 6.5 21.4 4.8 C 22.6 9.2 20.2 16.8 19.7 19"/>
+</svg>

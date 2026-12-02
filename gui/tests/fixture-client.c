@@ -12,6 +12,11 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE prev, PWSTR args, int show) {
         return 2;
     if (!_wcsicmp(name, L"python.exe"))
         return wcsstr(args, L"-c ") ? 0 : 1;
+    if (!_wcsicmp(name, L"Foxo.exe")) {
+        wchar_t cwd[MAX_PATH];
+        if (*args || !GetCurrentDirectoryW(MAX_PATH, cwd) || _wcsicmp(cwd, dir))
+            return 5;
+    }
     BOOL launcher = StrStrIW(name, L"launcher") != NULL;
     if (launcher) {
         if (!_wcsicmp(name, L"launcher.exe") && !wcsstr(args, L"source=2"))

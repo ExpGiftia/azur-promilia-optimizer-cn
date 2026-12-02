@@ -12,19 +12,23 @@ static FontRegion regions[] = {
     {206, L"Azur UI TW", L"Azur UI TW Semibold"}
 };
 
-void load_ui_fonts(HMODULE module) {
-    for (int i = 0; i < ARRAYSIZE(regions); ++i) {
-        for (int w = 0; w < 3; ++w) {
-            HRSRC resource = FindResourceW(module, MAKEINTRESOURCEW(regions[i].resource + w), RT_RCDATA);
-            if (!resource)
-                continue;
-            DWORD count = 0;
-            HGLOBAL data = LoadResource(module, resource);
-            if (data)
-                regions[i].handles[w] = AddFontMemResourceEx(LockResource(data), SizeofResource(module, resource), NULL, &count);
-        }
-    }
+static HANDLE foxoIcon;
+
+static HANDLE load_font_resource(HMODULE module, int id) {
+    HRSRC resource = FindResourceW(module, MAKEINTRESOURCEW(id), RT_RCDATA);
+    HGLOBAL data = resource ? LoadResource(module, resource) : NULL;
+    DWORD count = 0;
+    return data ? AddFontMemResourceEx(LockResource(data), SizeofResource(module, resource), NULL, &count) : NULL;
 }
+
+void load_ui_fonts(HMODULE module) {
+    for (int i = 0; i < ARRAYSIZE(regions); ++i)
+        for (int w = 0; w < 3; ++w)
+            regions[i].handles[w] = load_font_resource(module, regions[i].resource + w);
+    foxoIcon = load_font_resource(module, 210);
+}
+
+BOOL foxo_icon_loaded(void) { return foxoIcon != NULL; }
 
 const wchar_t *ui_font_family(int language, int weight) {
     int index = language == 1 ? 1 : language == 2 ? 2 : 0;
@@ -40,6 +44,10 @@ const wchar_t *ui_font_family(int language, int weight) {
 }
 
 void unload_ui_fonts(void) {
+    if (foxoIcon) {
+        RemoveFontMemResourceEx(foxoIcon);
+        foxoIcon = NULL;
+    }
     for (int i = 0; i < ARRAYSIZE(regions); ++i)
         for (int w = 0; w < 3; ++w)
             if (regions[i].handles[w]) {

@@ -9,6 +9,8 @@
 201 RCDATA "../fonts/AzurUICN-Semibold.ttf"
 202 RCDATA "../fonts/AzurUICN-Bold.otf"
 209 RCDATA "../../LICENSE-Source-Han-Sans.txt"
+210 RCDATA "../icons/foxo-button.ttf"
+211 RCDATA "../../LICENSE-Foxo-Icon.txt"
 1 24 "../app.manifest"
 1 VERSIONINFO
 FILEVERSION OPT_MAJOR,OPT_MINOR,OPT_PATCH,OPT_BETA

@@ -180,6 +180,52 @@ static BOOL launch(const wchar_t *exe, const wchar_t *args, const wchar_t *cwd, 
     CloseHandle(pi.hProcess);
     return !result || failure(exe, result);
 }
+static const wchar_t foxo_key[] = L"Software\\ExpGiftia\\AzurPromiliaOptimizer";
+
+static BOOL foxo_file(const wchar_t *exe) {
+    return *exe && !PathIsRelativeW(exe) && !_wcsicmp(PathFindFileNameW(exe), L"Foxo.exe") && file(exe);
+}
+
+BOOL find_foxo_exe(Path exe) {
+    DWORD bytes = sizeof(Path);
+    if (RegGetValueW(HKEY_CURRENT_USER, foxo_key, L"FoxoExe", RRF_RT_REG_SZ, NULL, exe, &bytes) == ERROR_SUCCESS &&
+        foxo_file(exe))
+        return TRUE;
+    Path root;
+    DWORD n = GetEnvironmentVariableW(L"AZUR_FOXO_HOME", root, CAP);
+    if (n && n < CAP && pathjoin(exe, root, L"Foxo.exe") && foxo_file(exe))
+        return TRUE;
+    if (pathjoin(exe, appdir, L"Foxo\\Foxo.exe") && foxo_file(exe))
+        return TRUE;
+    if (pathjoin(exe, appdir, L"Foxo.exe") && foxo_file(exe))
+        return TRUE;
+    exe[0] = 0;
+    return FALSE;
+}
+
+BOOL remember_foxo_exe(const wchar_t *exe) {
+    if (!foxo_file(exe))
+        return FALSE;
+    return RegSetKeyValueW(HKEY_CURRENT_USER, foxo_key, L"FoxoExe", REG_SZ, exe,
+                           (DWORD)((wcslen(exe) + 1) * sizeof(*exe))) == ERROR_SUCCESS;
+}
+
+BOOL start_foxo_exe(const wchar_t *exe) {
+    if (!foxo_file(exe))
+        return failure(exe, ERROR_FILE_NOT_FOUND);
+    if (process_id(exe)) {
+        say(L"%s", tr(L"foxoAlready"));
+        return TRUE;
+    }
+    Path root;
+    if (FAILED(StringCchCopyW(root, CAP, exe)) || !PathRemoveFileSpecW(root))
+        return failure(exe, ERROR_BAD_PATHNAME);
+    if (!launch(exe, L"", root, FALSE))
+        return FALSE;
+    say(L"%s", tr(L"foxoStarted"));
+    return TRUE;
+}
+
 static BOOL foxo(Path root, Path pythonw) {
     if (!GetEnvironmentVariableW(L"AZUR_FOXO_HOME", root, CAP)) {
         Path parent;
@@ -260,8 +306,8 @@ static BOOL run_settings(const Job *j, BeforeSystem *before) {
     BOOL start = j->action == PLAY || j->action == FOXO;
     if ((start || j->action == OPTIMIZE) && (!file(c.exe) || (c.launcher[0] && !file(c.launcher))))
         return failure(tr(L"none"), ERROR_FILE_NOT_FOUND);
-    Path root, pyw;
-    if (j->action == FOXO && (!MAINLAND || wcscmp(c.key, L"JP") || !foxo(root, pyw)))
+    Path root, pyw, portable = L"";
+    if (j->action == FOXO && (!MAINLAND || wcscmp(c.key, L"JP") || (!find_foxo_exe(portable) && !foxo(root, pyw))))
         return FALSE;
     if (j->action == POWER_ONLY)
         return power_plan(FALSE);
@@ -288,8 +334,11 @@ static BOOL run_settings(const Job *j, BeforeSystem *before) {
         return failure(c.exe, WAIT_TIMEOUT);
     if (!remember_priority(before, &c, j->priority))
         return FALSE;
-    if (j->action == FOXO && !process_id(pyw) && !launch(pyw, L"-m foxo", root, FALSE))
-        return FALSE;
+    if (j->action == FOXO) {
+        BOOL ok = *portable ? start_foxo_exe(portable) : process_id(pyw) || launch(pyw, L"-m foxo", root, FALSE);
+        if (!ok)
+            return FALSE;
+    }
     if (j->wsl && !run_system(L"wsl.exe", L"--shutdown", NULL))
         return FALSE;
     if (!wcscmp(c.key, L"JP"))

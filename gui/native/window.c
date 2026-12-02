@@ -53,7 +53,7 @@ enum {
     B_PREVIEW,
     B_CLEAN,
     B_PLAY,
-    B_RESERVED,
+    B_TRANSLATE,
     B_MOVE,
     B_REPAIR,
     B_RESTORE,
@@ -88,7 +88,7 @@ static const ButtonSpec buttons[] = {{L"theme", 0xe708},
                                      {L"cPreview", 0xe721},
                                      {L"cClean", 0xe74d},
                                      {L"cPlay", 0xe768},
-                                     {L"reserved", 0},
+                                     {L"screenTranslate", 0xe001},
                                      {L"cMove", 0xe8b7},
                                      {L"cRepair", 0xe895},
                                      {L"cRestore", 0xe777},
@@ -110,7 +110,7 @@ static const ButtonSpec buttons[] = {{L"theme", 0xe708},
                                      {L"exportLog", 0xe74e},
                                      {L"openLogs", 0xe838}};
 static HWND btn[B_LAST - B_THEME], logview;
-static HFONT font, captionFont, bold, title, num, smallLaunch, logFont, icons, launchFace;
+static HFONT font, captionFont, bold, title, num, smallLaunch, logFont, icons, foxoIconFace, launchFace;
 static HBRUSH bgBrush, editBrush;
 static COLORREF bg, card, inner, fg, muted, accent;
 static BOOL dark, admin, all = MAINLAND, keep, wsl, autoscroll = TRUE, busy, updating;
@@ -172,7 +172,7 @@ static HFONT face(const wchar_t *name, int size, int weight) {
                        CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, name);
 }
 static void release_faces(void) {
-    HFONT *handles[] = {&font, &captionFont, &bold, &title, &num, &smallLaunch, &logFont, &icons};
+    HFONT *handles[] = {&font, &captionFont, &bold, &title, &num, &smallLaunch, &logFont, &icons, &foxoIconFace};
     for (int i = 0; i < COUNT(handles); i++)
         if (*handles[i])
             DeleteObject(*handles[i]);
@@ -189,6 +189,7 @@ static void fonts(void) {
     smallLaunch = face(semibold, 17, 600);
     logFont = face(family, 13, 400);
     icons = face(L"Segoe MDL2 Assets", 16, 400);
+    foxoIconFace = foxo_icon_loaded() ? face(L"Azur Foxo Button", 19, 400) : NULL;
     if (logview)
         SendMessageW(logview, WM_SETFONT, (WPARAM)logFont, TRUE);
     if (logTip)
@@ -278,7 +279,7 @@ static void layout(void) {
     groupStride = compact ? 46 : 59;
     int buttonOffset = compact ? 17 : 21;
     optionsTop = sectionTop + 2 * groupStride + 2;
-    const int actions[][4] = {{B_PLAY, B_PREVIEW, B_CLEAN, B_RESERVED},
+    const int actions[][4] = {{B_PLAY, B_PREVIEW, B_CLEAN, B_TRANSLATE},
                               {B_MOVE, B_REPAIR, B_RESTORE, B_OPT},
                               {B_SETUP, B_DIAG, B_MON, B_FOLDER}};
     for (int group = 0; group < 3; group++) {
@@ -472,11 +473,11 @@ static void draw_button(DRAWITEMSTRUCT *d) {
             fill(dc, knob, RGB(255, 255, 255), 10);
             t.right = rail.left - px(5);
             label(dc, t, caption, font, txt, DT_LEFT);
-        } else if (spec->icon) {
+        } else if (spec->icon && (id != B_TRANSLATE || foxoIconFace)) {
             wchar_t glyph[2] = {spec->icon, 0};
             t.left += px(9);
             t.right = t.left + px(19);
-            label(dc, t, glyph, icons, txt, DT_CENTER);
+            label(dc, t, glyph, id == B_TRANSLATE ? foxoIconFace : icons, txt, DT_CENTER);
             t = r;
             t.left += px(32);
             t.right -= px(4);
@@ -488,7 +489,7 @@ static void draw_button(DRAWITEMSTRUCT *d) {
 
 static void refresh_buttons(void) {
     for (int i = B_CLIENT; i <= B_MORE; i++)
-        EnableWindow(btn[i - B_THEME], !busy && i != B_RESERVED);
+        EnableWindow(btn[i - B_THEME], !busy);
     EnableWindow(btn[B_PLAY - B_THEME], !busy && selected >= 0);
     EnableWindow(btn[B_KEEP - B_THEME], !busy && !jp_selected());
     SetWindowTextW(btn[B_KEEP - B_THEME], keep_label());
@@ -753,6 +754,7 @@ typedef struct {
     BOOL error;
     HFONT heading, bodyFont;
     Path folder;
+    const wchar_t *secondary;
 } ErrorView;
 static void error_colors(HWND w) {
     DwmSetWindowAttribute(w, 20, &dark, sizeof(dark));
@@ -904,10 +906,10 @@ static INT_PTR CALLBACK error_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         SetWindowTextW(w, tr(L"desk"));
         SetDlgItemTextW(w, IDC_ERROR_TITLE, v->title);
         SetDlgItemTextW(w, IDC_ERROR_BODY, v->message);
-        SetDlgItemTextW(w, IDC_ERROR_FOLDER, tr(L"openLogs"));
-        if (!v->error || !*v->folder)
+        SetDlgItemTextW(w, IDC_ERROR_FOLDER, v->secondary ? v->secondary : tr(L"openLogs"));
+        if (!v->secondary && (!v->error || !*v->folder))
             ShowWindow(GetDlgItem(w, IDC_ERROR_FOLDER), SW_HIDE);
-        EnableWindow(GetDlgItem(w, IDC_ERROR_FOLDER), *v->folder != 0);
+        EnableWindow(GetDlgItem(w, IDC_ERROR_FOLDER), v->secondary || *v->folder);
         SetDlgItemTextW(w, IDC_ERROR_REPORT, v->action ? v->action : L"");
         SetDlgItemTextW(w, IDCANCEL, tr(v->action && !v->error ? L"cancel" : L"close"));
         if (!v->action)
@@ -952,6 +954,10 @@ static INT_PTR CALLBACK error_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_COMMAND:
         switch (LOWORD(wp)) {
         case IDC_ERROR_FOLDER:
+            if (v->secondary) {
+                EndDialog(w, IDC_ERROR_FOLDER);
+                return TRUE;
+            }
             if (*v->folder &&
                 (INT_PTR)ShellExecuteW(w, L"open", v->folder, NULL, NULL, SW_SHOWNORMAL) <= 32) {
                 v->message = tr(L"folderError");
@@ -982,24 +988,77 @@ static INT_PTR CALLBACK error_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
     }
     return FALSE;
 }
+static INT_PTR present_prompt(ErrorView *view) {
+    HWND previous = errorWindow;
+    view->bodyFont = view->heading = NULL;
+    INT_PTR result = DialogBoxParamW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(IDD_ERROR),
+                                     previous ? previous : mainwin, error_proc, (LPARAM)view);
+    errorWindow = previous;
+    if (result == -1)
+        append_log(view->message);
+    return result;
+}
 static BOOL prompt(const wchar_t *heading, const wchar_t *message, const wchar_t *action,
                    const wchar_t *pathLabel, const wchar_t *path, const wchar_t *folder, BOOL error) {
-    HWND previous = errorWindow;
     ErrorView view = {heading, message, action, pathLabel, path && *path ? path : NULL, error};
     if (folder && directory(folder))
         StringCchCopyW(view.folder, CAP, folder);
-    INT_PTR result = DialogBoxParamW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(IDD_ERROR),
-                                     previous ? previous : mainwin, error_proc, (LPARAM)&view);
-    errorWindow = previous;
-    if (result == -1)
-        append_log(message);
-    return result == IDYES;
+    return present_prompt(&view) == IDYES;
 }
 BOOL show_error(const wchar_t *message, const wchar_t *pathLabel, const wchar_t *path,
                 const wchar_t *folderPath, BOOL allowReport) {
     return prompt(tr(L"failed"), message, allowReport ? tr(L"openIssue") : NULL, pathLabel, path, folderPath,
                   TRUE);
 }
+static BOOL launch_translator(const wchar_t *exe) {
+    if (!start_foxo_exe(exe)) {
+        DWORD error = GetLastError();
+        wchar_t message[640], detail[460] = L"";
+        FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, NULL, error, 0,
+                       detail, COUNT(detail), NULL);
+        StringCchPrintfW(message, COUNT(message), L"Foxo [%lu] %s", error, detail);
+        show_error(message, tr(L"location"), exe, NULL, FALSE);
+        return FALSE;
+    }
+    return TRUE;
+}
+
+static void screen_translation(BOOL setup) {
+    if (busy)
+        return;
+    Path exe;
+    BOOL found = find_foxo_exe(exe);
+    if (found && !setup) {
+        launch_translator(exe);
+        return;
+    }
+    wchar_t instructions[1600];
+    StringCchPrintfW(instructions, COUNT(instructions), L"1. %s\r\n\r\n2. %s\r\n\r\n%s",
+                     tr(L"foxoStep1"), tr(L"foxoStep2"), tr(L"foxoUse"));
+    ErrorView view = {tr(L"foxoSetup"), instructions, tr(L"foxoDownload"), tr(L"location"),
+                      found ? exe : NULL};
+    view.secondary = tr(L"foxoLocate");
+    for (;;) {
+        INT_PTR choice = present_prompt(&view);
+        if (choice == IDYES) {
+            const wchar_t *url = L"https://github.com/ExpGiftia/Foxo/releases/tag/v0.2.0";
+            if ((INT_PTR)ShellExecuteW(mainwin, L"open", url, NULL, NULL, SW_SHOWNORMAL) <= 32)
+                show_error(tr(L"browserError"), L"GitHub", url, NULL, FALSE);
+            return;
+        }
+        Path root, selectedExe;
+        if (choice != IDC_ERROR_FOLDER || !folder(root, tr(L"foxoFolder")))
+            return;
+        if (!pathjoin(selectedExe, root, L"Foxo.exe") || !file(selectedExe)) {
+            show_error(tr(L"foxoNotFound"), tr(L"location"), root, NULL, FALSE);
+            continue;
+        }
+        if (launch_translator(selectedExe) && !remember_foxo_exe(selectedExe))
+            say(L"%s", tr(L"foxoSaveError"));
+        return;
+    }
+}
+
 static void act_menu(int id, const Action *ids, int count) {
     HMENU m = CreatePopupMenu();
     for (int i = 0; i < count; i++) {
@@ -1116,13 +1175,16 @@ static void command(int id) {
         add_menu(m, 71, tr(L"waitExit"), waitExit);
         add_menu(m, 73, tr(L"forceOnce"), forceOnce);
         add_menu(m, 74, tr(L"detect"), FALSE);
+        add_menu(m, 75, tr(L"foxoSetup"), FALSE);
         int k = popup(m, id);
         if (k == 1)
             update(TRUE);
         else if (k == 2) {
             SendMessageW(logview, EM_SETSEL, 0, -1);
             SendMessageW(logview, WM_COPY, 0, 0);
-        } else if (k == 74)
+        } else if (k == 75)
+            screen_translation(TRUE);
+        else if (k == 74)
             begin_action(REPORT);
         else if (k == 73)
             forceOnce = !forceOnce;
@@ -1151,6 +1213,9 @@ static void command(int id) {
         break;
     case B_CLEAN:
         begin_action(CLEAN);
+        break;
+    case B_TRANSLATE:
+        screen_translation(FALSE);
         break;
     case B_PLAY:
         begin_action(PLAY);
@@ -1297,7 +1362,7 @@ static LRESULT CALLBACK proc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
         cancelMonitor = CreateEventW(NULL, TRUE, FALSE, NULL);
         for (int i = 0; i < COUNT(buttons); i++)
             btn[i] = CreateWindowW(L"BUTTON", L"", WS_CHILD | WS_VISIBLE | BS_OWNERDRAW |
-                                       (B_THEME + i == B_RESERVED ? WS_DISABLED : WS_TABSTOP), 0, 0, 0, 0, wnd, (HMENU)(INT_PTR)(B_THEME + i), NULL, NULL);
+                                       WS_TABSTOP, 0, 0, 0, 0, wnd, (HMENU)(INT_PTR)(B_THEME + i), NULL, NULL);
         SetWindowPos(btn[B_PLAY - B_THEME], btn[B_CLIENT - B_THEME], 0, 0, 0, 0,
                      SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         logview = CreateWindowExW(0, MSFTEDIT_CLASS, L"",
