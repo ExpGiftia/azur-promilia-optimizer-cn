@@ -25,7 +25,7 @@ param(
     [string]$TargetDir = ''
 )
 
-$ErrorActionPreference = 'Continue'
+$ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'lib\Azur-Tools.psm1') -Force
 $TaskName = 'AzurPromilia-CN-CacheJunctionHeal'
 $Log = Join-Path $PSScriptRoot '自愈日志.txt'
@@ -45,7 +45,7 @@ function Do-Heal {
     foreach ($p in (Get-AzurCachePaths)) {
         $n = Split-Path -Leaf $p
         $s = if (-not (Test-Path -LiteralPath $p)) { '缺失' }
-             elseif (Test-IsJunction $p) { '联接' }
+             elseif (Get-AzurRedirect $p) { '联接' }
              else { '普通目录' }
         $before += "$n=$s"
     }
@@ -55,7 +55,7 @@ function Do-Heal {
     foreach ($p in (Get-AzurCachePaths)) {
         $n = Split-Path -Leaf $p
         $s = if (-not (Test-Path -LiteralPath $p)) { '缺失' }
-             elseif (Test-IsJunction $p) { '联接' }
+             elseif (Get-AzurRedirect $p) { '联接' }
              else { '普通目录' }
         $after += "$n=$s"
     }
@@ -82,7 +82,7 @@ if ($Status) {
     "`n当前联接状态:"
     foreach ($p in (Get-AzurCachePaths)) {
         if (-not (Test-Path -LiteralPath $p)) { "  [缺失]    $p"; continue }
-        if (Test-IsJunction $p) { "  [联接]    $p -> $(Get-JunctionTarget $p)" }
+        if (Get-AzurRedirect $p) { "  [联接]    $p -> $(@((Get-AzurRedirect $p).Target)[0])" }
         else { "  [普通目录] $p" }
     }
     return
@@ -101,7 +101,7 @@ if ($Uninstall) {
 
 # ---------- 立即修复一次 ----------
 if ($Heal) {
-    $null = Do-Heal -Dir $TargetDir
+    if (!(Do-Heal -Dir $TargetDir)) { throw "Cache repair failed. $Log" }
     '执行结果见日志: ' + $Log
     Get-Content -LiteralPath $Log -Tail 2 -ErrorAction SilentlyContinue
     return
@@ -145,8 +145,8 @@ if ($Install) {
 # SIG # Begin signature block
 # MIIHbwYJKoZIhvcNAQcCoIIHYDCCB1wCAQExDzANBglghkgBZQMEAgEFADB5Bgor
 # BgEEAYI3AgEEoGswaTA0BgorBgEEAYI3AgEeMCYCAwEAAAQQH8w7YFlLCE63JNLG
-# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCAYzIZWxJ/Ezcii
-# IzaWDuHV2LctvrRe4tjzrCLycwXEPKCCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
+# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCDLKyJayq+RGWo8
+# zjXZrdwM5BcCYCmpronFnbbq+EqGB6CCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
 # uEf6P6t3S1+IMA0GCSqGSIb3DQEBCwUAMDkxNzA1BgNVBAMMLkV4cEdpZnRpYSBB
 # enVyIFByb21pbGlhIE9wdGltaXplciBDb2RlIFNpZ25pbmcwHhcNMjYxMTMwMjMz
 # ODEzWhcNMjkxMTMwMjM0ODEzWjA5MTcwNQYDVQQDDC5FeHBHaWZ0aWEgQXp1ciBQ
@@ -173,14 +173,14 @@ if ($Install) {
 # dGlhIEF6dXIgUHJvbWlsaWEgT3B0aW1pemVyIENvZGUgU2lnbmluZwIQJK6WGtDK
 # x7hH+j+rd0tfiDANBglghkgBZQMEAgEFAKCBhDAYBgorBgEEAYI3AgEMMQowCKAC
 # gAChAoAAMBkGCSqGSIb3DQEJAzEMBgorBgEEAYI3AgEEMBwGCisGAQQBgjcCAQsx
-# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCBqb8QXnaRdbYoBf2yoPPwj
-# lW3QGFge3tFpSJWpvLW5MDANBgkqhkiG9w0BAQEFAASCAYAGZALrjs40unKdEjsT
-# +gTdeWF7QqhkSQ33w08Q/PnO6K4JsA5c5n/NoYo7Vv5y7WqvrDjeK3JKzpBGiVP5
-# PELevGbkgLdLJxXFy1IwYcHUUMYqx6Ceaj5yn+C742gUALpBqCqQrFFys60CfRQr
-# 1phpKc4sJw807qi2w3CLtlJP20/VtDPeLAyFJ0hzdGK6yPuOjZKvnwmOvk8hZN/K
-# FXhE7G8qhXcYMj01jJXyDL8CqOH4LWWzw0F45m5C0SmkQrfw94iu/RQ0zMmLYBI2
-# 4Dy3b+Ck89T2i0TCO7xlZ8RxVc/PBwqLyEmL+rQmsX9VmyFsBHRjzvT/kWd+OboS
-# 9+wqrazUPeJINIMYfnaVjhKecD4tTItGmPs61mBeKqZm36yTBib4mLHrAH+59hzD
-# CFhr+6xNanpojoplWA7fHJalG1Sqsw9odct3Dgsd1lI/57j63I95qqVTne8cXsHk
-# zEWNaT/7AaG9+vdZ7Cecgt9AL057dKVvpanFS9tLhwOObWQ=
+# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCAEW/ncgNUp1TihtcRdXcoK
+# SmO6p+PFEYTIGS6AffB51TANBgkqhkiG9w0BAQEFAASCAYAQI5R4QvN7iKKt9caZ
+# v+cx8+e+uGwk0Hjsjde/wt1ifF16q6gGuJUiH4CpTxLq5HSYiOko6k316de1uUqs
+# w+bVGDFGdLxfGOPVf13i/qJDPVxYLDL+QzKJJ9wx5bCEuEZ2GDX6vH4WUaQwTzac
+# gCpaVQMcB0JjJZKwj37WnRH/222p9BkKJoDAINwPj5XfxUYPIOgUa4O9bp3VlGGu
+# zxq4lLIsGJ1XW3ImzFs76se7e2jhjP+MBD7JTqfNwl9rMwbJiUWPPl1mMq1nOAnN
+# sg8eG4/vY5NxZwPNCgQKdn74cbFsRe4+fmQoXqS052X+skHfQxn543csP9uOFHXk
+# CTf2P+nig4nLXk9EIR9Ux4cxkMysdSOnI04+kvMJTvytT+YvWkm9eWzKwbyt9Yki
+# 0bVRXB1UgLOo0yy598sLL1dM3hZC5V2nLNVnyIoB3XEV3lhjawdomPP1OBx0rUR6
+# mWmNXx0ZCT6qwaaIlnsGOxL1AKRbShF1zdK/EIOzzxIJ7FQ=
 # SIG # End signature block

@@ -20,8 +20,13 @@ if (!$PSCmdlet.ShouldProcess('Windows', 'Restore power plan and game process pri
 $active = Restore-AzurPowerPlan -StateFile $StateFile
 Write-Host ("电源计划已恢复: {0}" -f $active) -ForegroundColor Green
 
-Get-Process -ErrorAction SilentlyContinue |
-    Where-Object { $_.ProcessName -eq 'AzurPromilia' -or ($AllServers -and $_.ProcessName -eq 'AzurPromiliaJP') } |
+$clients = if ($AllServers) {
+    Import-Module (Join-Path $PSScriptRoot 'lib\Azur-Tools-All.psm1') -Force
+    Get-AzurClientsAll
+} else {
+    Get-AzurClients
+}
+Get-AzurProcessAtPath -Path $clients.ExePath |
     ForEach-Object {
         try {
             $_.PriorityClass = [System.Diagnostics.ProcessPriorityClass]::Normal
@@ -34,8 +39,8 @@ Write-Host "完成。"
 # SIG # Begin signature block
 # MIIHbwYJKoZIhvcNAQcCoIIHYDCCB1wCAQExDzANBglghkgBZQMEAgEFADB5Bgor
 # BgEEAYI3AgEEoGswaTA0BgorBgEEAYI3AgEeMCYCAwEAAAQQH8w7YFlLCE63JNLG
-# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCA/KG5kXadGs6QY
-# J/P/wo7H40jonBWBzP/YZuIz2TT93aCCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
+# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCBAsh7GlRCirV2c
+# +PAPCuWWDkFbn6x/yJZYyClobRVWF6CCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
 # uEf6P6t3S1+IMA0GCSqGSIb3DQEBCwUAMDkxNzA1BgNVBAMMLkV4cEdpZnRpYSBB
 # enVyIFByb21pbGlhIE9wdGltaXplciBDb2RlIFNpZ25pbmcwHhcNMjYxMTMwMjMz
 # ODEzWhcNMjkxMTMwMjM0ODEzWjA5MTcwNQYDVQQDDC5FeHBHaWZ0aWEgQXp1ciBQ
@@ -62,14 +67,14 @@ Write-Host "完成。"
 # dGlhIEF6dXIgUHJvbWlsaWEgT3B0aW1pemVyIENvZGUgU2lnbmluZwIQJK6WGtDK
 # x7hH+j+rd0tfiDANBglghkgBZQMEAgEFAKCBhDAYBgorBgEEAYI3AgEMMQowCKAC
 # gAChAoAAMBkGCSqGSIb3DQEJAzEMBgorBgEEAYI3AgEEMBwGCisGAQQBgjcCAQsx
-# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCBun+XDhcf4QzLuwgtU+AV5
-# p2aOj+V03X6RGGrnk7Lw/DANBgkqhkiG9w0BAQEFAASCAYDXi7i+Jyk44MN0Fyn/
-# t9o4mcHHiZ7xsv9FZPKYQDhG9qd7H833CCZbpk5gKmdbOrcFC0KsdGO6odOregvA
-# cLZ4k7g/zFoLKX/btZsoX8TiGbOnMVgoO0Aq6IPlGfgOgymK4iuTFKQBNC8xb27h
-# X9Pk4SqQ6pdGf7E9xAvg0sTcmMtnfSayaGcX6Otot6ufR9BX0EJSnVF6tr9hrRZY
-# RdWGxx1rVACCNP7BTo8HTP6phXbKOcudnBtXaSDIehBDjrxXsoGkcauOrSeKKcCn
-# pBZG222D3nYzDHwbcHN8ON1E7J4B7l+6hVh1ZKtDTgB+/a5fTqq7sTXswwdO9EC0
-# 6O/PYjb0G44ZQjDn+u/PdBKd7oXmk//s3cG37FpG9/N47ksPf8etgVchidQgLd0V
-# Gyzaoz5C8YzAUCpnn07VPQvNaSYeSRvOCn8APgcJDi9cKtfWRQS2vNMEf7ojwno+
-# 5MGERkmueVq5WDqizaQ1/y+Kzj4pJlMcjndN9bepp5ihu6w=
+# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCDE7qlFCuDFSqCfxqceUdSi
+# VWdrLB7LUMAfpKBPkqtDDjANBgkqhkiG9w0BAQEFAASCAYAfkdhGqjWEHlOQQc2x
+# hgcPAB3cGCIL1PE67Duj/6amyxOi52HJt8Yl6/rAaKqs7ueUHYt5eFdcZqO1NiCk
+# h56vGIvBlyAvm5m17d19dlIcmn2lizNqOlDl1RWjNHQWRfJTmmnyfX++1mP6qCDX
+# 8EWPP/QTkx39WRUpJG85GEayoYqFYNogn3RMnGq8VaEICpAk+6vETxC5J2DwjSBl
+# uBC5UGIdnIk145NCfKN2zUOD/hNf90D1A6EMCgBB4UvKLCx3VXjEM+euDDqBQSqI
+# qiXCGTvsMblR5N36obISWnXZpVfQuwjI9MwGxNxTgcrBTnCvbTuFT2WnkWNFbTVt
+# A8+6nMUxpXmCJTDIbsCMmje+iZu3X4Idc6oocuIqD0sKKqs8kipCE3Jg4uIC9jXE
+# SHwr8bzQMkr6Xo0L0EB13oQu/i5+AmeDEZ5A7aspziL1p4PLjHMAoO+OIkyJpErZ
+# G3+2tlk+c4zUr3/uwh69Dk5ccWSQ35QlIP7I34owQ1PymJQ=
 # SIG # End signature block

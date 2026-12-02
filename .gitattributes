@@ -4,3 +4,7 @@
 # Keep Authenticode-signed scripts byte-for-byte on checkout.
 *.ps1 -text
 *.psm1 -text
+
+*.otf binary
+*.ttf binary
+LICENSE-Source-Han-Sans.txt -text

@@ -16,7 +16,7 @@
 [CmdletBinding()]
 param([switch]$Remove)
 
-$ErrorActionPreference = 'Continue'
+$ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'lib\Azur-Tools.psm1') -Force
 
 # 不是管理员则自提权重跑
@@ -25,39 +25,26 @@ if (-not $isAdmin) {
     Write-Host "需要管理员权限，正在请求提权（会弹出 UAC）……" -ForegroundColor Yellow
     $arg = '-NoProfile -ExecutionPolicy Bypass -File "' + $MyInvocation.MyCommand.Path + '"'
     if ($Remove) { $arg += ' -Remove' }
-    Start-Process powershell.exe -Verb RunAs -ArgumentList $arg
-    exit
+    exit (Start-Process powershell.exe -Verb RunAs -ArgumentList $arg -Wait -PassThru).ExitCode
 }
 
 # ---------- 自动收集路径（不写死） ----------
 $paths = New-Object System.Collections.Generic.List[string]
 
 foreach ($c in @(Get-AzurClients)) {
-    if ($c.InstallDir)   { $paths.Add($c.InstallDir) }
     if ($c.ExePath)      { $paths.Add((Split-Path -Parent $c.ExePath)) }
     if ($c.LauncherPath) { $paths.Add((Split-Path -Parent $c.LauncherPath)) }
 }
 foreach ($p in (Get-AzurCachePaths)) {
-    $paths.Add($p)
-    if (Test-IsJunction $p) {
-        $t = Get-JunctionTarget $p
-        if ($t) { $paths.Add($t) }
-    }
+    $paths.Add((Join-Path $p 'ShaderProgramCodeCache'))
 }
 $paths = $paths | Select-Object -Unique | Where-Object { $_ -and (Test-Path -LiteralPath $_ -ErrorAction SilentlyContinue) }
 
 Write-Host "将处理以下路径的 Defender 排除项:" -ForegroundColor Cyan
 $paths | ForEach-Object { Write-Host ("  {0}" -f $_) }
 
-foreach ($p in $paths) {
-    if ($Remove) {
-        Remove-MpPreference -ExclusionPath $p -ErrorAction SilentlyContinue
-        Write-Host "已移除排除项: $p" -ForegroundColor DarkGray
-    } else {
-        Add-MpPreference -ExclusionPath $p -ErrorAction SilentlyContinue
-        Write-Host "已添加排除项: $p" -ForegroundColor Green
-    }
-}
+. (Join-Path $PSScriptRoot 'lib\Azur-Defender.ps1')
+Update-AzurExclusions $paths ([bool]$Remove) 1
 
 if (-not $Remove) {
     & (Join-Path $PSScriptRoot 'lib\Set-AzurGameCapture.ps1')
@@ -74,8 +61,8 @@ if (-not $Remove) {
 # SIG # Begin signature block
 # MIIHbwYJKoZIhvcNAQcCoIIHYDCCB1wCAQExDzANBglghkgBZQMEAgEFADB5Bgor
 # BgEEAYI3AgEEoGswaTA0BgorBgEEAYI3AgEeMCYCAwEAAAQQH8w7YFlLCE63JNLG
-# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCB1RboOMs4le0oD
-# DgmBzyPNpcRTLFXNl/Uvn1As8DKdBaCCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
+# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCB+Mh21SJnhQTwH
+# +PMkqDYClxpDzx+5B4wx2hujuRwX+qCCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
 # uEf6P6t3S1+IMA0GCSqGSIb3DQEBCwUAMDkxNzA1BgNVBAMMLkV4cEdpZnRpYSBB
 # enVyIFByb21pbGlhIE9wdGltaXplciBDb2RlIFNpZ25pbmcwHhcNMjYxMTMwMjMz
 # ODEzWhcNMjkxMTMwMjM0ODEzWjA5MTcwNQYDVQQDDC5FeHBHaWZ0aWEgQXp1ciBQ
@@ -102,14 +89,14 @@ if (-not $Remove) {
 # dGlhIEF6dXIgUHJvbWlsaWEgT3B0aW1pemVyIENvZGUgU2lnbmluZwIQJK6WGtDK
 # x7hH+j+rd0tfiDANBglghkgBZQMEAgEFAKCBhDAYBgorBgEEAYI3AgEMMQowCKAC
 # gAChAoAAMBkGCSqGSIb3DQEJAzEMBgorBgEEAYI3AgEEMBwGCisGAQQBgjcCAQsx
-# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCCY+3w1rC3RwMPxzLR7g1xU
-# Z9Xb56g9rgpv8fR+4QeDsDANBgkqhkiG9w0BAQEFAASCAYCKe8t3Cu8vxUv5eTMg
-# g1hOS48P9SesmJUxIsqfTw91EfiXNx4VrEcE3OWi3aeXRW6o6YxImaBYn00P3+Nt
-# REdjbPl1KGYWwaxIZoHDb1u3V7EATemn7vqtkAaP6/o8EaIWg1DWNZk+Ub949fku
-# irjVrbpZwh2cxNiCzN5d7IysKY5CBZReM50eE1nl3p03bNUlOnCjV6xlcxeo1HoL
-# RncIY+hFIKIIZxBmyOqQoqFWMyHMsoFS3GvWNHLBsPDE4CBs6iFZVk7ckFqThzJz
-# oHxDjBCBmUjzb7qE1zqkyij1fplQp1CyE1YILVPEK9o4v1xMvtt3gLE8pHPADY0o
-# dcOTm94tD2UW9gjb2bvaVXZCZCaGeCssSyvtc36uzjsKbn3XIemkYQB0VJWOz0B8
-# Lcok5OnQJyTC5vJu9TANXjWKphDsPCqf+GST6uFa09k707bGsHy6JEELsZsr5MCJ
-# ZZRcNV2k69jSgT93huzfdJqMvIk/bEURczNTRT3Csv9+BE0=
+# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCBXo/SnXHWt/ANTyXYmk6W8
+# X7DDKqUouF7uUmabnPl2/zANBgkqhkiG9w0BAQEFAASCAYB68nRN4DKvyuk/lUE5
+# A6k958/YVbTYt7OhL8dWIWAQtpSGEJqIHpo7QbmvOPnli9100sfcxACGYVt8/Kp3
+# tUeypTNjlcFNmst0BH6xo7jB4ekWvUkmVsCjM3l+Wr3zm44ASvtmRYlWrqFe/Ge8
+# DSnAFfW5KAnwzydKSgz5bHnLTzuxVcBWuta9diIcphi+fQUD66EP5GICKn5VWRMA
+# 6Ac14NW/oh8rFwQVc1Ol1r74lOeDvQqF4LUcrYu/YabmDZQUPwYKwPPlF2Vw2SX6
+# kZt/999ScLkOQJldWNIR5BpAbDPSTe/b6guSGwlE1lazNiHbijBdvBB2i23Hew+S
+# 9QEDJVjLmz9nCnnoRfS86s4QZDTmbp37+KlPqgGJ44OokB4FbJidjZH/qaZj935X
+# T7PrOVAdnMWAXRz5WpGVb7neQudkSP4W5OBkQfoxSo90g45FGH1+B2QSzkd817Lf
+# bUaxo4Vcmb979tXQQFYSUGqUFXmrX3Z+JRRE8Vs3Nv3p+KE=
 # SIG # End signature block

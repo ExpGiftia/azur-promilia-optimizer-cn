@@ -9,20 +9,34 @@
 >
 > 如果要让当前 Windows 用户信任此签名，请先核对证书 SHA-256，再按需手动导入。 [自签名证书核验与信任](docs/SIGNING.cn.md)
 
-一键解决《蓝色星原：旅谣》**国服** PC 端最常被反馈的两个问题：
+本分支的图形界面使用 C 编写，可在 Windows 上独立运行。安装 Visual Studio 2022 的“使用 C++ 的桌面开发”工作负载和 Windows SDK 后，可用下方命令编译，再打开 `Optimizer.exe`。点击客户端卡片切换安装位置，在“设置”里调整语言和记录时长。清理只处理当前着色器缓存目录里的 `.spcb` 文件，保留 RAM 缓存备份。
 
-1. **系统盘被着色器缓存无限塞满**：每次启动游戏都会把约 **450 MB** 的 `ShaderProgramCodeCache` 重新写进 `%TEMP%\manjuu`，而且不会清理旧文件。玩上几天就可能浪费数 GB 空间，还白白消耗 SSD 写入寿命。
-   - 参考视频：[你的C盘正在被蓝色星原无限塞屎（Bilibili）](https://www.bilibili.com/video/BV1C714zyEs7/)
-2. **卡顿**：瓶颈**不是显卡**，而是 CPU 单线程 + 内存 + 引擎本身。启动器在后台抢 CPU/内存、DLSS 有 bug、游戏越玩越卡（内存泄漏）。
-   - 参考视频：[技术分析：性能问题究竟因何而起？](https://www.bilibili.com/video/BV1xv1Nz9Ewf)、[为什么关掉游戏启动器，游戏能够变流畅？](https://www.bilibili.com/video/BV1js11zXEBd)
+    .\gui\Build.ps1 -Language zh-CN
 
-[脚本正式版 v1.1.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.1.0) · [GUI 预发布版 v1.2.1-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.2.1-beta.1) · [卡顿监控测试版 v1.2.2-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/tree/v1.2.2-beta.1)
+界面、菜单、弹窗和日志内嵌思源黑体。正文为 400，强调文字为 600，标题为 700。字体可免费商用，无需安装。 [字体许可证](LICENSE-Source-Han-Sans.txt)
+
+此分支的 GUI 优先用 GPU 绘制界面。显卡不可用或渲染中断时，会自动切换到软件渲染，当前操作可以继续。运行日志会显示实际使用的显卡或回退错误码。
+
+在「运行日志」右上角点击小箭头，选择「导出日志」。资源管理器会打开保存目录。操作失败时也会自动保存日志。提交 GitHub Issue 时，请写明服务器、复现步骤、预期和实际结果，检查日志里的个人路径后再附上文件。
+
+默认开启「兼容模式（使用官方启动器）」。在「设置」中手动关闭兼容模式后，工具才会附加直启参数启动游戏。兼容模式下，国服、台服和韩服可分别切换「保留启动器」，本次运行期间会记住各区服的选择。日服固定保留启动器，开关显示为开启且锁定，避免游戏随启动器退出。
+
+关闭兼容模式时会提示 TapTap、WeGame 等渠道服优先使用官方启动器。等待 15 秒后，可确认切换为直启或取消。
+
+**[下载国服图形界面正式版 · v2.0.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.0.0)** · [本版变化](RELEASE-NOTES.md)
+
+带有 Mirror酱更新功能的构建可在「设置 → 检查更新」查看当前通道的新版本。下载语言跟随安装包。发现新版后，可从 GitHub 下载，也可输入仅用于本次下载的 CDK。工具会校验完整 ZIP、签名清单和文件，安装到新目录后打开该目录。双击里面的 Optimizer.exe 即可使用新版，原目录可继续使用。
+
+[正式版脚本 v1.1.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.1.0)
 
 <details>
 <summary>查看全部版本（按版本号从高到低）</summary>
 
 | 版本 | 发布方式 |
 | --- | --- |
+| [v2.0.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.0.0) | GUI 正式版 |
+| [v2.0.0-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.0.0-beta.1) | GUI 预发布版 |
+| [v1.3.0-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.3.0-beta.1) | GUI 预发布版 |
 | [v1.2.2-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/tree/v1.2.2-beta.1) | GUI 测试标签 |
 | [v1.2.1-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.2.1-beta.1) | GUI 预发布版 |
 | [v1.2.0-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.2.0-beta.1) | GUI 预发布版 |
@@ -35,6 +49,25 @@
 
 </details>
 
+下载所需语言的 ZIP 或 7z，完整解压到可写入的目录后双击 `Optimizer.exe`。适用于 64 位 Windows。排查战斗卡顿时，选中国服客户端，在「设置」里选 1 秒采样，再点「性能监控」。长时间游玩可选择 360 或 480 分钟，比较同一场景在刚启动、长时间游玩和重启后的读数。
+
+一键解决《蓝色星原：旅谣》**国服** PC 端最常被反馈的两个问题：
+
+1. **系统盘被着色器缓存无限塞满**：每次启动游戏都会把约 **450 MB** 的 `ShaderProgramCodeCache` 重新写进 `%TEMP%\manjuu`，而且不会清理旧文件。玩上几天就可能浪费数 GB 空间，还白白消耗 SSD 写入寿命。
+   - 参考视频：[你的C盘正在被蓝色星原无限塞屎（Bilibili）](https://www.bilibili.com/video/BV1C714zyEs7/)
+2. **卡顿**：瓶颈**不是显卡**，而是 CPU 单线程 + 内存 + 引擎本身。启动器在后台抢 CPU/内存、DLSS 有 bug、游戏越玩越卡（内存泄漏）。
+   - 参考视频：[技术分析：性能问题究竟因何而起？](https://www.bilibili.com/video/BV1xv1Nz9Ewf)、[为什么关掉游戏启动器，游戏能够变流畅？](https://www.bilibili.com/video/BV1js11zXEBd)
+
+## 用 Foxo 进行屏幕翻译
+
+主界面的「屏幕翻译」可独立打开 Foxo v0.2.0。此版将日文翻译成简体中文。
+
+1. 从 [Foxo v0.2.0 下载页](https://github.com/ExpGiftia/Foxo/releases/tag/v0.2.0) 下载完整客户端 `Foxo-OCR-JP-win-x64-v0.2.0.zip`，解压到可写入的目录。
+2. 下载词库 `Foxo-ja-zh-CN-v1.zip`，原样放在 `Foxo.exe` 旁。Foxo 首次启动时会校验并解压词库。若未自动识别，在 Foxo 的词库安装窗口点击「选择 ZIP」。
+3. 点击「屏幕翻译」。首次提示安装时，点「选择目录并启动」，选中包含 `Foxo.exe` 的目录。以后点击按钮即可直接启动。移动程序后，可在「设置」里的「Foxo 安装与位置」重新选择。
+
+在 Foxo 中点击「应用窗口翻译」，再选择游戏窗口。默认情况下，词库未命中的识别文字会发送给 MyMemory。
+
 ## 服务器支持
 
 本项目**以国服为主**（Manjuu 直营，客户端 `AzurPromilia.exe` / `launcher.exe`，缓存目录 `%TEMP%\manjuu`，旧版本 `%TEMP%\manju` 同样兼容），已在真实国服安装上完成实测（缓存目录、进程名、启动器行为均验证）。
@@ -44,7 +77,7 @@
 游戏内置内核级反作弊 **腾讯 ACE**。本工具集只做**系统级、可回滚**的操作：
 
 - 切换电源计划（高性能）
-- 游戏主窗口就绪后关闭已确认身份的官方国服启动器
+- 兼容模式下，游戏主窗口就绪后关闭已确认身份的官方国服启动器
 - 调整游戏进程优先级（Windows 标准 API）
 - 尝试关闭当前用户的 Game DVR 后台捕获设置
 - 添加 Windows Defender 排除项（避免实时扫描拖慢每次 450 MB 的缓存重写）
@@ -85,31 +118,31 @@ docs/
 
 ```
 [1] 仅清理缓存（不优化、不启动游戏）
-[2] 清理 + 优化 + 启动游戏（一次完成，推荐）
 [3] 优化 + 启动游戏（不清理）
 [4] 仅应用优化（切电源计划，不启动游戏）
+[6] 切换兼容模式
 [0] 退出
 ```
 
-模式 2 会清理缓存、尝试应用性能设置并启动国服客户端。游戏主窗口就绪后，工具会尝试关闭已确认的国服启动器并设置游戏进程优先级。启动器进程出现后仍需要等待游戏进程，具体结果请查看控制台提示。
+模式 3 会应用性能设置并启动选中的国服客户端。开启兼容模式后，请在官方启动器里点击「开始游戏」。游戏窗口就绪后，工具会按设置保留或关闭国服启动器。
 
 工具写入后会读回当前用户的 Game DVR 捕获设置，确认其值为 0。检查结果不会确认正在进行的录制是否已停止。
 
 也可以带参数直接执行：
 
 ```powershell
-.\一键启动.bat -Mode 2          # 一键全套
 .\一键启动.bat -Mode 1 -DryRun  # 只预览清理量
 .\一键启动.bat -DetectOnly      # 只打印检测结果
 ```
 
 | 参数 | 说明 |
 |---|---|
-| `-Mode 1/2/3/4/0` | 跳过菜单直接执行对应模式 |
+| `-Mode 1/3/4/0` | 跳过菜单直接执行对应模式 |
 | `-DryRun` | 清理只预览、不删除 |
 | `-WaitSeconds N` | 等待游戏进程出现的最长秒数（默认 180） |
 | `-Priority High/AboveNormal/Normal` | 游戏进程优先级（默认 High） |
-| `-KeepLauncher` | 不关闭启动器 |
+| `-CompatibilityMode` | 使用官方启动器，仅本次运行生效 |
+| `-KeepLauncher` | 仅在兼容模式下保留启动器 |
 | `-ShutdownWsl` | 顺带关闭 WSL2 释放内存 |
 
 ## 独立清理脚本
@@ -121,7 +154,7 @@ docs/
 .\一键启动.bat 清理缓存 -DryRun  # 预览
 ```
 
-它会**自动检测**：缓存目录（`%TEMP%\manjuu` / `%TEMP%\manju`）、游戏/启动器是否在运行、以及已安装客户端位置（注册表 + 磁盘扫描，仅供显示）。**没有任何写死的路径。** 删除缓存是安全的：游戏会重新生成，不影响账号和存档。若缓存已迁移到别的盘（是目录联接），清理只移除当前着色器目录中的 `.spcb` 文件，**保留联接和 RAM 缓存备份**。
+它会**自动检测**：缓存目录（`%TEMP%\manjuu` / `%TEMP%\manju`）、游戏/启动器是否在运行、以及已安装客户端位置（注册表 + 磁盘扫描，仅供显示）。**没有任何写死的路径。** 删除缓存是安全的：游戏会重新生成，不影响账号和存档。若缓存已迁移到别的盘（是目录联接），清理只清空内容、**保留联接**。
 
 ## 各脚本一览
 
@@ -129,7 +162,7 @@ docs/
 
 | 脚本 | 用途 | 何时运行 |
 |---|---|---|
-| 一键启动 | 清理 + 优化 + 启动一次完成 | 每次玩游戏 |
+| 一键启动 | 优化并启动游戏 | 每次玩游戏 |
 | 清理缓存 | 只清缓存 | 需要腾空间时 |
 | 性能优化 | 只做优化（不启动游戏） | 游戏已在运行 / 已手动启动时 |
 | 性能恢复 | 还原电源计划与优先级 | 玩完之后 |
@@ -152,7 +185,7 @@ docs/
 - Windows PowerShell 5.1（系统自带）
 - 脚本为 **UTF-8 with BOM** 编码，PowerShell 5.1 直接运行不会乱码
 - **Windows 11 说明**：完全支持。现代待机（S0）笔记本可能没有「高性能」电源计划——脚本会自动改用「卓越性能」或创建该计划（需管理员）；若仍失败，请到 设置 > 系统 > 电源 把电源模式设为「最佳性能」。
-- 模式 2、3 和等待游戏的独立性能优化会按需请求管理员权限。仅清理、仅查看检测结果和仅切换电源计划不会主动提权。
+- 模式 3 和等待游戏的独立性能优化会按需请求管理员权限。仅清理、仅查看检测结果和仅切换电源计划不会主动提权。
 
 ## 还原性能设置和缓存位置
 
@@ -199,18 +232,23 @@ PowerShell 脚本和模块带有自签名 Authenticode 签名。Windows 默认�
 
 ## 同时游玩国服和国际服
 
-同时游玩国服和国际服时，可双击 `一键启动-全服.bat`。全服入口会保留日服启动器，以免游戏一同退出。只玩国际服的玩家请访问[国际服仓库](https://github.com/ExpGiftia/azur-promilia-optimizer)。
+国服 GUI（`Optimizer.exe`）启动时会扫描国服、日服、台服和韩服。检测到多个客户端时，请在「游戏客户端」里选择要启动的区服。自定义安装目录也可在此手动指定。在兼容模式下选择日服后，「保留启动器」会自动开启并锁定。
 
-### 日服 Foxo 屏幕翻译
+缓存预览、清理和迁移默认覆盖全服，可在「游戏客户端」里切回「仅国服」。如果国服和台服共用同一缓存目录，清理会同时影响两者。还原缓存位置会检查所有区服已迁移的目录。
 
-以普通用户身份双击 `一键启动-全服.bat`，输入 **5**。优化步骤会单独请求 UAC。检测到日服游戏后会保留启动器，并从原来的普通用户窗口启动 Foxo。只想正常启动日服时选 **3**，再选 JP。
+同时游玩国服和国际服时，可双击 `一键启动-全服.bat`。全服入口在兼容模式下会保留日服启动器，以免游戏一同退出。只玩国际服的玩家请访问[国际服仓库](https://github.com/ExpGiftia/azur-promilia-optimizer)。
 
-先安装 64 位 Python 3.12，并单独下载 [Foxo 源码](https://github.com/miaoyu2233/Foxo#readme)。在含有 `requirements.txt` 的 Foxo 根目录打开 PowerShell，执行以下命令。
+### 全服 BAT 的 Foxo 源码版联动
 
-~~~powershell
+全服入口的 **[5]** 会在启动日服并应用性能优化后尝试启动 Foxo。Foxo 需要单独安装，首次使用时在 Foxo 选择「应用窗口翻译」并绑定游戏窗口。游戏建议使用无边框窗口模式，避免其他窗口遮挡游戏画面。
+
+请按 [Foxo 安装指南](https://github.com/miaoyu2233/Foxo#readme) 下载项目，在 Foxo 根目录运行：
+
+```powershell
 py -3.12 -m venv .venv312
 .\.venv312\Scripts\python.exe -m pip install -r requirements.txt
-[Environment]::SetEnvironmentVariable('AZUR_FOXO_HOME', (Get-Location).Path, 'User')
-~~~
+```
 
-设置后重新打开 BAT。没有设置环境变量时，工具会查找优化器目录同级的 `work\Foxo`。在 Foxo 里选择「应用窗口翻译」，绑定 `AzurPromiliaJP` 窗口，设置日语转简体中文并选择翻译服务。使用联网翻译时，识别出的文字会发送给所选服务。
+可在 PowerShell 中执行 `[Environment]::SetEnvironmentVariable("AZUR_FOXO_HOME", "Foxo 的实际目录", "User")`，然后重新打开优化器。未设置时，工具会查找优化器目录同级的 `work\Foxo`。选项 5 会检查 Python 3.12 和部分核心依赖，失败时显示提示并返回模式菜单。普通启动选项无需 Foxo。
+
+在 Foxo 设置日语转简体中文并选择翻译服务。联网服务会接收识别出的文字，服务限制及隐私政策请查看相应提供方。游戏实际画面的识别效果、译文位置与延迟仍需在本机确认。

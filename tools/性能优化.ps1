@@ -17,6 +17,7 @@
 
   -WaitSeconds   等待游戏进程出现的秒数（默认 180）
   -NoWait        只切电源计划
+  -CompatibilityMode  此次使用官方启动器
   -KeepLauncher  不关闭启动器
   -Priority      游戏进程优先级 Normal/AboveNormal/High（默认 High）
   -ShutdownWsl   同时关闭 WSL2（默认不关）
@@ -25,20 +26,29 @@
 param(
     [int]$WaitSeconds = 180,
     [switch]$NoWait,
+    [switch]$ElevatedWorker,
+    [switch]$CompatibilityMode,
     [switch]$KeepLauncher,
     [ValidateSet('Normal', 'AboveNormal', 'High')]
     [string]$Priority = 'High',
     [switch]$ShutdownWsl
 )
 
+. (Join-Path $PSScriptRoot 'lib\Azur-Launch.ps1')
+if (!$ElevatedWorker -and !$PSBoundParameters.ContainsKey('CompatibilityMode')) {
+    $CompatibilityMode = Get-AzurLauncherCompatibility
+}
 $script:OptimizerEntryPath = $PSCommandPath
 if (!$NoWait) {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
     $principal = [Security.Principal.WindowsPrincipal]::new($identity)
     if (!$principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+        if ($ElevatedWorker) { throw '未取得管理员权限。' }
         Write-Host '性能优化需要管理员权限，请在 UAC 窗口确认。' -ForegroundColor Yellow
         $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"{0}"' -f $script:OptimizerEntryPath),
             '-WaitSeconds', $WaitSeconds, '-Priority', $Priority)
+        $arguments += '-ElevatedWorker'
+        if ($CompatibilityMode) { $arguments += '-CompatibilityMode' }
         if ($KeepLauncher) { $arguments += '-KeepLauncher' }
         if ($ShutdownWsl) { $arguments += '-ShutdownWsl' }
         $processOptions = @{
@@ -84,10 +94,11 @@ if ($NoWait) {
 
 # 3) 等待游戏进程
 Write-Host ("等待游戏进程出现（最多 {0} 秒）……" -f $WaitSeconds) -ForegroundColor Yellow
+$clients = @(Get-AzurClients)
 $deadline = (Get-Date).AddSeconds($WaitSeconds)
 $game = @()
 while ((Get-Date) -lt $deadline) {
-    $game = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match '^AzurPromilia$' })
+    $game = @(Get-AzurProcessAtPath -Path $clients.ExePath)
     if ($game.Count -gt 0) { break }
     Start-Sleep -Seconds 2
 }
@@ -99,41 +110,16 @@ if ($game.Count -eq 0) {
 Write-Host ("检测到游戏进程: {0} (PID {1})" -f $game[0].ProcessName, $game[0].Id) -ForegroundColor Green
 
 # 4) 关闭启动器（路径自动检测，不写死）
-if (-not $KeepLauncher) {
-    $readyGame = $null
-    do {
-        foreach ($process in $game) {
-            $process.Refresh()
-            if (!$process.HasExited -and $process.MainWindowHandle -ne [IntPtr]::Zero) {
-                $readyGame = $process
-                break
-            }
-        }
-        if ($readyGame -or (Get-Date) -ge $deadline) { break }
-        Start-Sleep -Milliseconds 500
-    } while ($true)
-
-    if ($readyGame) {
-        Start-Sleep -Seconds 5
-        $readyGame.Refresh()
-    }
-    if (!$readyGame -or $readyGame.HasExited -or $readyGame.MainWindowHandle -eq [IntPtr]::Zero) {
+if ($CompatibilityMode -and -not $KeepLauncher) {
+    $ready = @(Wait-AzurGameWindow -Processes $game -Deadline $deadline)
+    if (!$ready.Count) {
         Write-Warning '游戏主窗口尚未就绪，保留启动器。'
         return
     }
 
-    $clients = @(Get-AzurClients | Where-Object {
-        $client = $_
-        if (!$client.ExePath -or !$client.LauncherPath) { return $false }
-        $name = [IO.Path]::GetFileNameWithoutExtension($client.ExePath)
-        @($game | Where-Object {
-            $_.ProcessName -ieq $name -and (!$_.Path -or $_.Path -ieq $client.ExePath)
-        }).Count -gt 0
-    })
+    $clients = @($clients | Where-Object { $_.LauncherPath -and $_.ExePath -in $ready.Path })
     $launcherPaths = @($clients | ForEach-Object { $_.LauncherPath })
-    $launchers = @(Get-Process -ErrorAction SilentlyContinue | Where-Object {
-        ($_.Path -and $_.Path -in $launcherPaths)
-    })
+    $launchers = @(Get-AzurProcessAtPath -Path $launcherPaths)
     foreach ($l in $launchers) {
         try {
             Stop-Process -InputObject $l -Force -ErrorAction Stop
@@ -160,8 +146,8 @@ Write-Host "（越玩越卡多半是游戏内存泄漏——大退重进即可�
 # SIG # Begin signature block
 # MIIHbwYJKoZIhvcNAQcCoIIHYDCCB1wCAQExDzANBglghkgBZQMEAgEFADB5Bgor
 # BgEEAYI3AgEEoGswaTA0BgorBgEEAYI3AgEeMCYCAwEAAAQQH8w7YFlLCE63JNLG
-# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCAO6n1XihWbu7Mf
-# q3iSKXV7oykUPJnt0MrGMUkMMTcHP6CCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
+# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCDSYIuCic1q8hzj
+# hGN3kNHFee9vISBhTHAm8MJKQ6vMWKCCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
 # uEf6P6t3S1+IMA0GCSqGSIb3DQEBCwUAMDkxNzA1BgNVBAMMLkV4cEdpZnRpYSBB
 # enVyIFByb21pbGlhIE9wdGltaXplciBDb2RlIFNpZ25pbmcwHhcNMjYxMTMwMjMz
 # ODEzWhcNMjkxMTMwMjM0ODEzWjA5MTcwNQYDVQQDDC5FeHBHaWZ0aWEgQXp1ciBQ
@@ -188,14 +174,14 @@ Write-Host "（越玩越卡多半是游戏内存泄漏——大退重进即可�
 # dGlhIEF6dXIgUHJvbWlsaWEgT3B0aW1pemVyIENvZGUgU2lnbmluZwIQJK6WGtDK
 # x7hH+j+rd0tfiDANBglghkgBZQMEAgEFAKCBhDAYBgorBgEEAYI3AgEMMQowCKAC
 # gAChAoAAMBkGCSqGSIb3DQEJAzEMBgorBgEEAYI3AgEEMBwGCisGAQQBgjcCAQsx
-# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCAkxNVsyoTQnQsBN90e1ZB3
-# AVNhMxYLjm86nmswxKC6bjANBgkqhkiG9w0BAQEFAASCAYBtPC1R+o13+3W2hR5R
-# AJk0NVGQ4NX5TCfrcZXAYtQ2bzGZPDrYHByfDGjVsBets3oqhD04WKzHEokkKwx3
-# 4GqNhnbEc+Zt2kdbul7btmaq1OnsHAI4D5RhPNM7j0Dna40K8xYm9IF/BqYhq2pz
-# AYqtlefLQpEoINHIHkOfbpkZVUi/Fze+N4N8m7N1gJgXcfU3GbJntMMjwaPyZbG7
-# asSnumS4CAL7fn338zut3HoAVCwbQ5eY/RezL/d63AoW0WfDPjCOXkOWJ0lWKz+E
-# i3KFrLE85AsoVO6xCRFrFnOkUiiaMHGNyknDfgoWhBq/Kuz2sfMlxr/zhaf4vv3p
-# NXUffMO1VQFhE0Z4vRxeOBmc5ZlaqFgR7JEeLDvBK8IYp1Tuf6h8/XM0TPdWXQPG
-# jZ/l8ClZOcvnUqGnZC3iv3b5oOFCdTeY+YhrlxwSjwOWUDn/jYP5IdMBkQs9X1bO
-# zIPv6CfqTeFpq24e1vt+6yq7GEa4hf1av4K5nOqTNThOOYA=
+# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCCW2Js1Q/EMx05upvnKxH4n
+# IonshZ/epEd2LIBRBPPftTANBgkqhkiG9w0BAQEFAASCAYB/SN072hIacjrLwGFp
+# uq74zeUmP0rubE5ZcxIpUtw51l3uJuQNjpo5vmfud3qABSbV68dG2EmEAsArWeeH
+# 2nd0ClGmRoCDYcw35nPqpf8VFQalrrXL7qdp16DcVYKS3hqnHvc8LGQOoHlDYL+a
+# GFIkbzz3A1QBS/DCxj1jkJQ/A8YPZwineuYvQEjCRFXapPT4VEvlObNR0ZxF5MLf
+# gfIg+Pp7NkL8fEnmiENDf+fCXHpjrp62TpelGe2fecgLA90/G/hwK24JshfD3Z8u
+# OyECu/TLJShVGIJmcmGqDzWFgmQuQ5ErqIr9aXc3LXKAlXDZ18Hlrdj/lMB1y6vb
+# BXrPMBcf9NhIwsA0lDQx27Sp0WGIF+pZCdBY6MoyPHzI/7PHShQwAHYQ8gQgkciU
+# te41SJ0BmBpWXz7PxtGXD4oxGQQ2qbyZK4UFNS/YjGDy1dCiuT50lJCGYrtZ5c7T
+# WNWi+ZN4OIFq6Ac6ifjBS8kVa+Uacex591O+dw9LznZqg9c=
 # SIG # End signature block

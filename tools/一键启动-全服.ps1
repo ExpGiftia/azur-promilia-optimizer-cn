@@ -1,7 +1,7 @@
 ﻿<#
 .SYNOPSIS
   《蓝色星原：旅谣》全服版一键优化：国服 + 国际服（日/韩/台）通用。
-  选择服务器 → 选择模式 → 清理缓存 + 性能优化 + 启动游戏 一次完成。
+  选择服务器和模式，可单独清理缓存、优化性能或优化并启动游戏。
 
 .DESCRIPTION
   与其他脚本同样只做系统级、可逆操作（与 ACE 反作弊无关，详见 README）：
@@ -9,25 +9,25 @@
     2) 优化：高性能电源计划、关 Game DVR、关闭后台启动器、游戏进程高优先级；
     3) 启动：自动检测国服/日服/韩服/台服客户端并拉起游戏。
 
-  交互流程：先选服务器，再选模式：
+  交互流程：先选模式，启动游戏时按需选择服务器。
     [1] 仅清理缓存（不优化、不启动游戏）
-    [2] 清理 + 性能优化 + 启动游戏（一键全套，推荐）
     [3] 性能优化 + 启动游戏（不清理）
     [4] 仅应用性能优化（切电源计划，不启动游戏）
     [5] 性能优化 + 启动日服与 Foxo 翻译
     [0] 退出
 
   非交互示例：
-    powershell -ExecutionPolicy Bypass -File .\一键启动-全服.ps1 -ServerKey CN -Mode 2
+    powershell -ExecutionPolicy Bypass -File .\一键启动-全服.ps1 -ServerKey CN -Mode 3
     powershell -ExecutionPolicy Bypass -File .\一键启动-全服.ps1 -DetectOnly
     powershell -ExecutionPolicy Bypass -File .\一键启动-全服.ps1 -Mode 1 -DryRun
 
   -ServerKey    CN=国服 JP=日服 KR=韩服 TW=台服；缺省交互选择
-  -Mode        1/2/3/4/5/0；缺省 -1 进入交互菜单
+  -Mode        1/3/4/5/0；缺省 -1 进入交互菜单
   -DetectOnly  只打印检测结果后退出
-  -DryRun      模式 1/2 中的清理只预览不删除
+  -DryRun      模式 1 中的清理只预览不删除
   -WaitSeconds 等待游戏进程出现的秒数（默认 180）
   -Priority    游戏进程优先级 Normal/AboveNormal/High（默认 High）
+  -CompatibilityMode  此次使用官方启动器
   -KeepLauncher 不关闭启动器
   -ShutdownWsl  顺带关闭 WSL2 释放内存
 #>
@@ -35,20 +35,24 @@
 param(
     [ValidateSet('', 'CN', 'JP', 'KR', 'TW')]
     [string]$ServerKey = '',
-    [ValidateSet(-1, 0, 1, 2, 3, 4, 5)]
+    [ValidateSet(-1, 0, 1, 3, 4, 5)]
     [int]$Mode = -1,
     [switch]$DetectOnly,
     [switch]$DryRun,
     [int]$WaitSeconds = 180,
     [ValidateSet('Normal', 'AboveNormal', 'High')]
     [string]$Priority = 'High',
+    [switch]$CompatibilityMode,
     [switch]$KeepLauncher,
     [switch]$ShutdownWsl,
-    [string]$SelectedLaunchPath,
-    [string]$SelectedGamePath,
+    [string]$SelectedClientPath,
     [switch]$ElevatedWorker
 )
 
+. (Join-Path $PSScriptRoot 'lib\Azur-Launch.ps1')
+if (!$ElevatedWorker -and !$PSBoundParameters.ContainsKey('CompatibilityMode')) {
+    $CompatibilityMode = Get-AzurLauncherCompatibility
+}
 $script:OptimizerEntryPath = $PSCommandPath
 $ErrorActionPreference = 'Continue'
 $StateFile = Join-Path (Split-Path -Parent $PSScriptRoot) '状态-电源方案.txt'
@@ -73,23 +77,8 @@ function Select-AzurClientAll {
     param($Clients, [string]$Key)
     $Clients = @($Clients)
     if ($Clients.Count -eq 0) { throw '未检测到客户端，请检查安装路径后重试。' }
-    if ($Key -eq 'JP') {
-        $gameOnly = $null
-        $launcherOnly = $null
-        foreach ($c in $Clients) {
-            if ($c.Key -ne 'JP') { continue }
-            $hasGame = $c.ExePath -and (Test-Path -LiteralPath $c.ExePath -PathType Leaf)
-            $hasLauncher = $c.LauncherPath -and (Test-Path -LiteralPath $c.LauncherPath -PathType Leaf)
-            if ($hasGame -and $hasLauncher) { return $c }
-            if ($hasGame -and -not $gameOnly) { $gameOnly = $c }
-            if ($hasLauncher -and -not $launcherOnly) { $launcherOnly = $c }
-        }
-        if ($gameOnly) { return $gameOnly }
-        if ($launcherOnly) { return $launcherOnly }
-        throw '未找到可启动的日服客户端，请检查日服安装目录。'
-    }
     if ($Key) {
-        $m = $Clients | Where-Object { $_.Key -ieq $Key } | Select-Object -First 1
+        $m = Select-AzurLaunchClient $Clients $Key $CompatibilityMode
         if ($m) { return $m }
         throw "未找到指定服务器 $Key，请重新选择。"
     }
@@ -128,7 +117,7 @@ if ($DetectOnly) {
     foreach ($p in (Get-AzurCachePathsAll)) {
         if (-not (Test-Path -LiteralPath $p)) { Write-Host ("  [不存在] {0}" -f $p) -ForegroundColor DarkGray; continue }
         $isLink = Test-IsJunction $p
-        $files = @(Get-ChildItem -LiteralPath $p -File -Recurse -Force -ErrorAction SilentlyContinue)
+        $files = @(Get-AzurShaderFiles $p)
         $mb = [math]::Round((($files | Measure-Object Length -Sum).Sum) / 1MB, 1)
         if ($isLink) {
             Write-Host ("  [联接] {0} -> {1}（{2} 个文件 / {3} MB）" -f $p, (Get-JunctionTarget $p), $files.Count, $mb) -ForegroundColor Green
@@ -242,29 +231,34 @@ function Invoke-SelectedMode {
         }
         $total = $rows | Where-Object { $_.Path -eq '(合计)' } | Select-Object -First 1
         Write-Host ("  合计: {0} 个文件 / {1:N1} MB{2}" -f $total.Files, ($total.Bytes / 1MB), $(if ($DryRun) { '（预览，未删除）' } else { '' })) -ForegroundColor Yellow
-        Write-Host "`n提示: 需要连优化+启动一起做，请用模式 2。" -ForegroundColor DarkGray
         return
     }
 
-    # ---------- 模式 2/3/4 ----------
-    $doLaunch = $Mode -in 2, 3, 5
+    # ---------- 模式 3/4 ----------
+    $doLaunch = $Mode -in 3, 5
     if ($doLaunch) {
         $clients = @(Get-AzurClientsAll -ErrorAction Stop)
-        if ($ElevatedWorker -and $SelectedLaunchPath) {
-            # 只在重新检测出的客户端中定位原先选中的安装。
+        if ($SelectedClientPath) {
             $clients = @($clients | Where-Object {
-                ($_.LauncherPath -eq $SelectedLaunchPath -or $_.ExePath -eq $SelectedLaunchPath) -and
-                (-not $SelectedGamePath -or $_.ExePath -eq $SelectedGamePath)
+                $(if ($_.ExePath) { $_.ExePath } else { $_.LauncherPath }) -ieq $SelectedClientPath
             })
-            if (!$clients.Count) { throw '先前选择的安装已发生变化，请重新选择。' }
         }
-        if ($Mode -eq 5 -and $ServerKey -and $ServerKey -ne 'JP') {
-            throw '选项 5 仅用于日服。其他服务器请使用选项 2 或 3。'
+        if ($Mode -eq 5) {
+            $client = Select-AzurLaunchClient $clients 'JP' $CompatibilityMode
+            if (-not $client -or ($ServerKey -and $ServerKey -ne 'JP')) {
+                throw '选项 5 需要已安装的日服客户端。其他服务器请使用选项 3。'
+
+            }
+        } else {
+            $client = Select-AzurClientAll $clients $ServerKey
         }
-        $key = if ($Mode -eq 5) { 'JP' } else { $ServerKey }
-        $client = Select-AzurClientAll $clients $key
         if (-not $client) {
             throw '已返回模式选择菜单。'
+        }
+        $launch = Get-AzurGameStartInfo $client $CompatibilityMode
+        $startPath = $launch.FileName
+        if (-not $startPath -or -not (Test-Path -LiteralPath $startPath -PathType Leaf)) {
+            throw '启动文件不存在，请检查安装目录后重试。'
         }
         $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
         $principal = [Security.Principal.WindowsPrincipal]::new($identity)
@@ -292,9 +286,11 @@ function Invoke-SelectedMode {
             $workerMode = if ($Mode -eq 5) { 3 } else { $Mode }
             $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"{0}"' -f $script:OptimizerEntryPath),
                 '-ElevatedWorker', '-Mode', $workerMode, '-WaitSeconds', $WaitSeconds, '-Priority', $Priority)
-            $arguments += @('-ServerKey', $client.Key, '-SelectedLaunchPath', ('"{0}"' -f $startPath))
-            if ($gamePath) { $arguments += @('-SelectedGamePath', ('"{0}"' -f $gamePath)) }
+            $arguments += @('-ServerKey', $client.Key)
+            $selectedPath = if ($client.ExePath) { $client.ExePath } else { $client.LauncherPath }
+            $arguments += @('-SelectedClientPath', ('"{0}"' -f $selectedPath))
             if ($DryRun) { $arguments += '-DryRun' }
+            if ($CompatibilityMode) { $arguments += '-CompatibilityMode' }
             if ($KeepLauncher) { $arguments += '-KeepLauncher' }
             if ($ShutdownWsl) { $arguments += '-ShutdownWsl' }
             $processOptions = @{
@@ -315,21 +311,6 @@ function Invoke-SelectedMode {
             if ($Mode -eq 5) { Start-JapaneseFoxo -Root $foxoRoot }
             return
         }
-    }
-
-    $doClean  = ($Mode -eq 2)
-
-
-    if ($doClean) {
-        Write-Host "`n[缓存] 检查重复写入的缓存（全部服务器目录）……" -ForegroundColor Yellow
-        $rows = @(Invoke-AzurCacheCleanupAll -DryRun:$DryRun -Force:$false)
-        foreach ($r in $rows) {
-            if ($r.Path -eq '(合计)') { continue }
-            $mb = [math]::Round($r.Bytes / 1MB, 1)
-            if ($r.Exists) { Write-Host ("  [{0}] {1} -> {2} 个文件 / {3} MB" -f $r.Action, $r.Path, $r.Files, $mb) -ForegroundColor Green }
-        }
-        $total = $rows | Where-Object { $_.Path -eq '(合计)' } | Select-Object -First 1
-        Write-Host ("  缓存统计: {0} 个文件 / {1:N1} MB{2}" -f $total.Files, ($total.Bytes / 1MB), $(if ($DryRun) { '（DryRun 预览）' } else { '' })) -ForegroundColor Green
     }
 
     Write-Host "`n[系统] 应用性能设置……" -ForegroundColor Yellow
@@ -358,24 +339,27 @@ function Invoke-SelectedMode {
 
     Write-Host ("`n[启动] 目标客户端: {0} ({1})" -f $client.Label, $client.InstallDir) -ForegroundColor Yellow
 
-    $launch = @{ FilePath = $startPath; ErrorAction = 'Stop' }
-    if ($client.Key -eq 'CN' -and [IO.Path]::GetFileName($startPath) -ieq 'launcher.exe') { $launch.ArgumentList = 'source=2' }
-    $programLabel = if ($startPath -eq $client.LauncherPath) { '官方启动器' } else { '游戏程序' }
-    $startedProcess = Start-Process @launch -PassThru
-    Write-Host ("  已启动{0}进程：{1}" -f $programLabel, $startPath) -ForegroundColor Green
+    $programLabel = if ($CompatibilityMode -and $client.LauncherPath) { '官方启动器' } else { '游戏程序' }
+    if (!$CompatibilityMode -and @(Get-AzurProcessAtPath -Path $client.ExePath).Count) {
+        Write-Host '游戏已在运行。' -ForegroundColor DarkGray
+    } else {
+        if (!$CompatibilityMode) { Write-Host '正在直接启动游戏。如需更新或无法登录，请开启兼容模式。' -ForegroundColor DarkGray }
+        $started = [System.Diagnostics.Process]::Start($launch)
+        if ($started) { $started.Dispose() }
+        Write-Host ("  已启动{0}进程：{1}" -f $programLabel, $startPath) -ForegroundColor Green
+    }
 
-    $procName = if ($gamePath) { [IO.Path]::GetFileNameWithoutExtension($gamePath) }
-                elseif ($client.Key -eq 'JP') { 'AzurPromiliaJP' }
-                else { 'AzurPromilia' }
-    $sessionId = (Get-Process -Id $PID).SessionId
+    if (!$client.ExePath) {
+        Write-Warning '未检测到游戏主程序，已保留启动器。'
+        return
+    }
+    $procName = [IO.Path]::GetFileNameWithoutExtension($client.ExePath)
+
     Write-Host ("  等待游戏进程 {0} 出现（最多 {1} 秒）……" -f $procName, $WaitSeconds) -ForegroundColor DarkGray
     $deadline = (Get-Date).AddSeconds($WaitSeconds)
     $game = $null
     while ((Get-Date) -lt $deadline) {
-        $game = @(Get-Process -Name $procName -ErrorAction SilentlyContinue | Where-Object {
-            $_.SessionId -eq $sessionId -and (-not $gamePath -or $_.Path -eq $gamePath)
-        })
-        if (-not $gamePath -and $game.Count -gt 1) { throw '检测到多个同名游戏进程，无法确认当前客户端。' }
+        $game = @(Get-AzurProcessAtPath -Path $client.ExePath)
         if ($game.Count -gt 0) { break }
         Start-Sleep -Seconds 2
     }
@@ -386,35 +370,15 @@ function Invoke-SelectedMode {
     Write-Host ("  检测到游戏进程: {0} (PID {1})" -f $game[0].ProcessName, $game[0].Id) -ForegroundColor Green
 
     # 关闭启动器（核心优化：启动器抢 CPU/内存）
-    if ($client.Key -eq 'JP') {
+    if ($CompatibilityMode -and $client.Key -eq 'JP') {
         Write-Host '日服流程会跳过关闭启动器操作。' -ForegroundColor DarkYellow
-    } elseif (-not $KeepLauncher -and $client.LauncherPath) {
-        $readyGame = $null
-        do {
-            foreach ($process in $game) {
-                $process.Refresh()
-                if (!$process.HasExited -and $process.MainWindowHandle -ne [IntPtr]::Zero) {
-                    $readyGame = $process
-                    break
-                }
-            }
-            if ($readyGame -or (Get-Date) -ge $deadline) { break }
-            Start-Sleep -Milliseconds 500
-        } while ($true)
-
-        if ($readyGame) {
-            Start-Sleep -Seconds 5
-            $readyGame.Refresh()
-        }
-        if (!$readyGame -or $readyGame.HasExited -or $readyGame.MainWindowHandle -eq [IntPtr]::Zero) {
+    } elseif ($CompatibilityMode -and -not $KeepLauncher -and $client.LauncherPath) {
+        if (!(Wait-AzurGameWindow -Processes $game -Deadline $deadline)) {
             Write-Warning '游戏主窗口尚未就绪，保留启动器。'
             return
         }
 
-        $launchers = @(Get-Process -ErrorAction SilentlyContinue | Where-Object {
-            ($_.Path -and $_.Path -ieq $client.LauncherPath) -or
-            ($startPath -ieq $client.LauncherPath -and $_.Id -eq $startedProcess.Id)
-        })
+        $launchers = @(Get-AzurProcessAtPath -Path $client.LauncherPath)
         foreach ($l in $launchers) {
             try {
                 Stop-Process -InputObject $l -Force -ErrorAction Stop
@@ -450,6 +414,7 @@ if ($Mode -ne -1) {
         Invoke-SelectedMode -Mode $Mode
         return
     } catch {
+        if ($global:AzurGuiWorker) { throw }
         Write-Warning $_.Exception.Message
         if ($ElevatedWorker) {
             # 在临时管理员窗口保留具体错误，确认后返回原窗口。
@@ -463,16 +428,24 @@ if ($Mode -ne -1) {
 while ($true) {
     Write-Host "`n请选择模式:" -ForegroundColor Yellow
     Write-Host "  [1] 仅清理缓存（不优化、不启动游戏）"
-    Write-Host "  [2] 清理 + 性能优化 + 启动游戏（一键全套，推荐）"
     Write-Host "  [3] 性能优化 + 启动游戏（不清理）"
     Write-Host "  [4] 仅应用性能优化（切电源计划，不启动游戏）"
     Write-Host "  [5] 性能优化 + 启动日服与 Foxo 翻译"
+    $stateLabel = if ($CompatibilityMode) { '开' } else { '关' }
+    Write-Host ('  [6] 兼容模式（使用官方启动器）：{0}' -f $stateLabel)
     Write-Host "  [0] 退出"
     $pick = Read-MenuChoice "输入编号"
     if ($null -eq $pick) { return }
     $choice = 0
     if (-not [int]::TryParse([string]$pick, [ref]$choice)) { $choice = -1 }
-    if ($choice -lt 0 -or $choice -gt 5) { Write-Host "无效选择，请重新输入。" -ForegroundColor Red; continue }
+    if ($choice -eq 6) {
+        try {
+            Set-AzurLauncherCompatibility (!$CompatibilityMode)
+            $CompatibilityMode = !$CompatibilityMode
+        } catch { Write-Warning $_.Exception.Message }
+        continue
+    }
+    if ($choice -notin 0, 1, 3, 4, 5) { Write-Host "无效选择，请重新输入。" -ForegroundColor Red; continue }
     if ($choice -eq 0) { Write-Host "已退出。" -ForegroundColor DarkGray; return }
     try {
         Invoke-SelectedMode -Mode $choice
@@ -485,8 +458,8 @@ while ($true) {
 # SIG # Begin signature block
 # MIIHbwYJKoZIhvcNAQcCoIIHYDCCB1wCAQExDzANBglghkgBZQMEAgEFADB5Bgor
 # BgEEAYI3AgEEoGswaTA0BgorBgEEAYI3AgEeMCYCAwEAAAQQH8w7YFlLCE63JNLG
-# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCBxtOHnWAiGlY8e
-# umMGd+99nvqCx/GmpH1f2GHYQtisp6CCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
+# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCCSCVOrVivUOgk+
+# V/Efyif4eVnAmfk2SpeIrHPeVObjyaCCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
 # uEf6P6t3S1+IMA0GCSqGSIb3DQEBCwUAMDkxNzA1BgNVBAMMLkV4cEdpZnRpYSBB
 # enVyIFByb21pbGlhIE9wdGltaXplciBDb2RlIFNpZ25pbmcwHhcNMjYxMTMwMjMz
 # ODEzWhcNMjkxMTMwMjM0ODEzWjA5MTcwNQYDVQQDDC5FeHBHaWZ0aWEgQXp1ciBQ
@@ -513,14 +486,14 @@ while ($true) {
 # dGlhIEF6dXIgUHJvbWlsaWEgT3B0aW1pemVyIENvZGUgU2lnbmluZwIQJK6WGtDK
 # x7hH+j+rd0tfiDANBglghkgBZQMEAgEFAKCBhDAYBgorBgEEAYI3AgEMMQowCKAC
 # gAChAoAAMBkGCSqGSIb3DQEJAzEMBgorBgEEAYI3AgEEMBwGCisGAQQBgjcCAQsx
-# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCATNHEu+hznWyu8+Sq1ynYA
-# R0hrTmt6WGKEfwfcEbTjtDANBgkqhkiG9w0BAQEFAASCAYBZMbZ6LHmS6tkPnaK6
-# alL+sqUl3QYAdlAavVYvZHzPVeLRhAKwZ1QHiOgeDD6dSyReq3W6sajMs8Jgn7Ke
-# XNE/lrG6e1TFejexXURszKrqQ78aiYFrRWYLRBsnaN7NAkzUxS0+y2rGigH05Yhj
-# J4NTbC1O2TK/nmgg9K1rJ29wfFkWEQU925MCyTMTyxA5MAGFWWfp/KizPzju902X
-# 33OKQefN9Mmd8QRJ+DWxs7Yj/vVRYxFoPTYEo0QmGda56lEAqchPw6rYZYlf1jhD
-# 5KpkdnD0bUG62xbRC85GcEBSFDSaWtCDOcorB1UlBgaYe5CUzDdlux6tM8FVgHBT
-# qGBcKz1r5vHjGQ26RJd+jm0CNBXjJTA13PBLDsVFrh+3JdgcU7+akIUNyaOEv3XL
-# Dt9CIxHsrH6mHAr9a4B59S6bfGdaGv+GN8nYzkPYc+BsI7aAL6zA/umh9e5ZB7is
-# jS5oe6ueXXMk+mkQW0x8JIlWxsEOxI0SfoNtYIYSiUlZokY=
+# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCByDTS9NtDv+LV3JqNOliPf
+# rtpu+p+WR075vBrAVsg5TjANBgkqhkiG9w0BAQEFAASCAYBhQwAffaU94GnIj5QQ
+# 3AUPmkeinI/oU6INQbbG7I80TqU1ZJ+uhbJxmjvmn1kj4INhVHrUEwVIr+4XMln+
+# qJ0ICSPgpwd3LsEl5DxX3nMBBTpOp+7HATg3LS0g9gFZA2UNGwquVIPH0qwvYjxu
+# /PK2MGbDaotBlIJ5RTBQto9uv5FctHShnCIJqovcmbRqvgNWk8G3lGxeNiyAHTzh
+# 0NUdC3bsWXd+YJ6RMjTBKC2A8+WStQLWw17vBxUN4BQhZaefJpqzK7OVwxFFXsog
+# gNohlYNoWnk8REf9bFH9aNcXbCKvdKOjSFL7JXLG9/KocfGEfpU3mypLJ6kuvCHT
+# FGQXoyG20YfZZj9BcQUGubPq+sUKMc71jtDB5fF5pZ2zUl4D6FHJ7tGqfyefZphb
+# 14Xml08MKeHZH/6SeBUqalIkaaumVwTdBqVYWq6Wg3UIYGG2Zky409DQXCNjTfAl
+# EEXPv9Lrq6PDOpduHgldYkjQQfpTrmnh94By/rydGdY8ayE=
 # SIG # End signature block

@@ -1,0 +1,98 @@
+desk	Promilia Optimizer	プロミリア最適化ツール	星原最佳化工具	星原优化工具
+renderHardware	UI rendering · Direct3D 11 · %s	画面描画 · Direct3D 11 · %s	介面繪製 · Direct3D 11 · %s	界面渲染 · Direct3D 11 · %s
+renderSoftware	UI switched to GDI software rendering (0x%08lX).	GDI によるソフトウェア描画に切り替えました（0x%08lX）。	介面已切換為 GDI 軟體繪製（0x%08lX）。	界面已切换为 GDI 软件渲染（0x%08lX）。
+shader	Shader cache	シェーダーキャッシュ	著色器快取	着色器缓存
+ram	Available memory	使用可能なメモリ	可用記憶體	可用内存
+game	Game process	ゲームの状態	遊戲狀態	游戏进程
+off	Not running	停止中	未執行	未运行
+on	Running	起動中	執行中	运行中
+installed	Detected installations	検出したクライアント	偵測到的用戶端	已检测客户端
+files	files	ファイル	個檔案	个文件
+file	file	ファイル	個檔案	个文件
+physical	Physical memory	物理メモリ	實體記憶體	物理内存
+activity	Activity log	実行ログ	執行記錄	运行日志
+clear	Clear	消去	清除	清空
+quick	Quick actions	クイック操作	快速操作	快捷操作
+maintenance	Maintenance	メンテナンス	維護工具	维护工具
+sys	Windows & diagnostics	システムと診断	系統與診斷	系统与诊断
+prefs	Options	設定	設定	设置
+pickClient	Select installation	インストール先を選択	選擇用戶端	选择客户端
+admin	Administrator	管理者	系統管理員	管理员
+standard	Standard user	一般ユーザー	一般使用者	普通用户
+keep	Keep launcher open	ランチャーを保持	保留啟動器	保留启动器
+keepCompatibilityOnly	Keep launcher open (compatibility mode only)	ランチャーを保持（互換モードのみ）	保留啟動器（僅相容模式生效）	保留启动器（仅兼容模式生效）
+keepLockedJP	Keep launcher open (locked for JP)	ランチャーを保持（日本版は変更不可）	保留啟動器（日服鎖定）	保留启动器（日服锁定）
+directLaunchWarningTitle	Turn off compatibility mode?	互換モードを無効にしますか？	要關閉相容模式嗎？	要关闭兼容模式吗？
+directLaunchWarning	If you play through a distribution platform such as TapTap or WeGame, launch the game with the official launcher provided for that platform. Avoid skipping it. Review this before turning off compatibility mode.	TapTap や WeGame などを通じてプレイしている場合は、各サービスが提供する公式ランチャーから起動してください。ランチャーを経由せずに起動するときは、この点をご確認のうえ互換モードを無効にしてください。	如果你是透過 TapTap、WeGame 等平台遊玩，請優先使用該平台提供的官方啟動器，避免跳過啟動器。請仔細考量後再關閉相容模式。	如果你使用 TapTap、WeGame 等渠道服，请优先使用对应渠道提供的官方启动器，避免跳过启动器。请仔细考虑后再关闭兼容模式。
+directLaunchCountdown	Buttons unlock in %u s.	あと %u 秒で操作できます。	還有 %u 秒可操作。	请等待 %u 秒后操作。
+disableCompatibility	Turn off compatibility mode	互換モードを無効にする	關閉相容模式	关闭兼容模式
+wsl	Shut down WSL2	WSL2 を終了	關閉 WSL2	关闭 WSL2
+timeout	Wait for game (s)	起動待ち（秒）	等候遊戲（秒）	等待游戏（秒）
+auto	Auto-scroll log	ログを自動スクロール	自動捲動記錄	自动滚动日志
+cPreview	Preview cleanup	削除対象を確認	預覽清理	预览清理
+cClean	Clean cache	キャッシュ削除	清理快取	清理缓存
+cPlay	Optimize & launch game	最適化してゲームを起動	最佳化並啟動遊戲	优化并启动游戏
+screenTranslate	Translate screen	画面翻訳	螢幕翻譯	屏幕翻译
+foxoSetup	Foxo setup and location	Foxo の導入と保存先	Foxo 安裝與位置	Foxo 安装与位置
+foxoDownload	Download Foxo	ダウンロードページ	開啟下載頁	打开下载页
+foxoLocate	Select folder and start	フォルダーを選んで起動	選擇資料夾並啟動	选择目录并启动
+foxoFolder	Select the folder containing Foxo.exe	Foxo.exe があるフォルダーを選択してください	選擇存放 Foxo.exe 的資料夾	选择包含 Foxo.exe 的目录
+foxoStep1	Download Foxo-OCR-JP-win-x64-v0.2.0.zip and extract it to a writable folder.	Foxo-OCR-JP-win-x64-v0.2.0.zip をダウンロードし、書き込み可能なフォルダーに展開してください。	下載 Foxo-OCR-JP-win-x64-v0.2.0.zip，並解壓縮到可寫入的資料夾。	下载 Foxo-OCR-JP-win-x64-v0.2.0.zip，完整解压到可写入的目录。
+foxoStep2	Place Foxo-ja-zh-CN-v1.zip beside Foxo.exe, still zipped. Then select that folder below.	Foxo-ja-zh-CN-v1.zip は展開せずに Foxo.exe と同じフォルダーに置き、下のボタンでそのフォルダーを選んでください。	將 Foxo-ja-zh-CN-v1.zip 原樣放在 Foxo.exe 旁，再用下方按鈕選擇該資料夾。	将 Foxo-ja-zh-CN-v1.zip 原样放在 Foxo.exe 旁，再用下方按钮选择该目录。
+foxoUse	In Foxo, select the game window to translate Japanese into Simplified Chinese. By default, MyMemory receives recognized text missing from the glossary.	Foxo でゲームのウィンドウを選ぶと、日本語を簡体字中国語に翻訳できます。既定では、辞書にない認識結果が MyMemory に送信されます。	在 Foxo 中選擇遊戲視窗，即可將日文翻譯為簡體中文。預設會將詞庫未收錄的辨識文字傳送至 MyMemory。	在 Foxo 中选择游戏窗口，将日文翻译成简体中文。默认会把词库未命中的识别文字发送给 MyMemory。
+foxoNotFound	This folder does not contain Foxo.exe. Select its extracted folder.	Foxo.exe が見つかりません。展開したファイルがあるフォルダーを選んでください。	這個資料夾裡找不到 Foxo.exe，請選擇解壓縮後存放程式的資料夾。	所选目录里没有 Foxo.exe，请选择解压后存放该程序的目录。
+foxoAlready	Foxo is already running.	Foxo はすでに起動しています。	Foxo 已在執行中。	Foxo 已在运行。
+foxoStarted	Foxo started. Select the game window in Foxo.	Foxo を起動しました。Foxo でゲームのウィンドウを選んでください。	已啟動 Foxo，請在 Foxo 中選擇遊戲視窗。	已启动 Foxo，请在 Foxo 中选择游戏窗口。
+foxoSaveError	Could not save the Foxo location for next time.	次回の起動用に Foxo の場所を保存できませんでした。	無法儲存 Foxo 的位置供下次使用。	未能保存 Foxo 的位置，供下次使用。
+cMove	Cache location	保存先の変更	移轉快取	迁移缓存
+cRepair	Logon repair	自動修復	登入自動修復	登录自愈
+cRestore	Restore settings	設定の復元	還原設定	还原设置
+cOptimize	Performance	パフォーマンス	效能設定	性能优化
+cSetup	Windows settings	Windows 設定	Windows 設定	系统设置
+cRecord	Record metrics	使用率を記録	記錄效能	性能监控
+cMonitor	Monitor cache	キャッシュ監視	監控快取	缓存监控
+cFolder	Open tool folder	ツールの場所を開く	開啟工具資料夾	打开工具目录
+adminNeeded	Continue as administrator	管理者として続行	以系統管理員身分繼續	以管理员身份继续
+cancelled	Cancelled	キャンセルしました	已取消	已取消
+complete	Completed	完了しました	已完成	已完成
+stop	Stop recording	記録を停止	停止記錄	停止记录
+noteScope	Choose the game installation or rescan.	ゲームのインストール先を選択するか、再検索してください。	請選擇遊戲安裝位置或重新掃描。	请选择游戏安装位置，或重新扫描。
+stable	Latest stable release	最新の正式版	最新正式版	最新正式版
+disk	System drive	システムドライブ	系統磁碟機	系统盘
+freeSpace	Free space	空き容量	可用空間	可用空间
+capacity	Capacity	容量	容量	总容量
+priority	Game process priority	ゲームの優先度	遊戲處理程序優先順序	游戏进程优先级
+normal	Normal	通常	一般	正常
+above	Above normal	通常以上	高於一般	高于正常
+high	High	高	高	高
+pathMenu	Open folder	フォルダーを開く	開啟資料夾	打开目录
+interval	Sampling interval (s)	記録間隔（秒）	取樣間隔（秒）	采样间隔（秒）
+csvDir	CSV output folder	CSV の出力先	CSV 輸出資料夾	CSV 保存目录
+waitExit	Wait for game exit before moving cache	終了を待ってキャッシュを移行	等遊戲結束再移轉快取	等游戏退出后迁移缓存
+forceOnce	Force next cleanup or move while game runs	次回のみゲーム起動中の削除・移行を許可	僅下次允許在遊戲執行時清理或移轉	仅下次允许在游戏运行时清理或迁移
+noWait	Power plan only	電源プランのみ変更	只切換電源計畫	仅切换电源计划
+detect	Installation and system report	インストール先・システム情報	安裝位置與系統報告	安装与系统检测报告
+restorePreview	Preview restore	復元内容を確認	預覽還原內容	预览还原内容
+logMenu	Log options	ログの操作	記錄選項	日志选项
+hideLogMenu	Hide log options	ログの操作を閉じる	收合記錄選項	收起日志选项
+exportLog	Export log	ログを書き出す	匯出記錄	导出日志
+openLogs	Open logs folder	ログフォルダーを開く	開啟記錄資料夾	打开日志目录
+report	Report a problem	問題を報告	回報問題	反馈错误
+noLogDir	Could not save the diagnostic log. Check available disk space and folder permissions.	ログを保存できませんでした。空き容量とフォルダーの書き込み権限をご確認ください。	無法儲存診斷記錄，請確認磁碟空間與資料夾權限。	无法保存诊断日志，请检查磁盘空间和目录写入权限。
+reportHint	The diagnostic log has been saved. Check it for personal paths before attaching it to your GitHub issue. Include your server, the steps you took, and the result you expected.	診断ログを保存しました。GitHub でご報告の際は、ログに個人情報が含まれていないかご確認のうえ添付し、ご利用のサーバー、操作手順、期待した結果をお知らせください。	診斷記錄已儲存。請先檢查記錄中的私人路徑，再將檔案附在 GitHub 的問題回報中，並註明伺服器、操作步驟與預期結果。	诊断日志已保存。在 GitHub 反馈时，请先检查日志中的个人路径，再附上文件，并注明服务器、操作步骤和预期结果。
+openIssue	Report on GitHub	GitHub で報告	GitHub 問題回報	在 GitHub 反馈
+logPath	Log file	ログファイル	記錄檔	日志文件
+folderError	File Explorer could not open the folder.	エクスプローラーでフォルダーを開けませんでした。	無法在檔案總管開啟資料夾。	无法在资源管理器中打开目录。
+browserError	Copy the link below and open it in your browser.	下のリンクをコピーしてブラウザーで開いてください。	請複製下方的連結，並以瀏覽器開啟。	请复制下方链接，在浏览器中打开。
+recover	Restoring the previous state	変更前の状態に戻しています	正在還原先前的狀態	正在恢复操作前的状态
+recoverFail	Recovery needs attention. Check the paths and errors in the log.	元の状態に戻せなかった項目があります。ログに記載されたパスとエラーをご確認ください。	部分項目未能還原，請查看記錄中的路徑及錯誤。	部分项目未能还原，请查看日志中的路径和错误。
+runAction	Continue	実行	繼續	继续
+location	Location	対象の場所	位置	位置
+working	In progress	処理中	作業進行中	操作进行中
+viewRelease	View release	リリースを表示	查看發行版本	查看发布页
+sharedPublisher	Other files share this publisher junction. Restore stopped.	同じジャンクションにほかのファイルがあるため、復元を中止しました。	此發行商的目錄聯結包含其他檔案，已停止還原。	此发行商的目录联接包含其他文件，已停止还原。
+language	Language	言語	語言	语言
+performanceHint	CSV records the selected game and its installation drive. Unavailable readings are left blank.	CSV に選択中のゲームとインストール先ドライブの情報を記録します。取得できない項目は空欄になります。	CSV 會記錄所選遊戲與安裝磁碟機的資訊，無法取得的數值會留白。	CSV 同时记录所选游戏和安装盘的数据，无法获取的读数会留空。
+launcherCompatibility	Compatibility mode (official launcher)	互換モード（公式ランチャーを使用）	相容模式（使用官方啟動器）	兼容模式（使用官方启动器）
+saveLaunchSettingFailed	Could not save the launch setting.	起動設定を保存できませんでした。	無法儲存啟動設定。	无法保存启动设置。
+directLaunchHint	Starting the game directly. For updates or sign-in issues, enable Compatibility mode in Settings.	ゲームを直接起動します。更新が必要な場合やログインできない場合は、設定で互換モードを有効にしてください。	正在直接啟動遊戲。如需更新或無法登入，請在設定中開啟相容模式。	正在直接启动游戏。如需更新或无法登录，请在设置中开启兼容模式。

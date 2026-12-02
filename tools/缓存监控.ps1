@@ -32,7 +32,7 @@ function Get-DirStats {
     if (-not (Test-Path -LiteralPath $Path)) {
         return [pscustomobject]@{ Exists = $false; Count = 0; Bytes = [long]0; Newest = $null }
     }
-    $files = @(Get-ChildItem -LiteralPath $Path -File -Recurse -Force -ErrorAction SilentlyContinue)
+    $files = @(Get-AzurShaderFiles $Path)
     [pscustomobject]@{
         Exists = $true
         Count  = $files.Count
@@ -53,10 +53,10 @@ Write-Host "监控开始：$($start.ToString('HH:mm:ss'))，持续 $DurationMinu
 Write-Host "现在启动一次游戏，观察新增写入量。Ctrl+C 提前结束。`n"
 
 foreach ($p in $roots) {
-    $key = Split-Path -Leaf $p
+    $key = $p.Substring($env:TEMP.TrimEnd('\').Length+1)
     $baseline[$key] = Get-DirStats $p
     $seen[$key] = @{}
-    Get-ChildItem -LiteralPath $p -File -Recurse -Force -ErrorAction SilentlyContinue |
+    Get-AzurShaderFiles $p |
         ForEach-Object { $seen[$key][$_.FullName] = $true }
     if (Test-IsJunction $p) {
         Write-Host ("[{0}] {1}  ->  {2}（联接） {3} 个文件, {4}" -f $key, $p, (Get-JunctionTarget $p), $baseline[$key].Count, (Format-MB $baseline[$key].Bytes)) -ForegroundColor Cyan
@@ -68,11 +68,11 @@ foreach ($p in $roots) {
 while ((Get-Date) -lt $end) {
     Start-Sleep -Seconds $IntervalSeconds
     foreach ($p in $roots) {
-        $key = Split-Path -Leaf $p
+        $key = $p.Substring($env:TEMP.TrimEnd('\').Length+1)
         $s = Get-DirStats $p
         if (-not $s.Exists) { continue }
 
-        $new = @(Get-ChildItem -LiteralPath $p -File -Recurse -Force -ErrorAction SilentlyContinue |
+        $new = @(Get-AzurShaderFiles $p |
                  Where-Object { -not $seen[$key].ContainsKey($_.FullName) })
         foreach ($n in $new) { $seen[$key][$n.FullName] = $true }
 
@@ -104,7 +104,7 @@ if ($rows.Count -gt 0) {
 
 Write-Host "`n===== 汇总 =====" -ForegroundColor Yellow
 foreach ($p in $roots) {
-    $key = Split-Path -Leaf $p
+    $key = $p.Substring($env:TEMP.TrimEnd('\').Length+1)
     $s = Get-DirStats $p
     $d = $s.Bytes - $baseline[$key].Bytes
     Write-Host ("[{0}] 起点 {1} -> 终点 {2}，期间新增写入 {3}，当前 {4} 个文件" -f `
@@ -114,8 +114,8 @@ foreach ($p in $roots) {
 # SIG # Begin signature block
 # MIIHbwYJKoZIhvcNAQcCoIIHYDCCB1wCAQExDzANBglghkgBZQMEAgEFADB5Bgor
 # BgEEAYI3AgEEoGswaTA0BgorBgEEAYI3AgEeMCYCAwEAAAQQH8w7YFlLCE63JNLG
-# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCCvFwcJnpxoy1eO
-# 8ZM5wyfkYbHM5Jm2uVC/bcEm6usofKCCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
+# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCDHnVmLj+saXj2T
+# lLv3z5DbA50wNi6zzq2HQyKrwx34BaCCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
 # uEf6P6t3S1+IMA0GCSqGSIb3DQEBCwUAMDkxNzA1BgNVBAMMLkV4cEdpZnRpYSBB
 # enVyIFByb21pbGlhIE9wdGltaXplciBDb2RlIFNpZ25pbmcwHhcNMjYxMTMwMjMz
 # ODEzWhcNMjkxMTMwMjM0ODEzWjA5MTcwNQYDVQQDDC5FeHBHaWZ0aWEgQXp1ciBQ
@@ -142,14 +142,14 @@ foreach ($p in $roots) {
 # dGlhIEF6dXIgUHJvbWlsaWEgT3B0aW1pemVyIENvZGUgU2lnbmluZwIQJK6WGtDK
 # x7hH+j+rd0tfiDANBglghkgBZQMEAgEFAKCBhDAYBgorBgEEAYI3AgEMMQowCKAC
 # gAChAoAAMBkGCSqGSIb3DQEJAzEMBgorBgEEAYI3AgEEMBwGCisGAQQBgjcCAQsx
-# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCDeJ+Nn8Z3kajb9CmL2SDou
-# noGJaLmWdRU0ZqYmWtSj7DANBgkqhkiG9w0BAQEFAASCAYB8l0yGFTWhBGLq2Iy8
-# fWy6ASVXE1XiTD5f+rVjNLW+O+oktWF9ncSBgTb1wM+WT7AwlZGvUA5vntZO1X0o
-# jEpDxaaHSh8UPMvEnI8/blmg1o8MtF13V/8QSP4pFMtAn1FANcPhfOZi5XxT/0TU
-# rRTA0UFk6yC5r3n3uxJLy+MDXCNr5lNFpy9mQ9namDDYcAIcbRzgHYFes7GDdpEi
-# 6wfcWXH5ad5S2s9zYuv654cdnGXfklDaOZLEBZNcFWkmXc1H4xOiAzy2+ocodKDf
-# DlvP9poKFjQBNFONZSmUkcy6qZJD6xLnwvV6oQjKDMfM8GTf1PqA5raOjUEvLdJa
-# ZgZ+aukVBHhz1l8poQTWWpTSNoxh9UZPcj9SEQAXmpcMBjdgYhvL8iqWI6lla7It
-# 8VEgbnLtol0arsIHNr2yf4C+hzQCosIH4r8oW9ijGUii5/Ij4NlJwJkgwAZiQbGi
-# GHrfHEdtoU4noIZuO5bENisWba7hnsneXjOfqLBebluSlog=
+# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCC8nYIxCUURHLgw7mazhbox
+# SG6caM5B2PFzGBhTpBTosjANBgkqhkiG9w0BAQEFAASCAYCon6WJRHzMzb0eEfm3
+# YaBgoDOModQlZ4lVZIKSx5fx0f4AtPd3iCPlHMyXtmmfA/oT17xN7E7tK1EcbjsF
+# cVfXb8NCwsFxUUi8MDwEy9GYSPu8Xz4kC1Ef2MCArwGjTlkZ1CHiuJ54Hd74/Zo1
+# EWxTIhmavwo6sIrJXlZEgv4KgYF8nMQXyR3j8ONQ0lbi4Orb/YBs5zqb8Hb7xVKA
+# ef2ZLNyaG3rCkiQD9ExNLznP6HRc3Vr1J0qEJ1bNQRx71I7z51Dp8QLWrNb2oJX5
+# KAmxtTPfga0absE16Zz+zPB7UHFK+eZkbP4704jid47Y4HentU89CX0qIathxIAZ
+# cy8PX4MJUgKzaB2d42kJmUKWHVxouPLHlYdXbPsTmqC0PXAMjtJzlh8nrdU7cKTJ
+# h8UV+l2SoiQYP/19Pv6l0LAThIBRzONtvHKec9syZ8tgLvqSvR6DP9h9yVGCS+ed
+# cRTw0OaKxQSK3xNxXq/5WJm5P46PiFlN401fzHHMH0ertu0=
 # SIG # End signature block

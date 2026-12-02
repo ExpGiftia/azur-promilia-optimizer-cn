@@ -9,20 +9,34 @@
 >
 > To trust the signature for your Windows user account, verify the certificate’s SHA-256 hash before importing it manually. [Verify and trust the self-signed certificate](docs/SIGNING.en.md)
 
-One-click PowerShell toolkit for the **mainland-CN server** of Azur Promilia (蓝色星原：旅谣, operated by Manjuu) that fixes two well-known PC issues:
+The GUI on this branch is written in C and runs as a standalone Windows application. Build it with Visual Studio 2022 Desktop development with C++ and the Windows SDK, then run `Optimizer.exe`. The client card selects the installation. Options contains the language and recording duration. Cache cleanup targets active `.spcb` shader files and keeps RAM-cache backups.
 
-1. **The system drive gets endlessly filled with shader cache** — every launch re-writes ~450 MB of `ShaderProgramCodeCache` into `%TEMP%\manjuu` and never cleans up old files.
-2. **Stutter** — the real bottleneck is CPU single-thread + RAM + the engine (a buggy DLSS implementation and a resource-hungry launcher), not the GPU.
+    .\gui\Build.ps1 -Language en
 
-The toolkit changes Windows settings and manages the shader cache. It does not inject code or modify game files.
+The dashboard, menus, dialogs and log use embedded Source Han Sans. Body text uses weight 400, emphasized text 600 and titles 700. The font permits commercial use and requires no installation. [Font license](LICENSE-Source-Han-Sans.txt)
 
-[Stable scripts v1.1.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.1.0) · [GUI prerelease v1.2.1-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.2.1-beta.1) · [Stutter monitoring test build v1.2.2-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/tree/v1.2.2-beta.1)
+This branch uses the GPU to draw the dashboard. If hardware rendering is unavailable or the graphics device is lost, the GUI switches to software rendering and keeps your current task open. The activity log shows the graphics adapter or the fallback error code.
+
+Click the arrow in the upper-right corner of **Activity log** and choose **Export log**. File Explorer opens the folder containing the file. A failed operation also saves a log. When reporting it on GitHub, include your server, the steps you took, and the expected and actual results. Check the log for personal paths before attaching it.
+
+Compatibility mode (official launcher) is on by default. To start the game directly with the launch argument, turn compatibility mode off in Settings. In compatibility mode, CN, TW, and KR each have a Keep launcher open setting for the current session. The switch is locked on for JP to prevent the game from closing with the launcher.
+
+Turning off compatibility mode shows a warning for players who launch through platforms such as TapTap or WeGame. After 15 seconds, you can confirm direct launch or cancel.
+
+**[Download the CN GUI · v2.0.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.0.0)** · [What changed](RELEASE-NOTES.en.md)
+
+In builds with MirrorChyan support, open **Settings → Check for updates**. The optimizer checks the release channel and language of the installed package. For a newer version, choose GitHub or enter a MirrorChyan CDK for this download. The optimizer verifies the full ZIP and signed file manifest, installs it in a new folder and opens that folder. Start the new Optimizer.exe from there. Your existing copy remains available.
+
+[Stable scripts v1.1.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.1.0)
 
 <details>
 <summary>All versions, newest version number first</summary>
 
 | Version | Distribution |
 | --- | --- |
+| [v2.0.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.0.0) | GUI stable release |
+| [v2.0.0-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.0.0-beta.1) | GUI prerelease |
+| [v1.3.0-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.3.0-beta.1) | GUI prerelease |
 | [v1.2.2-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/tree/v1.2.2-beta.1) | GUI test tag |
 | [v1.2.1-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.2.1-beta.1) | GUI prerelease |
 | [v1.2.0-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.2.0-beta.1) | GUI prerelease |
@@ -35,6 +49,25 @@ The toolkit changes Windows settings and manages the shader cache. It does not i
 
 </details>
 
+On 64-bit Windows, extract the ZIP or 7z for your language to a writable folder and open `Optimizer.exe`. Select English in Options if needed. To investigate combat stutter, select the CN client, set a one-second sampling interval, and choose **Record metrics**. For a longer comparison, select 360 or 480 minutes and revisit the same scene after a fresh start, after extended play, and after restarting the game.
+
+One-click PowerShell toolkit for the **mainland-CN server** of Azur Promilia (蓝色星原：旅谣, operated by Manjuu) that fixes two well-known PC issues:
+
+1. **The system drive gets endlessly filled with shader cache** — every launch re-writes ~450 MB of `ShaderProgramCodeCache` into `%TEMP%\manjuu` and never cleans up old files.
+2. **Stutter** — the real bottleneck is CPU single-thread + RAM + the engine (a buggy DLSS implementation and a resource-hungry launcher), not the GPU.
+
+The toolkit changes Windows settings and manages the shader cache. It does not inject code or modify game files.
+
+## Screen translation with Foxo
+
+Use **Translate screen** to open Foxo v0.2.0 independently. This release translates Japanese into Simplified Chinese.
+
+1. Download the full client, `Foxo-OCR-JP-win-x64-v0.2.0.zip`, from the [Foxo v0.2.0 release](https://github.com/ExpGiftia/Foxo/releases/tag/v0.2.0) and extract it to a writable folder.
+2. Download `Foxo-ja-zh-CN-v1.zip` and leave it zipped beside `Foxo.exe`. Foxo verifies and extracts it on first launch. If the glossary is not detected, click 选择 ZIP in Foxo’s glossary setup window and select the glossary archive.
+3. Click **Translate screen**. If prompted, choose **Select folder and start** and select the folder containing `Foxo.exe`. The optimizer remembers it for the next launch. If you move Foxo, use **Foxo setup and location** in Options.
+
+In Foxo, choose application-window translation and select the game window. By default, MyMemory receives recognized text that the glossary cannot match.
+
 ## Server coverage
 
 This project is **CN-first** (Manjuu, client `AzurPromilia.exe` / `launcher.exe`, cache `%TEMP%\manjuu`; legacy `%TEMP%\manju` also handled) and has been tested on a real CN install.
@@ -43,9 +76,9 @@ This project is **CN-first** (Manjuu, client `AzurPromilia.exe` / `launcher.exe`
 
 Double-click `性能监控.bat` while playing to capture CPU, memory, and GPU metrics for five minutes. The CSV is saved in the project folder.
 
-- **一键启动 (Start menu script)** — one-click menu: clean only / clean + optimize + launch / optimize + launch / optimize only
+- **一键启动 (Start menu script)** — one-click menu: clean only / optimize + launch / optimize only
 - **清理缓存** — standalone cache cleaner with full auto-detection (no hardcoded paths)
-- **性能优化 / 性能恢复** — High performance power plan, verified CN launcher closure after the game window is ready, high game priority, and one-command restore
+- **性能优化 / 性能恢复** — High performance power plan, optional CN launcher closure in compatibility mode after the game window is ready, high game priority, and one-command restore
 - **系统设置** — one-time admin setup: Defender exclusions + an attempt to disable the current user Game DVR capture setting
 - **迁移缓存到其他盘** — move the cache off the system drive with junctions (idempotent)
 - **登录自愈** — logon scheduled task that auto-repairs the junctions
@@ -55,7 +88,7 @@ Double-click `性能监控.bat` while playing to capture CPU, memory, and GPU me
 
 Extract the entire ZIP, double-click `一键启动.bat`, then choose **1** in the tools list. After an operation, the mode menu reopens. Enter **0** to return to the tools list.
 
-During launch, the launcher process and game process are separate steps. Wait for the game process after the launcher opens and review the console messages. The tool reads back the current user Game DVR capture setting to verify the value is 0. This check does not confirm that an active recording has stopped.
+In compatibility mode, follow the official launcher prompts. The console reports when the game process starts. The tool reads back the current user Game DVR capture setting to verify the value is 0. This check does not confirm that an active recording has stopped.
 
 ```powershell
 .\一键启动.bat 迁移缓存到其他盘   # optional: move cache off C:
@@ -78,29 +111,25 @@ For cache restoration, review the junctions and logon repair tasks, then type `Y
 - Deleting the cache is safe; the game regenerates it. Account/saves unaffected.
 - Windows 10 / 11, PowerShell 5.1 (UTF-8 with BOM scripts).
 - Windows 11: on Modern Standby (S0) laptops the High performance plan may be missing — the scripts fall back automatically; if it still fails, set Settings > System > Power mode to "Best performance".
-- Modes 2 and 3 and standalone optimization that waits for the game request administrator privileges when needed. Cache cleanup, detection, and power-plan-only mode do not request elevation.
+- Mode 3 and standalone optimization that waits for the game request administrator privileges when needed. Cache cleanup, detection, and power-plan-only mode do not request elevation.
 
 Dual license: the **code** (`.ps1` / `.psm1` / `.bat`) is licensed under [PolyForm Noncommercial License 1.0.0](LICENSE-PolyForm-Noncommercial-1.0.0.md); the **docs** are licensed under [CC BY-SA 4.0](LICENSE).
 
 **Q: How are the scripts signed?**
 The PowerShell scripts and modules carry a self-signed Authenticode signature. Windows does not trust this publisher by default. The release includes the public [AzurPromilia-CodeSigning.cer](AzurPromilia-CodeSigning.cer) certificate and the `SHA256SUMS.txt` checksum manifest covering the BAT launchers and the other package files. See [Verify and trust the self-signed certificate](docs/SIGNING.en.md).
 
-Cleanup targets `.spcb` files in the active shader cache and preserves RAM-cache backups and crash logs.
-
 ## Playing both CN and international servers
 
-Double-click `一键启动-全服.bat` if you play on both CN and international servers. The all-server entry keeps the JP launcher open to prevent the game from exiting with it. If you only play on international servers, see the [international repository](https://github.com/ExpGiftia/azur-promilia-optimizer).
+The CN GUI (`Optimizer.exe`) scans for CN, JP, TW, and KR installations on startup. If it finds more than one client, open **Game client** and select the one you want to launch. You can also choose a custom installation folder here. In compatibility mode, selecting JP locks **Keep launcher** on so the game stays open.
 
-### JP screen translation with Foxo
+Cache previews, cleanup, and migration cover all servers by default. Select **CN only** in the client menu to narrow the scope. If CN and TW share a cache directory, clearing it affects both clients. Restoring the original cache location checks for migrated directories across all regions.
 
-Open `一键启动-全服.bat` as a standard user and select **5**. The optimizer requests UAC for the game optimization step, keeps the JP launcher open and starts Foxo from the original user session. For a regular JP launch, select **3** and choose JP.
+Double-click `一键启动-全服.bat` if you play on both CN and international servers. In compatibility mode, the all-server entry keeps the JP launcher open to prevent the game from exiting with it. If you only play on international servers, see the [international repository](https://github.com/ExpGiftia/azur-promilia-optimizer).
 
-Install 64-bit Python 3.12 and download the [Foxo source](https://github.com/miaoyu2233/Foxo#readme) separately. Open PowerShell in the Foxo folder that contains `requirements.txt` and run the following commands.
+### Source-based Foxo integration in the all-server BAT
 
-~~~powershell
-py -3.12 -m venv .venv312
-.\.venv312\Scripts\python.exe -m pip install -r requirements.txt
-[Environment]::SetEnvironmentVariable('AZUR_FOXO_HOME', (Get-Location).Path, 'User')
-~~~
+The all-server launcher offers option **5** to optimize and start the Japanese client and Foxo. Install Foxo separately using the [Foxo installation guide](https://github.com/miaoyu2233/Foxo#readme). In the Foxo directory, create a Python 3.12 environment with `py -3.12 -m venv .venv312` and install dependencies with `.venv312\Scripts\python.exe -m pip install -r requirements.txt`.
 
-Reopen the BAT launcher after setting the environment variable. Without it, the optimizer looks for `work\Foxo` next to its own directory. In Foxo, choose application-window translation, bind the `AzurPromiliaJP` window, then select Japanese → Simplified Chinese and a translation service. Online providers receive the recognized text.
+Set `AZUR_FOXO_HOME` to the Foxo directory for your Windows user, then reopen the optimizer. In PowerShell, use `[Environment]::SetEnvironmentVariable("AZUR_FOXO_HOME", "path to Foxo", "User")`. If unset, it looks for `work\Foxo` next to the optimizer directory. Option 5 checks Python and core dependencies and returns to the menu if they are unavailable. Select application-window translation in Foxo and bind the game window manually. A borderless window is recommended.
+
+Online translation services receive recognized text. Check your selected provider's privacy policy and limits. OCR accuracy, positioning, and latency still require validation in the game.
