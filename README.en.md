@@ -65,7 +65,7 @@ The toolkit changes Windows settings and manages the shader cache. It does not i
 Use **Translate screen** to open Foxo v0.2.0 independently. This release translates Japanese into Simplified Chinese.
 
 1. Download the full client, `Foxo-OCR-JP-win-x64-v0.2.0.zip`, from the [Foxo v0.2.0 release](https://github.com/ExpGiftia/Foxo/releases/tag/v0.2.0) and extract it to a writable folder.
-2. Download `Foxo-ja-zh-CN-v1.zip` and leave it zipped beside `Foxo.exe`. Foxo verifies and extracts it on first launch. If the glossary is not detected, click 选择 ZIP in Foxo’s glossary setup window and select the glossary archive.
+2. You can skip glossary setup and configure your translation provider.
 3. Click **Translate screen**. If prompted, choose **Select folder and start** and select the folder containing `Foxo.exe`. The optimizer remembers it for the next launch. If you move Foxo, use **Foxo setup and location** in Options.
 
 In Foxo, choose application-window translation and select the game window. By default, MyMemory receives recognized text that the glossary cannot match.
