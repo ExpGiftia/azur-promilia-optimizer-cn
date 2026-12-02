@@ -13,11 +13,15 @@ The GUI on this branch is written in C and runs as a standalone Windows applicat
 
     .\gui\Build.ps1 -Language en
 
+The dashboard, menus, dialogs and log use embedded Source Han Sans. Body text uses weight 400, emphasized text 600 and titles 700. The font permits commercial use and requires no installation. [Font license](LICENSE-Source-Han-Sans.txt)
+
+This branch uses the GPU to draw the dashboard. If hardware rendering is unavailable or the graphics device is lost, the GUI switches to software rendering and keeps your current task open. The activity log shows the graphics adapter or the fallback error code.
+
 Click the arrow in the upper-right corner of **Activity log** and choose **Export log**. File Explorer opens the folder containing the file. A failed operation also saves a log. When reporting it on GitHub, include your server, the steps you took, and the expected and actual results. Check the log for personal paths before attaching it.
 
-**[Download the CN GUI beta · v1.2.2-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/raw/refs/tags/v1.2.2-beta.1/bin/Optimizer.exe)** · [What changed](RELEASE-NOTES.en.md)
+**[Download the CN GUI beta · v1.3.0-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.3.0-beta.1)** · [What changed](RELEASE-NOTES.en.md)
 
-Save `Optimizer.exe` in a writable folder on 64-bit Windows and open it. Select English in Options if needed. To investigate combat stutter, select the CN client, set a one-second sampling interval, and choose **Record metrics**. For a longer comparison, select 360 or 480 minutes and revisit the same scene after a fresh start, after extended play, and after restarting the game.
+On 64-bit Windows, extract the ZIP or 7z for your language to a writable folder and open `Optimizer.exe`. Select English in Options if needed. To investigate combat stutter, select the CN client, set a one-second sampling interval, and choose **Record metrics**. For a longer comparison, select 360 or 480 minutes and revisit the same scene after a fresh start, after extended play, and after restarting the game.
 
 One-click PowerShell toolkit for the **mainland-CN server** of Azur Promilia (蓝色星原：旅谣, operated by Manjuu) that fixes two well-known PC issues:
 
@@ -34,7 +38,7 @@ This project is **CN-first** (Manjuu, client `AzurPromilia.exe` / `launcher.exe`
 
 Double-click `性能监控.bat` while playing to capture CPU, memory, and GPU metrics for five minutes. The CSV is saved in the project folder.
 
-- **一键启动 (Start menu script)** — one-click menu: clean only / clean + optimize + launch / optimize + launch / optimize only
+- **一键启动 (Start menu script)** — one-click menu: clean only / optimize + launch / optimize only
 - **清理缓存** — standalone cache cleaner with full auto-detection (no hardcoded paths)
 - **性能优化 / 性能恢复** — High performance power plan, verified CN launcher closure after the game window is ready, high game priority, and one-command restore
 - **系统设置** — one-time admin setup: Defender exclusions + an attempt to disable the current user Game DVR capture setting
@@ -69,7 +73,7 @@ For cache restoration, review the junctions and logon repair tasks, then type `Y
 - Deleting the cache is safe; the game regenerates it. Account/saves unaffected.
 - Windows 10 / 11, PowerShell 5.1 (UTF-8 with BOM scripts).
 - Windows 11: on Modern Standby (S0) laptops the High performance plan may be missing — the scripts fall back automatically; if it still fails, set Settings > System > Power mode to "Best performance".
-- Modes 2 and 3 and standalone optimization that waits for the game request administrator privileges when needed. Cache cleanup, detection, and power-plan-only mode do not request elevation.
+- Mode 3 and standalone optimization that waits for the game request administrator privileges when needed. Cache cleanup, detection, and power-plan-only mode do not request elevation.
 
 Dual license: the **code** (`.ps1` / `.psm1` / `.bat`) is licensed under [PolyForm Noncommercial License 1.0.0](LICENSE-PolyForm-Noncommercial-1.0.0.md); the **docs** are licensed under [CC BY-SA 4.0](LICENSE).
 
@@ -77,6 +81,10 @@ Dual license: the **code** (`.ps1` / `.psm1` / `.bat`) is licensed under [PolyFo
 The PowerShell scripts and modules carry a self-signed Authenticode signature. Windows does not trust this publisher by default. The release includes the public [AzurPromilia-CodeSigning.cer](AzurPromilia-CodeSigning.cer) certificate and the `SHA256SUMS.txt` checksum manifest covering the BAT launchers and the other package files. See [Verify and trust the self-signed certificate](docs/SIGNING.en.md).
 
 ## Playing both CN and international servers
+
+The CN beta GUI (`Optimizer.exe`) scans for CN, JP, TW, and KR installations on startup. If it finds more than one client, open **Game client** and select the one you want to launch. You can also choose a custom installation folder here. Selecting JP locks **Keep launcher** on so the game stays open.
+
+Cache previews, cleanup, and migration cover all servers by default. Select **CN only** in the client menu to narrow the scope. If CN and TW share a cache directory, clearing it affects both clients. Restoring the original cache location checks for migrated directories across all regions.
 
 Double-click `一键启动-全服.bat` if you play on both CN and international servers. The all-server entry keeps the JP launcher open to prevent the game from exiting with it. If you only play on international servers, see the [international repository](https://github.com/ExpGiftia/azur-promilia-optimizer).
 

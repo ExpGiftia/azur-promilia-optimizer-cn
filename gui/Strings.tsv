@@ -19,7 +19,6 @@ cache	Cache & repair	キャッシュと自動修復	快取與自動修復	缓存
 restore	Restore & Windows	復元と Windows 設定	還原與 Windows 設定	还原与系统设置
 measure	Diagnostics	診断	診斷	诊断
 play	Optimize and launch	最適化して起動	最佳化並啟動遊戲	优化并启动游戏
-cleanPlay	Clean cache, optimize and launch	キャッシュを削除して最適化・起動	清理快取、最佳化並啟動	清理缓存、优化并启动
 foxo	Launch JP with Foxo	日本版と Foxo を起動	啟動日服與 Foxo	启动日服与 Foxo
 tune	Apply settings without launching	ゲームを起動せずに設定を適用	只套用設定	仅应用优化设置
 optimize	Optimize a running game	起動中のゲームを最適化	最佳化執行中的遊戲	优化运行中的游戏

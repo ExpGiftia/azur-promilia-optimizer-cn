@@ -40,7 +40,6 @@ typedef enum {
     SCAN,
     PREVIEW,
     CLEAN,
-    CLEAN_PLAY,
     PLAY,
     TUNE,
     OPTIMIZE,
@@ -66,7 +65,7 @@ typedef struct {
     BOOL all, keep, wsl;
     int wait, minutes, interval;
     DWORD priority;
-    BOOL waitExit, forceOnce, previewLaunch;
+    BOOL waitExit, forceOnce;
     Path csvFolder;
     Client client;
     Path dest;
@@ -80,9 +79,12 @@ void say(const wchar_t *format, ...);
 BOOL failure(const wchar_t *where, DWORD error);
 BOOL pathjoin(Path out, const wchar_t *dir, const wchar_t *name);
 BOOL file(const wchar_t *path);
+BOOL fill_rounded(HDC dc, RECT bounds, COLORREF color, int diameter);
+void release_rounded(void);
 BOOL directory(const wchar_t *path);
 BOOL discover(Clients *list, BOOL all);
 BOOL client_at(Client *c, const wchar_t *key, const wchar_t *folder);
+void retain_selected_client(Clients *list, const Client *previous, BOOL all);
 DWORD process_id(const wchar_t *exe);
 BOOL game_busy(void);
 BOOL snapshot_cache(BOOL all, Stats *stats);

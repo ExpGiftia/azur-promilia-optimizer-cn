@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  《蓝色星原：旅谣》一键优化启动器：清理重复写入的缓存 + 性能优化 + 启动游戏，一次完成。
+  《蓝色星原：旅谣》一键优化启动器：可选择单独清理缓存、性能优化或优化并启动游戏。
 
 .DESCRIPTION
   整合三大功能（全部系统级、可逆，与反作弊 ACE 无关，详见 README.md）：
@@ -10,20 +10,19 @@
 
   交互菜单：
     [1] 仅清理缓存（不优化、不启动游戏）
-    [2] 清理 + 性能优化 + 启动游戏（一键全套，推荐）
     [3] 性能优化 + 启动游戏（不清理）
     [4] 仅应用性能优化（切电源计划，不启动游戏）
     [0] 退出
 
   非交互参数（示例）：
-    powershell -ExecutionPolicy Bypass -File .\一键启动.ps1 -Mode 2 -ClientKey CN
+    powershell -ExecutionPolicy Bypass -File .\一键启动.ps1 -Mode 3 -ClientKey CN
     powershell -ExecutionPolicy Bypass -File .\一键启动.ps1 -Mode 1 -DryRun
     powershell -ExecutionPolicy Bypass -File .\一键启动.ps1 -DetectOnly
 
-  -Mode        1/2/3/4/0，缺省 -1 进入交互菜单
+  -Mode        1/3/4/0，缺省 -1 进入交互菜单
   -ClientKey   CN=国服；多个客户端时指定，缺省交互选择
   -DetectOnly  只打印检测结果（客户端/缓存/电源状态）后退出
-  -DryRun      模式 1/2 中的清理只预览不删除
+  -DryRun      模式 1 中的清理只预览不删除
   -WaitSeconds 等待游戏进程出现的秒数（默认 180）
   -Priority    游戏进程优先级 Normal/AboveNormal/High（默认 High）
   -KeepLauncher 游戏启动后不关闭启动器
@@ -31,7 +30,7 @@
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet(-1, 0, 1, 2, 3, 4)]
+    [ValidateSet(-1, 0, 1, 3, 4)]
     [int]$Mode = -1,
     [ValidateSet('', 'CN')]
     [string]$ClientKey = '',
@@ -52,7 +51,7 @@ $StateFile = Join-Path (Split-Path -Parent $PSScriptRoot) '状态-电源方案.t
 function Write-Banner {
     Write-Host ""
     Write-Host "==================================================" -ForegroundColor Cyan
-    Write-Host "  蓝色星原：旅谣 · 一键优化（国服 · 清理缓存 + 性能优化 + 启动）" -ForegroundColor Cyan
+    Write-Host "  蓝色星原：旅谣 · 一键优化（国服 · 缓存管理与性能优化）" -ForegroundColor Cyan
     Write-Host "==================================================" -ForegroundColor Cyan
 }
 
@@ -137,12 +136,11 @@ function Invoke-SelectedMode {
         }
         $total = $rows | Where-Object { $_.Path -eq '(合计)' } | Select-Object -First 1
         Write-Host ("  合计: {0} 个文件 / {1:N1} MB{2}" -f $total.Files, ($total.Bytes / 1MB), $(if ($DryRun) { '（预览，未删除）' } else { '' })) -ForegroundColor Yellow
-        Write-Host "`n提示: 需要连优化+启动一起做，请用模式 2。" -ForegroundColor DarkGray
         return
     }
 
-    # ---------- 模式 2/3/4 ----------
-    if ($Mode -in 2, 3) {
+    # ---------- 模式 3/4 ----------
+    if ($Mode -eq 3) {
         $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
         $principal = [Security.Principal.WindowsPrincipal]::new($identity)
         if (!$principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -171,24 +169,10 @@ function Invoke-SelectedMode {
         }
     }
 
-    $doClean = ($Mode -eq 2)
-    $doLaunch = ($Mode -eq 2 -or $Mode -eq 3)
+    $doLaunch = $Mode -eq 3
 
-    # 1) 清理（模式 2）
-    if ($doClean) {
-        Write-Host "`n[1/3] 清理重复写入的缓存……" -ForegroundColor Yellow
-        $rows = @(Invoke-AzurCacheCleanup -DryRun:$DryRun -Force:$false)
-        foreach ($r in $rows) {
-            if ($r.Path -eq '(合计)') { continue }
-            $mb = [math]::Round($r.Bytes / 1MB, 1)
-            if ($r.Exists) { Write-Host ("  [{0}] {1} -> {2} 个文件 / {3} MB" -f $r.Action, $r.Path, $r.Files, $mb) -ForegroundColor Green }
-        }
-        $total = $rows | Where-Object { $_.Path -eq '(合计)' } | Select-Object -First 1
-        Write-Host ("  清理完成: {0} 个文件 / {1:N1} MB{2}" -f $total.Files, ($total.Bytes / 1MB), $(if ($DryRun) { '（DryRun 预览）' } else { '' })) -ForegroundColor Green
-    }
-
-    # 2) 性能优化
-    Write-Host "`n[2/3] 应用性能优化……" -ForegroundColor Yellow
+    # 性能优化
+    Write-Host "`n应用性能优化……" -ForegroundColor Yellow
 
     if (Set-AzurHighPerformancePowerPlan -StateFile $StateFile) {
         Write-Host "  电源计划已切换为「高性能」。" -ForegroundColor Green
@@ -213,22 +197,21 @@ function Invoke-SelectedMode {
         return
     }
 
-    # 3) 启动游戏
+    # 启动游戏
     if (-not $doLaunch) { return }
 
     $client = Select-AzurClient $clients $ClientKey
     if (-not $client) {
-        Write-Host "`n[3/3] 未自动检测到客户端。" -ForegroundColor Red
+        Write-Host "`n未自动检测到客户端。" -ForegroundColor Red
         Write-Host "  请手动启动游戏，然后运行 .\性能优化.ps1 完成优先级设置；" -ForegroundColor Yellow
         Write-Host "  或把游戏目录放到常见位置（如 D:\AzurPromilia）后重试。" -ForegroundColor Yellow
         return
     }
 
-    Write-Host ("`n[3/3] 启动游戏: {0} ({1})" -f $client.Label, $client.InstallDir) -ForegroundColor Yellow
+    Write-Host ("`n启动游戏: {0} ({1})" -f $client.Label, $client.InstallDir) -ForegroundColor Yellow
 
     $startPath = $client.LauncherPath
     if (-not $startPath) { $startPath = $client.ExePath }
-
 
     if (-not $startPath -or -not (Test-Path -LiteralPath $startPath)) {
         Write-Host "  找不到可启动的程序，请手动启动游戏。" -ForegroundColor Red
@@ -325,7 +308,6 @@ if ($Mode -ne -1) {
 while ($true) {
     Write-Host "`n请选择模式:" -ForegroundColor Yellow
     Write-Host "  [1] 仅清理缓存（不优化、不启动游戏）"
-    Write-Host "  [2] 清理 + 性能优化 + 启动游戏（一键全套，推荐）"
     Write-Host "  [3] 性能优化 + 启动游戏（不清理）"
     Write-Host "  [4] 仅应用性能优化（切电源计划，不启动游戏）"
     Write-Host "  [0] 退出"
@@ -333,7 +315,7 @@ while ($true) {
     if ($null -eq $pick) { return }
     $choice = 0
     if (-not [int]::TryParse([string]$pick, [ref]$choice)) { $choice = -1 }
-    if ($choice -lt 0 -or $choice -gt 4) { Write-Host "无效选择，请重新输入。" -ForegroundColor Red; continue }
+    if ($choice -notin 0, 1, 3, 4) { Write-Host "无效选择，请重新输入。" -ForegroundColor Red; continue }
     if ($choice -eq 0) { Write-Host "已退出。" -ForegroundColor DarkGray; return }
     try {
         Invoke-SelectedMode -Mode $choice
@@ -343,10 +325,10 @@ while ($true) {
 }
 
 # SIG # Begin signature block
-# MIIHbwYJKoZIhvcNAQcCoIIHYDCCB1wCAQExDzANBglghkgBZQMEAgEFADB5Bgor
+# MIId0wYJKoZIhvcNAQcCoIIdxDCCHcACAQExDzANBglghkgBZQMEAgEFADB5Bgor
 # BgEEAYI3AgEEoGswaTA0BgorBgEEAYI3AgEeMCYCAwEAAAQQH8w7YFlLCE63JNLG
-# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCA46h/Fdxds2Gz4
-# aaE5Y78wdgPP6/zEKkHGTDaFdsw6caCCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
+# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCBuEk0RmXz/nI+5
+# fNIdMXYvNxh1BvmhiEzbve6Nf5BAB6CCF4AwggRCMIICqqADAgECAhAkrpYa0MrH
 # uEf6P6t3S1+IMA0GCSqGSIb3DQEBCwUAMDkxNzA1BgNVBAMMLkV4cEdpZnRpYSBB
 # enVyIFByb21pbGlhIE9wdGltaXplciBDb2RlIFNpZ25pbmcwHhcNMjYxMTMwMjMz
 # ODEzWhcNMjkxMTMwMjM0ODEzWjA5MTcwNQYDVQQDDC5FeHBHaWZ0aWEgQXp1ciBQ
@@ -369,18 +351,138 @@ while ($true) {
 # SkGJDrwSl/rmiGjRzhmABkL4L6xDIJAgixMk0+t/tb8EddjmN3xBCy2LV7XdugDm
 # OIL+Yzmq+KaWIxq2gxgjBhkhMHe0j0KMTKOOywtcXPZ0y4XYNicKbqoxouLFuiX0
 # 7qsJ30BmyfidG2uhhFb7Chn7mMWkq7Iel96b1fo2PTO7Asei9sqqb787QJzqkL7l
-# MwhWJMCeOup41EXo1TV7eDGCAn8wggJ7AgEBME0wOTE3MDUGA1UEAwwuRXhwR2lm
-# dGlhIEF6dXIgUHJvbWlsaWEgT3B0aW1pemVyIENvZGUgU2lnbmluZwIQJK6WGtDK
-# x7hH+j+rd0tfiDANBglghkgBZQMEAgEFAKCBhDAYBgorBgEEAYI3AgEMMQowCKAC
-# gAChAoAAMBkGCSqGSIb3DQEJAzEMBgorBgEEAYI3AgEEMBwGCisGAQQBgjcCAQsx
-# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCAnB5C888JYc4D+n8xF8+Ti
-# 9XjqNP8AJC8MEdQ2tz+/sDANBgkqhkiG9w0BAQEFAASCAYDBi63mVZEI94dJPuLF
-# dlmUTTtM7W3UQvkfR639GV3PecJbidg1Hlq+ySb/JO2bbsr2H9F9x0NfIOpeFXMO
-# oLJ7kMshkTPmkNDz5fZAdBLzJlrN45oGeQoLwHcCKN+L7sUbCk21KYipdTnjENO7
-# 2rualhvsQ7USjM5Jy2X0b8taRoJTBrm8/w7N3Q+EspTBO98UHN60YMJOCV4ljnhB
-# kOd1wi09vnYX69xA7jk2TGR+4toiw+C8Tqq+zY7HoscFTqr35GVsz3Ab8ZpR9h7u
-# XSKdVqvWkjLTxNWLhN2bTClvd9oPqqpQXa6TCDDq2gc3iqHpWO5zkCydCsWBl7t2
-# wK4WTGtOjnbVd9in+sK+HeOYBuV8SW5/64CPDQR/uCRJHXPBqiEFxmtwpZWkF1EF
-# 8Ylh90Z1ZeaHFivkmsqI3NYBZcZUPwUoxqOaWVzHGpSDvifwQRn8y5rNn8X2BjgD
-# zX7V7A0gV/e+yas3CYlljveRWnX9zlV4SuKfLEoC8NpyKwY=
+# MwhWJMCeOup41EXo1TV7eDCCBY0wggR1oAMCAQICEA6bGI750C3n79tQ4ghAGFow
+# DQYJKoZIhvcNAQEMBQAwZTELMAkGA1UEBhMCVVMxFTATBgNVBAoTDERpZ2lDZXJ0
+# IEluYzEZMBcGA1UECxMQd3d3LmRpZ2ljZXJ0LmNvbTEkMCIGA1UEAxMbRGlnaUNl
+# cnQgQXNzdXJlZCBJRCBSb290IENBMB4XDTIyMDgwMTAwMDAwMFoXDTMxMTEwOTIz
+# NTk1OVowYjELMAkGA1UEBhMCVVMxFTATBgNVBAoTDERpZ2lDZXJ0IEluYzEZMBcG
+# A1UECxMQd3d3LmRpZ2ljZXJ0LmNvbTEhMB8GA1UEAxMYRGlnaUNlcnQgVHJ1c3Rl
+# ZCBSb290IEc0MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAv+aQc2je
+# u+RdSjwwIjBpM+zCpyUuySE98orYWcLhKac9WKt2ms2uexuEDcQwH/MbpDgW61bG
+# l20dq7J58soR0uRf1gU8Ug9SH8aeFaV+vp+pVxZZVXKvaJNwwrK6dZlqczKU0RBE
+# EC7fgvMHhOZ0O21x4i0MG+4g1ckgHWMpLc7sXk7Ik/ghYZs06wXGXuxbGrzryc/N
+# rDRAX7F6Zu53yEioZldXn1RYjgwrt0+nMNlW7sp7XeOtyU9e5TXnMcvak17cjo+A
+# 2raRmECQecN4x7axxLVqGDgDEI3Y1DekLgV9iPWCPhCRcKtVgkEy19sEcypukQF8
+# IUzUvK4bA3VdeGbZOjFEmjNAvwjXWkmkwuapoGfdpCe8oU85tRFYF/ckXEaPZPfB
+# aYh2mHY9WV1CdoeJl2l6SPDgohIbZpp0yt5LHucOY67m1O+SkjqePdwA5EUlibaa
+# RBkrfsCUtNJhbesz2cXfSwQAzH0clcOP9yGyshG3u3/y1YxwLEFgqrFjGESVGnZi
+# fvaAsPvoZKYz0YkH4b235kOkGLimdwHhD5QMIR2yVCkliWzlDlJRR3S+Jqy2QXXe
+# eqxfjT/JvNNBERJb5RBQ6zHFynIWIgnffEx1P2PsIV/EIFFrb7GrhotPwtZFX50g
+# /KEexcCPorF+CiaZ9eRpL5gdLfXZqbId5RsCAwEAAaOCATowggE2MA8GA1UdEwEB
+# /wQFMAMBAf8wHQYDVR0OBBYEFOzX44LScV1kTN8uZz/nupiuHA9PMB8GA1UdIwQY
+# MBaAFEXroq/0ksuCMS1Ri6enIZ3zbcgPMA4GA1UdDwEB/wQEAwIBhjB5BggrBgEF
+# BQcBAQRtMGswJAYIKwYBBQUHMAGGGGh0dHA6Ly9vY3NwLmRpZ2ljZXJ0LmNvbTBD
+# BggrBgEFBQcwAoY3aHR0cDovL2NhY2VydHMuZGlnaWNlcnQuY29tL0RpZ2lDZXJ0
+# QXNzdXJlZElEUm9vdENBLmNydDBFBgNVHR8EPjA8MDqgOKA2hjRodHRwOi8vY3Js
+# My5kaWdpY2VydC5jb20vRGlnaUNlcnRBc3N1cmVkSURSb290Q0EuY3JsMBEGA1Ud
+# IAQKMAgwBgYEVR0gADANBgkqhkiG9w0BAQwFAAOCAQEAcKC/Q1xV5zhfoKN0Gz22
+# Ftf3v1cHvZqsoYcs7IVeqRq7IviHGmlUIu2kiHdtvRoU9BNKei8ttzjv9P+Aufih
+# 9/Jy3iS8UgPITtAq3votVs/59PesMHqai7Je1M/RQ0SbQyHrlnKhSLSZy51PpwYD
+# E3cnRNTnf+hZqPC/Lwum6fI0POz3A8eHqNJMQBk1RmppVLC4oVaO7KTVPeix3P0c
+# 2PR3WlxUjG/voVA9/HYJaISfb8rbII01YBwCA8sgsKxYoA5AY8WYIsGyWfVVa88n
+# q2x2zm8jLfR+cWojayL/ErhULSd+2DrZ8LaHlv1b0VysGMNNn3O3AamfV6peKOK5
+# lDCCBrQwggScoAMCAQICEA3HrFcF/yGZLkBDIgw6SYYwDQYJKoZIhvcNAQELBQAw
+# YjELMAkGA1UEBhMCVVMxFTATBgNVBAoTDERpZ2lDZXJ0IEluYzEZMBcGA1UECxMQ
+# d3d3LmRpZ2ljZXJ0LmNvbTEhMB8GA1UEAxMYRGlnaUNlcnQgVHJ1c3RlZCBSb290
+# IEc0MB4XDTI1MDUwNzAwMDAwMFoXDTM4MDExNDIzNTk1OVowaTELMAkGA1UEBhMC
+# VVMxFzAVBgNVBAoTDkRpZ2lDZXJ0LCBJbmMuMUEwPwYDVQQDEzhEaWdpQ2VydCBU
+# cnVzdGVkIEc0IFRpbWVTdGFtcGluZyBSU0E0MDk2IFNIQTI1NiAyMDI1IENBMTCC
+# AiIwDQYJKoZIhvcNAQEBBQADggIPADCCAgoCggIBALR4MdMKmEFyvjxGwBysdduj
+# Rmh0tFEXnU2tjQ2UtZmWgyxU7UNqEY81FzJsQqr5G7A6c+Gh/qm8Xi4aPCOo2N8S
+# 9SLrC6Kbltqn7SWCWgzbNfiR+2fkHUiljNOqnIVD/gG3SYDEAd4dg2dDGpeZGKe+
+# 42DFUF0mR/vtLa4+gKPsYfwEu7EEbkC9+0F2w4QJLVSTEG8yAR2CQWIM1iI5PHg6
+# 2IVwxKSpO0XaF9DPfNBKS7Zazch8NF5vp7eaZ2CVNxpqumzTCNSOxm+SAWSuIr21
+# Qomb+zzQWKhxKTVVgtmUPAW35xUUFREmDrMxSNlr/NsJyUXzdtFUUt4aS4CEeIY8
+# y9IaaGBpPNXKFifinT7zL2gdFpBP9qh8SdLnEut/GcalNeJQ55IuwnKCgs+nrpuQ
+# NfVmUB5KlCX3ZA4x5HHKS+rqBvKWxdCyQEEGcbLe1b8Aw4wJkhU1JrPsFfxW1gao
+# u30yZ46t4Y9F20HHfIY4/6vHespYMQmUiote8ladjS/nJ0+k6MvqzfpzPDOy5y6g
+# qztiT96Fv/9bH7mQyogxG9QEPHrPV6/7umw052AkyiLA6tQbZl1KhBtTasySkuJD
+# psZGKdlsjg4u70EwgWbVRSX1Wd4+zoFpp4Ra+MlKM2baoD6x0VR4RjSpWM8o5a6D
+# 8bpfm4CLKczsG7ZrIGNTAgMBAAGjggFdMIIBWTASBgNVHRMBAf8ECDAGAQH/AgEA
+# MB0GA1UdDgQWBBTvb1NK6eQGfHrK4pBW9i/USezLTjAfBgNVHSMEGDAWgBTs1+OC
+# 0nFdZEzfLmc/57qYrhwPTzAOBgNVHQ8BAf8EBAMCAYYwEwYDVR0lBAwwCgYIKwYB
+# BQUHAwgwdwYIKwYBBQUHAQEEazBpMCQGCCsGAQUFBzABhhhodHRwOi8vb2NzcC5k
+# aWdpY2VydC5jb20wQQYIKwYBBQUHMAKGNWh0dHA6Ly9jYWNlcnRzLmRpZ2ljZXJ0
+# LmNvbS9EaWdpQ2VydFRydXN0ZWRSb290RzQuY3J0MEMGA1UdHwQ8MDowOKA2oDSG
+# Mmh0dHA6Ly9jcmwzLmRpZ2ljZXJ0LmNvbS9EaWdpQ2VydFRydXN0ZWRSb290RzQu
+# Y3JsMCAGA1UdIAQZMBcwCAYGZ4EMAQQCMAsGCWCGSAGG/WwHATANBgkqhkiG9w0B
+# AQsFAAOCAgEAF877FoAc/gc9EXZxML2+C8i1NKZ/zdCHxYgaMH9Pw5tcBnPw6O6F
+# TGNpoV2V4wzSUGvI9NAzaoQk97frPBtIj+ZLzdp+yXdhOP4hCFATuNT+ReOPK0mC
+# efSG+tXqGpYZ3essBS3q8nL2UwM+NMvEuBd/2vmdYxDCvwzJv2sRUoKEfJ+nN57m
+# QfQXwcAEGCvRR2qKtntujB71WPYAgwPyWLKu6RnaID/B0ba2H3LUiwDRAXx1Neq9
+# ydOal95CHfmTnM4I+ZI2rVQfjXQA1WSjjf4J2a7jLzWGNqNX+DF0SQzHU0pTi4dB
+# wp9nEC8EAqoxW6q17r0z0noDjs6+BFo+z7bKSBwZXTRNivYuve3L2oiKNqetRHdq
+# fMTCW/NmKLJ9M+MtucVGyOxiDf06VXxyKkOirv6o02OoXN4bFzK0vlNMsvhlqgF2
+# puE6FndlENSmE+9JGYxOGLS/D284NHNboDGcmWXfwXRy4kbu4QFhOm0xJuF2EZAO
+# k5eCkhSxZON3rGlHqhpB/8MluDezooIs8CVnrpHMiD2wL40mm53+/j7tFaxYKIqL
+# 0Q4ssd8xHZnIn/7GELH3IdvG2XlM9q7WP/UwgOkw/HQtyRN62JK4S1C8uw3PdBun
+# vAZapsiI5YKdvlarEvf8EA+8hcpSM9LHJmyrxaFtoza2zNaQ9k+5t1wwggbtMIIE
+# 1aADAgECAhAIT9wzT35FTtvDD4/5khg1MA0GCSqGSIb3DQEBCwUAMGkxCzAJBgNV
+# BAYTAlVTMRcwFQYDVQQKEw5EaWdpQ2VydCwgSW5jLjFBMD8GA1UEAxM4RGlnaUNl
+# cnQgVHJ1c3RlZCBHNCBUaW1lU3RhbXBpbmcgUlNBNDA5NiBTSEEyNTYgMjAyNSBD
+# QTEwHhcNMjYwODA1MDAwMDAwWhcNMzcxMTA0MjM1OTU5WjBjMQswCQYDVQQGEwJV
+# UzEXMBUGA1UEChMORGlnaUNlcnQsIEluYy4xOzA5BgNVBAMTMkRpZ2lDZXJ0IFNI
+# QTI1NiBSU0E0MDk2IFRpbWVzdGFtcCBSZXNwb25kZXIgMjAyNiAxMIICIjANBgkq
+# hkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAtnum8sn+zUr41JtMZbP9OMYw+HwJDpG5
+# xkIu/lqcfNYmMX81YmsUiHLbh9ykpeWBGKTLhYBrAN9Tdg/QEzG32XcObmgIblnr
+# 0CoQ3WSAeDZ6nH6X6VkFyYkJw3QBJREwvm4UhLzSxmwPA7cFKRTEOMsmEEj6qJk/
+# dqLEAL+oQYuOwE2UuiX1Vnul8YReIyWd4kgLn9gq6LNXM0UplkR6jL/QHxmb6fMo
+# GBJYbnaUI7XD6cKDpekK2SVMld4iDbzeHDtOaaxldH5IxuNusQ69nd8/ZXEiB5Hb
+# xj3RlK13cX1W4DlFXKdv/CEhM8Cj1vvlmvhNroyPdRGbbpBlgyf8Wdu5N6ByhFwU
+# Rn0U6ozlPoxN22v+fviUhP+6DR547OZnpBMWDfei1f5sVGwiiW/KQTWOK97g+4RJ
+# pPzPNV4VYMAwO2jM2Aty2QYPVmOQTJm0msuXnJrSbl2gf9JylpkJlWXqk1Q4LJsx
+# z+TELoQCZIljbgvTJgoPU2R12ydv8i1UqL/adelA0y7U9Pmmtbze9Xx3rtajC5Sz
+# Qd1jgfwAwsa90v9YcSPdmeoyoBBA/27cCL237l5DTYYPDLQ4ON3OLTGWnvRb6jDr
+# f/T75gMRfUzSLCBQfBusm9+mSWRlC/Df6S/e9Q8i13CuhzOT2Jx+V/nlbXM4QoBw
+# lUAhelwwJT0CAwEAAaOCAZUwggGRMAwGA1UdEwEB/wQCMAAwHQYDVR0OBBYEFBTJ
+# Y4owLtRK+26U8+bjQH717M3iMB8GA1UdIwQYMBaAFO9vU0rp5AZ8esrikFb2L9RJ
+# 7MtOMA4GA1UdDwEB/wQEAwIHgDAWBgNVHSUBAf8EDDAKBggrBgEFBQcDCDCBlQYI
+# KwYBBQUHAQEEgYgwgYUwJAYIKwYBBQUHMAGGGGh0dHA6Ly9vY3NwLmRpZ2ljZXJ0
+# LmNvbTBdBggrBgEFBQcwAoZRaHR0cDovL2NhY2VydHMuZGlnaWNlcnQuY29tL0Rp
+# Z2lDZXJ0VHJ1c3RlZEc0VGltZVN0YW1waW5nUlNBNDA5NlNIQTI1NjIwMjVDQTEu
+# Y3J0MF8GA1UdHwRYMFYwVKBSoFCGTmh0dHA6Ly9jcmwzLmRpZ2ljZXJ0LmNvbS9E
+# aWdpQ2VydFRydXN0ZWRHNFRpbWVTdGFtcGluZ1JTQTQwOTZTSEEyNTYyMDI1Q0Ex
+# LmNybDAgBgNVHSAEGTAXMAgGBmeBDAEEAjALBglghkgBhv1sBwEwDQYJKoZIhvcN
+# AQELBQADggIBAI3FOmEenVIK35msCYB+fShAsWvSYvLBItoNdAgQ2jIqrGsVsluX
+# MJU/+mRebBc52s6lbKAvOVPXaizmKkMLLflEEKDZQx4CkS2t8aHPjkXha3hYZ010
+# htFa3dhNgmalH5vuWvh3tTCf4frTS7gPtGc4Z/xaPhQ2AB1mR8eEe/WbH0RWHvVI
+# l6VwQ3+g5FKNfN2N/DWJkf13w2H+2GfqEfbd35Ww8CvoYBjLNIDTadcPWdgsjsiO
+# aK/7EsKJgLjUNIVgvcaFOLLQ/GlrA+0ZHJoFUbOr5SJN8zykPspXIXlpDJY/gqFU
+# ZRROeab9GVgmhbdOJcD/63RhxPahFUGbckRONqMe6DYAv6/mOG0pWd3cPStsdcS7
+# buj5DyniwRY8yooMH6ptx5vpP/pZzBPBeZD2U4IsthyxB5Jaa8qrOkB5z160TXiM
+# 5ADMspZ0TfD9MJoq0tFpFPssKRFhWeEDYPvcUuN7U7lvcdHl4ezQ3NT/7Ffs1sR1
+# yh/LRbdZ3B3Vc6q2WmD8mDC0p9kzl2o73iVtS946IkEj7FkRsZGww1teYxERROC7
+# 45xrtjvcw9ZyyUjHZWGRIpJeMNsPquCDf0fkyHtB+J4AiNZqCQk23rxh+KbpyMTN
+# VKItJ5l92Svl20U9NbqMBOVYl1h54NEYLJq1/xHWFKPNK903zJZA9P2DMYIFqTCC
+# BaUCAQEwTTA5MTcwNQYDVQQDDC5FeHBHaWZ0aWEgQXp1ciBQcm9taWxpYSBPcHRp
+# bWl6ZXIgQ29kZSBTaWduaW5nAhAkrpYa0MrHuEf6P6t3S1+IMA0GCWCGSAFlAwQC
+# AQUAoIGEMBgGCisGAQQBgjcCAQwxCjAIoAKAAKECgAAwGQYJKoZIhvcNAQkDMQwG
+# CisGAQQBgjcCAQQwHAYKKwYBBAGCNwIBCzEOMAwGCisGAQQBgjcCARUwLwYJKoZI
+# hvcNAQkEMSIEIDjIoDZYhoCVSy3FRklYd3mH5Lw+YNgXsdF/Au/PXK8DMA0GCSqG
+# SIb3DQEBAQUABIIBgOXRdSZ8TSE490fCA6HRXKO6Chx5xyTqYXZtTrQdxaOWCUWo
+# ZlGla2hxx/NfbLn6PbyECb7ab93/q5cUsYe1YjfwyAZjbOt272zQvhXotsHa+fop
+# jRFp26aLSuvOJwlC8Zzvepkw8H1Vhd9J0DB/bn3oU8XlNjqvFdQgyj7UfedpQRwD
+# jXg29IlTDOxYAnsh5YeY5gv/9XG8b0+DQ+DfHilFSQAJlQJNrjnkDfsCnkBTPLRR
+# daCT/XW4wYBJK1IifByKBI6A8Znpk8SWt0dQ8BexDaIUI/8ImsZnJydLZkvZ2i1N
+# 6c9YNS/hHgEmz8/tAZqk/RcvLovbopmo+A739kzpusvegc3cHwUQAxmoc5K8+ugs
+# 4ISeEBdQbkwiP+dRvodOs8z5hRXlyV6IyqGLKl0N1sz2PY+k4F0mZT8OdAL8B+EJ
+# JNikAX29yN5+xrcB5qGqlk6+CnaayDeWEMVGjHMBafBXEdTZiTkZ05OfOkldbzW8
+# YT7vwVZSYMFW+5lKbaGCAyYwggMiBgkqhkiG9w0BCQYxggMTMIIDDwIBATB9MGkx
+# CzAJBgNVBAYTAlVTMRcwFQYDVQQKEw5EaWdpQ2VydCwgSW5jLjFBMD8GA1UEAxM4
+# RGlnaUNlcnQgVHJ1c3RlZCBHNCBUaW1lU3RhbXBpbmcgUlNBNDA5NiBTSEEyNTYg
+# MjAyNSBDQTECEAhP3DNPfkVO28MPj/mSGDUwDQYJYIZIAWUDBAIBBQCgaTAYBgkq
+# hkiG9w0BCQMxCwYJKoZIhvcNAQcBMBwGCSqGSIb3DQEJBTEPFw0yNjEyMDIwNzI2
+# NDFaMC8GCSqGSIb3DQEJBDEiBCD20ggRfPCLJIY5DbzNoe862a6dAdv5ykK97UO/
+# TE/IuDANBgkqhkiG9w0BAQEFAASCAgAvjxB8C1cmNWymQTVUHuSRO9MCd3jVm9U7
+# X+TQD1zftzDmxqZTqbaWzFIHcoqAvCH/KSbaK2rSI9v3eZoOgRrM68bEauMluPQB
+# M9TWX1SmZEiorwR9l/6l/AyJo+HEaA5b0pynKOkDdL05gB4Q6Elm/17gdbuuZZwn
+# qkWBOzE4LFbDeAwrJGvDuIp+c6IMd9wytfhnbw1Ve+QsOicZd7mS3qmOJw6Tmx9H
+# RrpGFJsxBbNsezdDe49e1YC2wHHLtRsgBg1V3OVZFlcIUxR9WBxvKEAwfZOuIh2l
+# cAkBkN8i9MxF2A2XujjBXiiPY/zSuLtxMyybzRG9Ig4o8idwFrHzyiHJHrL7T8PA
+# sYBZYQxw1N1wmqGekLCYhjbriOFEo078KUdEMUKfCoRSA7dQdDiKMJ74coSHcJNN
+# vENkXLwDLFP+TNh2IjNgBY9HaDLskEMhxTnwsAcgdWGG/vJ4atMRM0ZKRcLn1TQq
+# YM8B9e9u+5j19y6I1IpZKWOktdccJmohBpSvr+X3ANe+vq4+57QGRnRpNoKsls2s
+# 8CEFdCSmhY2/Ta2sh+1Bs0bOZKrOlbW5UaMGqPMiJ856osx3CvOTY8+w/naf82mm
+# 53n0HaBWCvtYwaS7sKUENHHYDLuXLMCk3z4zqFmuJPzDwuXbObimOWJjNNdedA45
+# OSYXRx537g==
 # SIG # End signature block

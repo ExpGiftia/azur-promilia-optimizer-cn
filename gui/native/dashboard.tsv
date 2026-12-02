@@ -1,4 +1,6 @@
 desk	Promilia Optimizer	プロミリア最適化ツール	星原最佳化工具	星原优化工具
+renderHardware	UI rendering · Direct3D 11 · %s	画面描画 · Direct3D 11 · %s	介面繪製 · Direct3D 11 · %s	界面渲染 · Direct3D 11 · %s
+renderSoftware	UI switched to GDI software rendering (0x%08lX).	GDI によるソフトウェア描画に切り替えました（0x%08lX）。	介面已切換為 GDI 軟體繪製（0x%08lX）。	界面已切换为 GDI 软件渲染（0x%08lX）。
 shader	Shader cache	シェーダーキャッシュ	著色器快取	着色器缓存
 ram	Available memory	使用可能なメモリ	可用記憶體	可用内存
 game	Game process	ゲームの状態	遊戲狀態	游戏进程
@@ -6,6 +8,7 @@ off	Not running	停止中	未執行	未运行
 on	Running	起動中	執行中	运行中
 installed	Detected installations	検出したクライアント	偵測到的用戶端	已检测客户端
 files	files	ファイル	個檔案	个文件
+file	file	ファイル	個檔案	个文件
 physical	Physical memory	物理メモリ	實體記憶體	物理内存
 activity	Activity log	実行ログ	執行記錄	运行日志
 clear	Clear	消去	清除	清空
@@ -17,13 +20,14 @@ pickClient	Select installation	インストール先を選択	選擇用戶端	�
 admin	Administrator	管理者	系統管理員	管理员
 standard	Standard user	一般ユーザー	一般使用者	普通用户
 keep	Keep launcher open	ランチャーを保持	保留啟動器	保留启动器
+keepLockedJP	Keep launcher open (locked for JP)	ランチャーを保持（日本版は変更不可）	保留啟動器（日服鎖定）	保留启动器（日服锁定）
 wsl	Shut down WSL2	WSL2 を終了	關閉 WSL2	关闭 WSL2
 timeout	Wait for game (s)	起動待ち（秒）	等候遊戲（秒）	等待游戏（秒）
 auto	Auto-scroll log	ログを自動スクロール	自動捲動記錄	自动滚动日志
 cPreview	Preview cleanup	削除対象を確認	預覽清理	预览清理
 cClean	Clean cache	キャッシュ削除	清理快取	清理缓存
-cPlay	Optimize & launch	最適化して起動	最佳化並啟動	优化并启动
-cCombo	Clean & launch	削除して起動	清理並啟動	清理并启动
+cPlay	Optimize & launch game	最適化してゲームを起動	最佳化並啟動遊戲	优化并启动游戏
+reserved	Reserved	予備	保留位置	预留
 cMove	Cache location	保存先の変更	移轉快取	迁移缓存
 cRepair	Logon repair	自動修復	登入自動修復	登录自愈
 cRestore	Restore settings	設定の復元	還原設定	还原设置
@@ -39,7 +43,7 @@ stop	Stop recording	記録を停止	停止記錄	停止记录
 noteScope	Choose the game installation or rescan.	ゲームのインストール先を選択するか、再検索してください。	請選擇遊戲安裝位置或重新掃描。	请选择游戏安装位置，或重新扫描。
 stable	Latest stable release	最新の正式版	最新正式版	最新正式版
 disk	System drive	システムドライブ	系統磁碟機	系统盘
-available	available	空き	可用	可用
+freeSpace	Free space	空き容量	可用空間	可用空间
 capacity	Capacity	容量	容量	总容量
 priority	Game process priority	ゲームの優先度	遊戲處理程序優先順序	游戏进程优先级
 normal	Normal	通常	一般	正常
@@ -50,7 +54,6 @@ interval	Sampling interval (s)	記録間隔（秒）	取樣間隔（秒）	采�
 csvDir	CSV output folder	CSV の出力先	CSV 輸出資料夾	CSV 保存目录
 waitExit	Wait for game exit before moving cache	終了を待ってキャッシュを移行	等遊戲結束再移轉快取	等游戏退出后迁移缓存
 forceOnce	Force next cleanup or move while game runs	次回のみゲーム起動中の削除・移行を許可	僅下次允許在遊戲執行時清理或移轉	仅下次允许在游戏运行时清理或迁移
-preLaunch	Preview cleanup before launching	起動前に削除対象を確認	啟動前僅預覽快取清理	启动前仅预览缓存清理
 noWait	Power plan only	電源プランのみ変更	只切換電源計畫	仅切换电源计划
 detect	Installation and system report	インストール先・システム情報	安裝位置與系統報告	安装与系统检测报告
 restorePreview	Preview restore	復元内容を確認	預覽還原內容	预览还原内容

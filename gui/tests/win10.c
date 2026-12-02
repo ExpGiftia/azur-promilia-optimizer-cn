@@ -227,12 +227,12 @@ static int exercise(const wchar_t *root) {
     j.action = CLEAN;
     TEST(!execute_job(&j) && file(shader) && file(another));
     CloseHandle(locked);
-    j.action = CLEAN_PLAY;
+    j.action = PLAY;
     j.wait = 0;
     TEST(!execute_job(&j) && GetLastError() == WAIT_TIMEOUT && file(shader) && file(another) && !file(state));
     stop_fixture(fixture.launcher);
     TEST(IsEqualGUID(&plan, &balanced) && capture() == MAXDWORD);
-    wprintf(L"PASS locked later root, clean+launch timeout, cache, power and missing DVR value restored\n");
+    wprintf(L"PASS locked later root, launch timeout, cache, power and missing DVR value restored\n");
     DWORD previous = 1;
     TEST(!RegSetKeyValueW(HKEY_CURRENT_USER, dvrKey, L"AppCaptureEnabled", REG_DWORD, &previous, 4));
     deny = TRUE;
@@ -261,8 +261,8 @@ static int exercise(const wchar_t *root) {
     TEST(execute_job(&j));
     TEST(write_sample(fixture.root, L"spawn-game", extra));
     j.wait = 12;
-    j.action = CLEAN_PLAY;
-    TEST(execute_job(&j) && process_id(fixture.exe) && !process_id(fixture.launcher) && !file(shader));
+    j.action = PLAY;
+    TEST(execute_job(&j) && process_id(fixture.exe) && !process_id(fixture.launcher) && file(shader) && file(another));
     HANDLE game = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, process_id(fixture.exe));
     TEST(game && GetPriorityClass(game) == ABOVE_NORMAL_PRIORITY_CLASS);
     CloseHandle(game);
@@ -285,6 +285,9 @@ static int exercise(const wchar_t *root) {
     TEST(!worker_entry(COUNT(manual), manual));
     manual[5] = fixture.launcher;
     TEST(worker_entry(COUNT(manual), manual) != 0);
+    StringCchPrintfW(pid, COUNT(pid), L"%lu", process_id(fixture.launcher));
+    manual[3] = L"1";
+    TEST(worker_entry(COUNT(manual), manual) != 0 && process_id(fixture.launcher));
     hideFixture = FALSE;
     wprintf(L"PASS manual client selection and mismatched executable refusal\n");
     if (MAINLAND) {

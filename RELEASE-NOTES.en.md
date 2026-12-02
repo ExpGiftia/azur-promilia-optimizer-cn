@@ -4,15 +4,15 @@
 
 ## What changed
 
-The CN GUI beta `v1.2.2-beta.1` adds game and installation-drive counters to the performance CSV. Select your installation and choose **Record metrics** to start a recording.
-
-- `GamePID` and `GameAge_s` identify the selected process and its age in seconds. System sampling continues when the game exits and picks up a new process when you restart the same installation.
-- `GameWorkingSet_MiB` and `GamePrivateCommit_MiB` show the working set and private committed memory. Options now offers 360- and 480-minute recordings for longer comparisons.
-- `GameRead_MiBps` and `GameReadOps_per_s` measure process I/O. `DriveReads_per_s` and `DriveAvgRead_ms` cover the whole installation drive, including reads by other programs. For combat stutter, select a one-second interval and note the time to compare against the CSV.
-- Unavailable readings stay blank. Read rates start after two valid samples and reset when the game restarts. A separate optimizer window can run maintenance during a recording.
-
-Second-level sampling can miss a single-frame hitch. A rising memory trace alone does not establish a leak.
+- The launch button now stands on its own, with quick actions aligned in four columns. Selecting JP locks Keep launcher open so closing the launcher cannot interrupt the game.
+- The CN edition scans CN, JP, TW and KR by default. Select CN only in the client menu to narrow the scope. Clearing a cache shared by CN and TW affects both clients.
+- The dashboard uses GPU rendering when available. If the graphics device is unavailable or lost, it switches to software rendering. The activity log records the adapter name or the fallback error code.
+- The dashboard, menus, dialogs and log use embedded Source Han Sans. Body text uses weight 400, emphasized text 600 and titles 700. The font permits commercial use and requires no installation. [Font license](LICENSE-Source-Han-Sans.txt)
+- Rescanning keeps a valid custom installation selected. If the selected client has disappeared, the dashboard asks you to choose again.
+- The former Clean & launch button is now a disabled placeholder labeled Reserved. Cache cleanup remains available as a separate action.
 
 ## Quick start
 
-Save the test executable in a writable folder and run it. The default language is Simplified Chinese. You can select English in Options. [Download Optimizer.exe](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/raw/refs/tags/v1.2.2-beta.1/bin/Optimizer.exe)
+Extract the ZIP or 7z for your language to a writable folder and open `Optimizer.exe`. To report a problem, expand the menu beside the activity log and export it. Include the server, steps and any error code. Review personal paths before sharing the log.
+
+[User guide · v1.3.0-beta.1](docs/GUI-v1.3.0-beta.1.en.md)

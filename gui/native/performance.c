@@ -257,7 +257,7 @@ static BOOL run_settings(const Job *j, BeforeSystem *before) {
         return ok && power_plan(TRUE);
     }
     Client c = j->client;
-    BOOL start = j->action == PLAY || j->action == CLEAN_PLAY || j->action == FOXO;
+    BOOL start = j->action == PLAY || j->action == FOXO;
     if ((start || j->action == OPTIMIZE) && (!file(c.exe) || (c.launcher[0] && !file(c.launcher))))
         return failure(tr(L"none"), ERROR_FILE_NOT_FOUND);
     Path root, pyw;

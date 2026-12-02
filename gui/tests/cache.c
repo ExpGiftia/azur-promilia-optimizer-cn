@@ -68,6 +68,11 @@ int wmain(int argc, wchar_t **args) {
     CHECK(cache_action(&j) && !directory(root));
     pathjoin(backup, j.dest, L"manjuu\\AzurPromilia\\ShaderProgramCodeCache.ram-backup\\test.spcb");
     CHECK(file(backup));
+    CHECK(sample(tmp, L"YostarJP\\AzurPromiliaJP\\ShaderProgramCodeCache"));
+    CHECK(sample(tmp, L"nexon\\AzurPromiliaKR\\ShaderProgramCodeCache"));
+    CHECK(sample(tmp, L"nexon\\OtherGame\\ShaderProgramCodeCache"));
+    CHECK(snapshot_cache(FALSE, &s) && s.files == (MAINLAND ? 0 : 2));
+    CHECK(snapshot_cache(TRUE, &s) && s.files == 2 && s.bytes == 10);
     CHECK(sample(tmp, L"manjuu\\AzurPromilia\\ShaderProgramCodeCache.ram-backup"));
     j.action = MOVE;
     CHECK(!cache_action(&j));
