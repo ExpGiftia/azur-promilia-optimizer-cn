@@ -1,0 +1,297 @@
+#include "optimizer.h"
+#include <powrprof.h>
+/* The harness redirects HKCU and substitutes the power and elevation providers.
+   Client processes, NTFS junctions and scheduler registrations use disposable fixtures. */
+static GUID plan;
+static BOOL deny, missingPlans;
+static Client fixture;
+static DWORD get_plan(HKEY key, GUID **out) {
+    *out = LocalAlloc(LPTR, sizeof(GUID));
+    if (!*out)
+        return ERROR_OUTOFMEMORY;
+    **out = plan;
+    return 0;
+}
+static DWORD set_plan(HKEY key, const GUID *id) {
+    if (missingPlans && (id->Data1 == 0x8c5e7fda || id->Data1 == 0xe9a42b02))
+        return ERROR_NOT_FOUND;
+    plan = *id;
+    return 0;
+}
+static DWORD dup_plan(HKEY key, const GUID *id, GUID **out) {
+    *out = LocalAlloc(LPTR, sizeof(GUID));
+    if (!*out)
+        return ERROR_OUTOFMEMORY;
+    return SUCCEEDED(CoCreateGuid(*out)) ? 0 : 1;
+}
+static DWORD drop_plan(HKEY key, const GUID *id) { return 0; }
+static BOOL elevation(SHELLEXECUTEINFOW *p) {
+    if (deny) {
+        SetLastError(ERROR_CANCELLED);
+        return FALSE;
+    }
+    Path cmd;
+    GetSystemDirectoryW(cmd, CAP);
+    PathAppendW(cmd, L"cmd.exe");
+    wchar_t args[] = L"cmd.exe /d /c exit 0";
+    STARTUPINFOW si = {sizeof(si)};
+    PROCESS_INFORMATION pi = {0};
+    if (!CreateProcessW(cmd, args, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi))
+        return FALSE;
+    CloseHandle(pi.hThread);
+    p->hProcess = pi.hProcess;
+    return TRUE;
+}
+static BOOL fixture_discover(Clients *clients, BOOL all) {
+    clients->items[0] = fixture;
+    clients->count = 1;
+    return TRUE;
+}
+static BOOL fixture_busy(void) { return FALSE; }
+#define discover fixture_discover
+#define PowerGetActiveScheme get_plan
+#define PowerSetActiveScheme set_plan
+#define PowerDuplicateScheme dup_plan
+#define PowerDeleteScheme drop_plan
+#define ShellExecuteExW elevation
+#include "../native/performance.c"
+#include "../native/maintenance.c"
+#undef discover
+const wchar_t *tr(const wchar_t *id) { return id; }
+#define TEST(x)                                                                                                \
+    do {                                                                                                       \
+        if (!(x)) {                                                                                            \
+            fwprintf(stderr, L"FAILED line %d, Win32 %lu\n", __LINE__, GetLastError());                        \
+            return 1;                                                                                          \
+        }                                                                                                      \
+    } while (0)
+static BOOL write_sample(const wchar_t *dir, const wchar_t *leaf, Path out) {
+    int e = SHCreateDirectoryExW(NULL, dir, NULL);
+    if (e && e != ERROR_ALREADY_EXISTS)
+        return FALSE;
+    if (!pathjoin(out, dir, leaf))
+        return FALSE;
+    FILE *f = _wfopen(out, L"wb");
+    if (!f)
+        return FALSE;
+    fputs("sample", f);
+    return fclose(f) == 0;
+}
+static BOOL create_client(const wchar_t *root, const wchar_t *key, BOOL automatic) {
+    Path dir, p, src, name;
+    if (!pathjoin(dir, root, key) || !write_sample(dir, L".fixture", p))
+        return FALSE;
+    if (automatic && !write_sample(dir, L"spawn-game", p))
+        return FALSE;
+    pathjoin(src, root, L"fixture.exe");
+    const wchar_t *game = !wcscmp(key, L"JP") ? L"AzurPromiliaJP" : L"AzurPromilia";
+    StringCchPrintfW(name, CAP, L"%s.exe", game);
+    pathjoin(p, dir, name);
+    if (!CopyFileW(src, p, TRUE))
+        return FALSE;
+    StringCchPrintfW(name, CAP, L"%s_Data", game);
+    pathjoin(p, dir, name);
+    if (!CreateDirectoryW(p, NULL))
+        return FALSE;
+    pathjoin(p, dir, !wcscmp(key, L"JP") ? L"AZUPRO_JP_Gamelauncher.exe" : L"launcher.exe");
+    return CopyFileW(src, p, TRUE) && client_at(&fixture, key, dir);
+}
+static void stop_fixture(const wchar_t *exe) {
+    DWORD pid = process_id(exe);
+    if (pid)
+        adjust(exe, pid, TRUE, NORMAL_PRIORITY_CLASS);
+}
+static DWORD capture(void) {
+    DWORD x = 123, n = sizeof(x);
+    return RegGetValueW(HKEY_CURRENT_USER, dvrKey, L"AppCaptureEnabled", RRF_RT_REG_DWORD, NULL, &x, &n)
+               ? MAXDWORD
+               : x;
+}
+static int exercise(const wchar_t *root) {
+    Job j = {0};
+    j.all = TRUE;
+    j.wait = 4;
+    j.priority = ABOVE_NORMAL_PRIORITY_CLASS;
+    Path tmp, marker, cache, shader, another, extra, state;
+    pathjoin(marker, root, L".fixture");
+    TEST(file(marker) && pathjoin(tmp, root, L"temp") && directory(tmp));
+    TEST(SetEnvironmentVariableW(L"TEMP", tmp) && SetEnvironmentVariableW(L"TMP", tmp));
+    Path verify;
+    GetTempPathW(CAP, verify);
+    PathRemoveBackslashW(verify);
+    TEST(!_wcsicmp(tmp, verify));
+    StringCchCopyW(appdir, CAP, root);
+    GetModuleFileNameW(NULL, self, CAP);
+    power_state_path(state);
+    cancelMonitor = CreateEventW(NULL, TRUE, FALSE, NULL);
+    TEST(cancelMonitor);
+    wchar_t taskIds[3][96];
+    GUID id;
+    CoCreateGuid(&id);
+    for (int i = 0; i < 3; i++) {
+        StringCchPrintfW(taskIds[i], 96, L"Optimizer-Isolated-%08lX-%d", id.Data1, i);
+        tasknames[i] = taskIds[i];
+    }
+    plan = balanced;
+    TEST(create_client(root, L"CN", FALSE));
+    j.client = fixture;
+    j.action = STATUS;
+    TEST(execute_job(&j));
+    j.action = REPORT;
+    TEST(execute_job(&j));
+    j.action = RESTORE_PREVIEW;
+    TEST(execute_job(&j));
+    pathjoin(cache, tmp, L"manjuu\\AzurPromilia\\ShaderProgramCodeCache");
+    TEST(write_sample(cache, L"first.spcb", shader));
+    pathjoin(extra, tmp, L"manju\\AzurPromilia\\ShaderProgramCodeCache");
+    TEST(write_sample(extra, L"second.spcb", another));
+    pathjoin(j.dest, root, L"AzurPromilia_Cache");
+    HANDLE locked = CreateFileW(another, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    TEST(locked != INVALID_HANDLE_VALUE);
+    j.action = MOVE;
+    TEST(!execute_job(&j) && file(shader) && file(another) && !directory(j.dest));
+    j.action = CLEAN;
+    TEST(!execute_job(&j) && file(shader) && file(another));
+    CloseHandle(locked);
+    j.action = CLEAN_PLAY;
+    j.wait = 0;
+    TEST(!execute_job(&j) && GetLastError() == WAIT_TIMEOUT && file(shader) && file(another) && !file(state));
+    stop_fixture(fixture.launcher);
+    TEST(IsEqualGUID(&plan, &balanced) && capture() == MAXDWORD);
+    wprintf(L"PASS locked later root, clean+launch timeout, cache, power and missing DVR value restored\n");
+    DWORD previous = 1;
+    TEST(!RegSetKeyValueW(HKEY_CURRENT_USER, dvrKey, L"AppCaptureEnabled", REG_DWORD, &previous, 4));
+    deny = TRUE;
+    j.action = SETUP;
+    TEST(!execute_job(&j) && GetLastError() == ERROR_CANCELLED && capture() == 1);
+    deny = FALSE;
+    j.action = SETUP;
+    TEST(execute_job(&j) && capture() == 0);
+    j.action = REMOVE_SETUP;
+    TEST(execute_job(&j));
+    j.action = OPTIMIZE;
+    j.wait = 60;
+    SetEvent(cancelMonitor);
+    TEST(!execute_job(&j) && GetLastError() == ERROR_CANCELLED);
+    ResetEvent(cancelMonitor);
+    TEST(!file(state) && IsEqualGUID(&plan, &balanced));
+    j.action = POWER_ONLY;
+    missingPlans = TRUE;
+    TEST(execute_job(&j) && file(state) && !IsEqualGUID(&plan, &balanced));
+    j.action = RESTORE_POWER;
+    TEST(execute_job(&j) && !file(state) && IsEqualGUID(&plan, &balanced));
+    missingPlans = FALSE;
+    j.action = TUNE;
+    TEST(execute_job(&j) && file(state));
+    j.action = RESTORE_POWER;
+    TEST(execute_job(&j));
+    TEST(write_sample(fixture.root, L"spawn-game", extra));
+    j.wait = 12;
+    j.action = CLEAN_PLAY;
+    TEST(execute_job(&j) && process_id(fixture.exe) && !process_id(fixture.launcher) && !file(shader));
+    HANDLE game = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, process_id(fixture.exe));
+    TEST(game && GetPriorityClass(game) == ABOVE_NORMAL_PRIORITY_CLASS);
+    CloseHandle(game);
+    j.action = RESTORE_POWER;
+    TEST(execute_job(&j));
+    stop_fixture(fixture.exe);
+    TEST(create_client(root, L"JP", TRUE));
+    j.client = fixture;
+    j.action = PLAY;
+    TEST(execute_job(&j) && process_id(fixture.exe) && process_id(fixture.launcher));
+    j.action = OPTIMIZE;
+    TEST(execute_job(&j) && process_id(fixture.launcher));
+    if (MAINLAND) {
+        Path fox, bin, entry, exe, src, pythonw;
+        pathjoin(fox, root, L"Foxo");
+        pathjoin(bin, fox, L".venv312\\Scripts");
+        TEST(SetEnvironmentVariableW(L"AZUR_FOXO_HOME", fox));
+        j.action = FOXO;
+        TEST(!execute_job(&j));
+        TEST(write_sample(bin, L".fixture", extra));
+        pathjoin(entry, fox, L"foxo");
+        TEST(write_sample(entry, L"__main__.py", extra));
+        pathjoin(src, root, L"fixture.exe");
+        pathjoin(exe, bin, L"python.exe");
+        pathjoin(pythonw, bin, L"pythonw.exe");
+        TEST(CopyFileW(src, exe, TRUE) && CopyFileW(src, pythonw, TRUE));
+        TEST(execute_job(&j) && process_id(pythonw) && process_id(fixture.launcher));
+        stop_fixture(pythonw);
+        wprintf(L"PASS optional Foxo validation and launch using a private fixture\n");
+    }
+    stop_fixture(fixture.exe);
+    stop_fixture(fixture.launcher);
+    wprintf(L"PASS CN launch/priority/launcher exit, JP launcher retention, UAC refusal, power fallback, "
+            L"cancellation\n");
+    j.action = INSTALL;
+    BOOL installed = execute_job(&j);
+    if (!installed) {
+        DWORD e = GetLastError();
+        TEST(e == (DWORD)E_ACCESSDENIED || e == ERROR_ACCESS_DENIED);
+        TEST(!directory(j.dest));
+        wprintf(L"PASS scheduler access denied, installation rolled back\n");
+    } else {
+        Path original;
+        TEST(pathjoin(original, root, L"saved-plan.bak") && MoveFileW(state, original));
+        TEST(write_sample(root, PathFindFileNameW(state), extra));
+        j.action = RESTORE_ALL;
+        BOOL failed = !execute_job(&j);
+        wchar_t query[220];
+        StringCchPrintfW(query, COUNT(query), L"/query /tn \"%s\"", tasknames[MAINLAND ? 1 : 2]);
+        BOOL taskBack = run_system(L"schtasks.exe", query, NULL);
+        Path link;
+        pathjoin(link, tmp, L"manjuu");
+        BOOL linkBack = (GetFileAttributesW(link) & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
+        TEST(DeleteFileW(state) && MoveFileW(original, state));
+        if (!taskBack || !linkBack || !failed) {
+            j.action = UNINSTALL;
+            schedule_action(&j);
+        }
+        TEST(failed && taskBack && linkBack);
+        wprintf(L"PASS combined restore failure recreates removed schedule and cache links\n");
+        j.action = STATUS;
+        TEST(execute_job(&j));
+        j.action = HEAL;
+        TEST(execute_job(&j));
+        j.action = UNINSTALL;
+        TEST(execute_job(&j));
+        wprintf(L"PASS isolated scheduler install/status/heal/uninstall\n");
+    }
+    j.action = MOVE;
+    TEST(execute_job(&j));
+    j.action = RESTORE_ALL;
+    TEST(execute_job(&j) && !file(state));
+    j.action = RESTORE_CACHE;
+    TEST(execute_job(&j));
+    j.minutes = 0;
+    j.interval = 1;
+    j.action = DIAGNOSTICS;
+    TEST(execute_job(&j));
+    j.action = MONITOR;
+    TEST(execute_job(&j));
+    wprintf(L"PASS status, reports, both CSV recorders, all three restore choices\n");
+    return 0;
+}
+int wmain(int argc, wchar_t **args) {
+    if (argc != 2)
+        return 2;
+    wchar_t reg[140];
+    StringCchPrintfW(reg, 140, L"Software\\Optimizer-Integration-%lu", GetCurrentProcessId());
+    HKEY sandbox;
+    DWORD disp;
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, reg, 0, NULL, REG_OPTION_NON_VOLATILE, KEY_ALL_ACCESS, NULL,
+                        &sandbox, &disp) ||
+        disp != REG_CREATED_NEW_KEY)
+        return 3;
+    if (RegOverridePredefKey(HKEY_CURRENT_USER, sandbox))
+        return 4;
+    CoInitializeEx(NULL, COINIT_MULTITHREADED);
+    int result = exercise(args[1]);
+    stop_fixture(fixture.exe);
+    stop_fixture(fixture.launcher);
+    RegOverridePredefKey(HKEY_CURRENT_USER, NULL);
+    RegCloseKey(sandbox);
+    RegDeleteTreeW(HKEY_CURRENT_USER, reg);
+    CoUninitialize();
+    return result;
+}

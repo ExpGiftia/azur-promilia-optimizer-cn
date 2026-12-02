@@ -1,0 +1,43 @@
+#include <windows.h>
+#include <shlwapi.h>
+#include <strsafe.h>
+/* Private GUI processes used by the integration test, never installed. */
+int WINAPI wWinMain(HINSTANCE h, HINSTANCE prev, PWSTR args, int show) {
+    wchar_t dir[MAX_PATH], name[128], p[MAX_PATH], other[MAX_PATH];
+    GetModuleFileNameW(NULL, dir, MAX_PATH);
+    StringCchCopyW(name, 128, PathFindFileNameW(dir));
+    PathRemoveFileSpecW(dir);
+    PathCombineW(p, dir, L".fixture");
+    if (GetFileAttributesW(p) == INVALID_FILE_ATTRIBUTES)
+        return 2;
+    if (!_wcsicmp(name, L"python.exe"))
+        return wcsstr(args, L"-c ") ? 0 : 1;
+    BOOL launcher = StrStrIW(name, L"launcher") != NULL;
+    if (launcher) {
+        if (!_wcsicmp(name, L"launcher.exe") && !wcsstr(args, L"source=2"))
+            return 3;
+        PathCombineW(p, dir, L"spawn-game");
+        if (GetFileAttributesW(p) != INVALID_FILE_ATTRIBUTES) {
+            PathCombineW(other, dir, wcsstr(name, L"JP") ? L"AzurPromiliaJP.exe" : L"AzurPromilia.exe");
+            STARTUPINFOW si = {sizeof(si)};
+            PROCESS_INFORMATION pi;
+            if (!CreateProcessW(other, NULL, NULL, NULL, FALSE, 0, NULL, dir, &si, &pi))
+                return 4;
+            CloseHandle(pi.hThread);
+            CloseHandle(pi.hProcess);
+        }
+    }
+    HWND w = CreateWindowW(L"STATIC", L"Optimizer isolated client", WS_OVERLAPPEDWINDOW, 0, 0, 180, 90, NULL,
+                           NULL, h, NULL);
+    ShowWindow(w, SW_SHOWMINNOACTIVE);
+    ULONGLONG end = GetTickCount64() + 45000;
+    while (IsWindow(w) && GetTickCount64() < end) {
+        MSG m;
+        while (PeekMessageW(&m, NULL, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&m);
+            DispatchMessageW(&m);
+        }
+        Sleep(20);
+    }
+    return 0;
+}

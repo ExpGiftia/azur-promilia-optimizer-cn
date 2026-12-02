@@ -9,9 +9,15 @@
 >
 > 如果要让当前 Windows 用户信任此签名，请先核对证书 SHA-256，再按需手动导入。 [自签名证书核验与信任](docs/SIGNING.cn.md)
 
-**[图形界面测试版 · v1.1.1-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.1.1-beta.1)**
+本分支的图形界面使用 C 编写，可在 Windows 上独立运行。安装 Visual Studio 2022 的“使用 C++ 的桌面开发”工作负载和 Windows SDK 后，可用下方命令编译，再打开 `Optimizer.exe`。点击客户端卡片切换安装位置，在“设置”里调整语言和记录时长。清理只处理当前着色器缓存目录里的 `.spcb` 文件，保留 RAM 缓存备份。
 
-任选 ZIP 或 7z，完整解压到可写入的目录，再双击 `Optimizer.exe`。需要 Windows 10 或 11 和 Windows PowerShell 5.1。压缩包里也保留了原来的 BAT 入口。
+    .\gui\Build.ps1 -Language zh-CN
+
+在「运行日志」右上角点击小箭头，选择「导出日志」。资源管理器会打开保存目录。操作失败时也会自动保存日志。提交 GitHub Issue 时，请写明服务器、复现步骤、预期和实际结果，检查日志里的个人路径后再附上文件。
+
+**[图形界面测试版 · v1.2.0-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.2.0-beta.1)** · [使用说明 · v1.2.0-beta.1](docs/GUI-v1.2.0-beta.1.md)
+
+下载所需语言的 ZIP 或 7z，完整解压到可写入的目录，双击 `Optimizer.exe`。图形界面适用于 64 位 Windows。
 
 一键解决《蓝色星原：旅谣》**国服** PC 端最常被反馈的两个问题：
 

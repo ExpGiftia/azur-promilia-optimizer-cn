@@ -1,0 +1,1206 @@
+#include "optimizer.h"
+#include "error_dialog.h"
+#include <dwmapi.h>
+#include <uxtheme.h>
+#include <commdlg.h>
+#include <windowsx.h>
+#include <richedit.h>
+
+typedef struct {
+    wchar_t *key, *text[4];
+} Translation;
+static Translation texts[165];
+static int ntexts;
+static void resource_text(HINSTANCE h, int id) {
+    HRSRC res = FindResourceW(h, MAKEINTRESOURCEW(id), RT_RCDATA);
+    if (!res)
+        return;
+    const char *p = LockResource(LoadResource(h, res));
+    int len = SizeofResource(h, res);
+    int n = MultiByteToWideChar(CP_UTF8, 0, p, len, NULL, 0);
+    wchar_t *s = calloc(n + 1, sizeof(*s));
+    if (!s)
+        return;
+    MultiByteToWideChar(CP_UTF8, 0, p, len, s, n);
+    wchar_t *ctx = NULL;
+    for (wchar_t *line = wcstok_s(s, L"\r\n", &ctx); line && ntexts < COUNT(texts);
+         line = wcstok_s(NULL, L"\r\n", &ctx)) {
+        wchar_t *next = NULL;
+        Translation t = {0};
+        t.key = wcstok_s(line, L"\t", &next);
+        for (int i = 0; i < 4; i++)
+            t.text[i] = wcstok_s(NULL, L"\t", &next);
+        if (t.text[3])
+            texts[ntexts++] = t;
+    }
+}
+const wchar_t *tr(const wchar_t *id) {
+    for (int i = 0; i < ntexts; i++)
+        if (!wcscmp(texts[i].key, id))
+            return texts[i].text[language];
+    return id;
+}
+enum {
+    B_THEME = 100,
+    B_SCAN,
+    B_PREF,
+    B_PRIV,
+    B_CLIENT,
+    B_PREVIEW,
+    B_CLEAN,
+    B_PLAY,
+    B_COMBO,
+    B_MOVE,
+    B_REPAIR,
+    B_RESTORE,
+    B_OPT,
+    B_SETUP,
+    B_DIAG,
+    B_MON,
+    B_FOLDER,
+    B_KEEP,
+    B_WSL,
+    B_LESS,
+    B_WAIT,
+    B_MORE,
+    B_CLEAR,
+    B_AUTO,
+    B_STOP,
+    B_COPY,
+    B_LOG_MENU,
+    B_EXPORT,
+    B_LOG_DIR,
+    B_LAST
+};
+typedef struct {
+    const wchar_t *key;
+    wchar_t icon;
+} ButtonSpec;
+static const ButtonSpec buttons[] = {{L"theme", 0xe708},
+                                     {L"scan", 0xe72c},
+                                     {L"prefs", 0xe713},
+                                     {L"standard", 0},
+                                     {L"client", 0},
+                                     {L"cPreview", 0xe721},
+                                     {L"cClean", 0xe74d},
+                                     {L"cPlay", 0xe768},
+                                     {L"cCombo", 0xe945},
+                                     {L"cMove", 0xe8b7},
+                                     {L"cRepair", 0xe895},
+                                     {L"cRestore", 0xe777},
+                                     {L"cOptimize", 0xe945},
+                                     {L"cSetup", 0xe72e},
+                                     {L"cRecord", 0xe9f9},
+                                     {L"cMonitor", 0xe9d9},
+                                     {L"pathMenu", 0xe838},
+                                     {L"keep", 0},
+                                     {L"wsl", 0},
+                                     {L"-", 0},
+                                     {L"", 0},
+                                     {L"+", 0},
+                                     {L"clear", 0},
+                                     {L"auto", 0},
+                                     {L"stop", 0},
+                                     {L"copy", 0xe8c8},
+                                     {L"logMenu", 0},
+                                     {L"exportLog", 0xe74e},
+                                     {L"openLogs", 0xe838}};
+static HWND btn[B_LAST - B_THEME], logview;
+static HFONT font, captionFont, bold, title, num, mono, icons;
+static HBRUSH bgBrush, editBrush;
+static COLORREF bg, card, inner, fg, muted, accent;
+static BOOL dark, admin, all, keep, wsl, autoscroll = TRUE, busy, updating;
+static int theme = 0, waitSec = 180, minutes = 5, selected = -1, dpi = 96, logTop = 510;
+static BOOL expanded;
+static BOOL hasWsl;
+static HWND logTip;
+static HWND errorWindow;
+static const wchar_t *const themeNames[] = {L"system", L"dark", L"light"};
+enum { THEME_SYSTEM = 400, THEME_DARK, THEME_LIGHT };
+static Job job;
+static int priorityIndex = 2, interval = 0;
+static BOOL waitExit = FALSE, forceOnce = FALSE, previewLaunch = FALSE;
+static Path csvFolder;
+static const DWORD priorities[] = {NORMAL_PRIORITY_CLASS, ABOVE_NORMAL_PRIORITY_CLASS, HIGH_PRIORITY_CLASS};
+static Clients installed, pending;
+static Stats stats, pendingStats;
+static BOOL statsOK, computedOK;
+static wchar_t status[190], versionLine[220];
+static Action active;
+static const wchar_t *const actionKey[] = {
+    L"scan",        L"preview",    L"clean",        L"cleanPlay",    L"play",          L"tune",
+    L"optimize",    L"foxo",       L"move",         L"status",       L"install",       L"heal",
+    L"uninstall",   L"restoreAll", L"restorePower", L"restoreCache", L"setup",         L"removeSetup",
+    L"diagnostics", L"monitor",    L"noWait",       L"detect",       L"restorePreview"};
+static int px(int x) { return MulDiv(x, dpi, 96); }
+static RECT rect(int x, int y, int w, int h) {
+    RECT r = {px(x), px(y), px(x + w), px(y + h)};
+    return r;
+}
+static void fill(HDC dc, RECT r, COLORREF color, int rad) {
+    SetDCBrushColor(dc, color);
+    SelectObject(dc, GetStockObject(DC_BRUSH));
+    SelectObject(dc, GetStockObject(NULL_PEN));
+    if (rad)
+        RoundRect(dc, r.left, r.top, r.right + 1, r.bottom + 1, px(rad), px(rad));
+    else
+        FillRect(dc, &r, GetStockObject(DC_BRUSH));
+}
+static void label(HDC dc, RECT r, const wchar_t *s, HFONT f, COLORREF color, UINT fmt) {
+    SelectObject(dc, f);
+    SetBkMode(dc, TRANSPARENT);
+    SetTextColor(dc, color);
+    DrawTextW(dc, s, -1, &r, DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX | fmt);
+}
+static HFONT face(const wchar_t *name, int size, int weight) {
+    return CreateFontW(-px(size), 0, 0, 0, weight, 0, 0, 0, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+                       CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, name);
+}
+static void fonts(void) {
+    HFONT *handles[] = {&font, &captionFont, &bold, &title, &num, &mono, &icons};
+    for (int i = 0; i < 7; i++)
+        if (*handles[i])
+            DeleteObject(*handles[i]);
+    font = face(L"Segoe UI", 14, 400);
+    captionFont = face(L"Segoe UI", 12, 400);
+    bold = face(L"Segoe UI", 14, 600);
+    title = face(L"Segoe UI", 26, 700);
+    num = face(L"Segoe UI", 22, 600);
+    mono = face(L"Consolas", 13, 400);
+    icons = face(L"Segoe MDL2 Assets", 16, 400);
+    if (logview)
+        SendMessageW(logview, WM_SETFONT, (WPARAM)mono, TRUE);
+}
+static void colors(void) {
+    DWORD light = 1, n = sizeof(light);
+    RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                 L"AppsUseLightTheme", RRF_RT_REG_DWORD, NULL, &light, &n);
+    dark = theme == 1 || (theme == 0 && !light);
+    bg = dark ? RGB(25, 25, 28) : RGB(244, 245, 248);
+    card = dark ? RGB(36, 36, 41) : RGB(255, 255, 255);
+    inner = dark ? RGB(27, 27, 30) : RGB(248, 249, 251);
+    fg = dark ? RGB(244, 244, 248) : RGB(26, 29, 38);
+    muted = dark ? RGB(168, 169, 182) : RGB(90, 98, 117);
+    accent = RGB(77, 102, 238);
+    if (bgBrush)
+        DeleteObject(bgBrush);
+    if (editBrush)
+        DeleteObject(editBrush);
+    bgBrush = CreateSolidBrush(bg);
+    editBrush = CreateSolidBrush(inner);
+    DwmSetWindowAttribute(mainwin, 20, &dark, sizeof(dark));
+    SendMessageW(logview, EM_SETBKGNDCOLOR, 0, inner);
+    CHARFORMAT2W cf = {sizeof(cf)};
+    cf.dwMask = CFM_COLOR;
+    cf.crTextColor = fg;
+    SendMessageW(logview, EM_SETCHARFORMAT, SCF_ALL, (LPARAM)&cf);
+    RedrawWindow(mainwin, NULL, NULL, RDW_INVALIDATE | RDW_ALLCHILDREN);
+    for (HWND w = errorWindow; w && w != mainwin; w = GetWindow(w, GW_OWNER))
+        SendMessageW(w, WM_APP + 10, 0, 0);
+}
+static int width(void) {
+    RECT r;
+    GetClientRect(mainwin, &r);
+    return MulDiv(r.right, 96, dpi);
+}
+static int height(void) {
+    RECT r;
+    GetClientRect(mainwin, &r);
+    return MulDiv(r.bottom, 96, dpi);
+}
+static void place(int id, int x, int y, int w, int h) {
+    MoveWindow(btn[id - B_THEME], px(x), px(y), px(w), px(h), TRUE);
+}
+static int text_width(const wchar_t *s) {
+    HDC dc = GetDC(mainwin);
+    SelectObject(dc, font);
+    SIZE z;
+    GetTextExtentPoint32W(dc, s, (int)wcslen(s), &z);
+    ReleaseDC(mainwin, dc);
+    return MulDiv(z.cx, 96, dpi);
+}
+static void layout(void) {
+    if (!logview)
+        return;
+    int W = width(), H = height(), x = W - 20;
+    for (int id = B_PRIV; id >= B_THEME; id--) {
+        wchar_t caption[90];
+        GetWindowTextW(btn[id - B_THEME], caption, 90);
+        int w = text_width(caption) + (id == B_PRIV ? 20 : 36);
+        place(id, x - w, 24, w, 30);
+        x -= w + 5;
+    }
+    int gap = 9, cw = (W - 40 - 3 * gap) / 4;
+    place(B_CLIENT, 20, 86, cw, 101);
+    const int starts[] = {B_PREVIEW, B_MOVE, B_SETUP};
+    for (int group = 0; group < 3; group++) {
+        x = 20;
+        for (int i = 0; i < 4; i++) {
+            int id = starts[group] + i;
+            int w = min((W - 40 - 24) / 4, text_width(tr(buttons[id - B_THEME].key)) + 46);
+            place(id, x, 219 + group * 66, w, 34);
+            x += w + 8;
+        }
+    }
+    x = 20;
+    for (int id = B_KEEP; id <= B_WSL; id++) {
+        int w = text_width(tr(buttons[id - B_THEME].key)) + 50;
+        place(id, x, 403, w, 32);
+        x += w + 14;
+    }
+    place(B_LESS, W - 186, 401, 38, 32);
+    place(B_WAIT, W - 147, 401, 66, 32);
+    place(B_MORE, W - 80, 401, 38, 32);
+    logTop = 449;
+    int right = W - 34;
+    place(B_LOG_MENU, right - 27, logTop + 5, 27, 27);
+    right -= 32;
+    if (expanded) {
+        int width = text_width(tr(L"openLogs")) + 39;
+        place(B_LOG_DIR, right - width, logTop + 5, width, 27);
+        right -= width + 6;
+        width = text_width(tr(L"exportLog")) + 39;
+        place(B_EXPORT, right - width, logTop + 5, width, 27);
+        right -= width + 6;
+    }
+    place(B_CLEAR, right - 62, logTop + 5, 62, 27);
+    right -= 68;
+    place(B_STOP, right - 120, logTop + 5, 120, 27);
+    ShowWindow(btn[B_EXPORT - B_THEME], expanded ? SW_SHOW : SW_HIDE);
+    ShowWindow(btn[B_LOG_DIR - B_THEME], expanded ? SW_SHOW : SW_HIDE);
+    MoveWindow(logview, px(34), px(logTop + 38), px(W - 68), px(max(26, H - logTop - 93)), TRUE);
+    place(B_COPY, W - 274, H - 37, 90, 27);
+    place(B_AUTO, W - 175, H - 37, 155, 27);
+
+    InvalidateRect(mainwin, NULL, FALSE);
+}
+static void append_log(const wchar_t *s) {
+    SYSTEMTIME t;
+    GetLocalTime(&t);
+    wchar_t line[3100];
+    StringCchPrintfW(line, COUNT(line), L"[%02d:%02d:%02d]  %s\r\n", t.wHour, t.wMinute, t.wSecond, s);
+    journal_append(line);
+    LONG start, end;
+    SendMessageW(logview, EM_GETSEL, (WPARAM)&start, (LPARAM)&end);
+    POINT point;
+    SendMessageW(logview, EM_GETSCROLLPOS, 0, (LPARAM)&point);
+    int length = GetWindowTextLengthW(logview);
+    if (length > 400000) {
+        SendMessageW(logview, EM_SETSEL, 0, 50000);
+        SendMessageW(logview, EM_REPLACESEL, 0, (LPARAM)L"");
+    }
+    SendMessageW(logview, EM_SETSEL, -1, -1);
+    SendMessageW(logview, EM_REPLACESEL, 0, (LPARAM)line);
+    if (autoscroll)
+        SendMessageW(logview, EM_SCROLLCARET, 0, 0);
+    else {
+        SendMessageW(logview, EM_SETSEL, start, end);
+        SendMessageW(logview, EM_SETSCROLLPOS, 0, (LPARAM)&point);
+    }
+}
+static void captions(void) {
+    for (int i = 0; i < COUNT(buttons); i++)
+        SetWindowTextW(btn[i], tr(buttons[i].key));
+    SetWindowTextW(btn[B_LOG_MENU - B_THEME], tr(expanded ? L"hideLogMenu" : L"logMenu"));
+    EnableWindow(btn[B_PRIV - B_THEME], FALSE);
+    SetWindowTextW(btn[B_PRIV - B_THEME], tr(admin ? L"admin" : L"standard"));
+    wchar_t sec[16];
+    StringCchPrintfW(sec, 16, L"%d", waitSec);
+    SetWindowTextW(btn[B_WAIT - B_THEME], sec);
+    SetWindowTextW(mainwin, tr(L"title"));
+    StringCchPrintfW(versionLine, COUNT(versionLine), L"Azur Promilia   /   %s   /   v" OPT_VER,
+                     tr(MAINLAND ? L"editionCN" : L"editionINT"));
+}
+static void paint_card(HDC dc, int index, const wchar_t *name, const wchar_t *value, const wchar_t *sub) {
+    int W = width(), w = (W - 40 - 27) / 4, x = 20 + index * (w + 9);
+    fill(dc, rect(x, 86, w, 101), card, 16);
+    label(dc, rect(x + 14, 94, w - 28, 20), name, captionFont, muted, 0);
+    label(dc, rect(x + 14, 118, w - 28, 33), value, num, fg, 0);
+    label(dc, rect(x + 14, 155, w - 26, 21), sub, captionFont, muted, 0);
+}
+static void draw_page(HDC dc) {
+    int W = width(), H = height();
+    fill(dc, rect(0, 0, W, H), bg, 0);
+    label(dc, rect(20, 11, W - 430, 41), tr(L"desk"), title, fg, 0);
+    label(dc, rect(21, 52, W - 52, 23), versionLine, captionFont, muted, 0);
+    wchar_t v[180], sub[180];
+    StringCchPrintfW(v, 180, statsOK ? L"%.1f MiB" : L"—", stats.bytes / 1048576.0);
+    StringCchPrintfW(sub, 180, L"%llu %s", stats.files, tr(L"files"));
+    paint_card(dc, 1, tr(L"shader"), v, statsOK ? sub : L"—");
+    Path sys;
+    ULARGE_INTEGER avail, total;
+    wchar_t disk[160];
+    if (GetWindowsDirectoryW(sys, CAP) && PathStripToRootW(sys) &&
+        GetDiskFreeSpaceExW(sys, &avail, &total, NULL)) {
+        StringCchPrintfW(disk, 160, L"%s  %s", tr(L"disk"), sys);
+        StringCchPrintfW(v, 180, L"%.1f GiB %s", avail.QuadPart / 1073741824.0, tr(L"available"));
+        StringCchPrintfW(sub, 180, L"%s · %.1f GiB", tr(L"capacity"), total.QuadPart / 1073741824.0);
+        paint_card(dc, 2, disk, v, sub);
+    } else
+        paint_card(dc, 2, tr(L"disk"), L"—", L"");
+    DWORD pid = selected < 0 ? 0 : process_id(installed.items[selected].exe);
+    if (pid)
+        StringCchPrintfW(sub, 180, L"PID %lu", pid);
+    else
+        StringCchCopyW(sub, 180, selected < 0 ? L"—" : PathFindFileNameW(installed.items[selected].exe));
+    paint_card(dc, 3, tr(L"game"), tr(pid ? L"on" : L"off"), sub);
+    const wchar_t *groups[] = {L"quick", L"maintenance", L"sys"};
+    for (int i = 0; i < 3; i++)
+        label(dc, rect(21, 195 + i * 66, W - 40, 22), tr(groups[i]), captionFont, muted, 0);
+    label(dc, rect(W - 440, 402, 243, 30), tr(L"timeout"), font, muted, DT_RIGHT);
+    fill(dc, rect(20, logTop, W - 40, H - logTop - 45), card, 17);
+    label(dc, rect(34, logTop + 4, 300, 29), tr(L"activity"), bold, fg, 0);
+    fill(dc, rect(30, logTop + 34, W - 60, H - logTop - 84), inner, 9);
+    fill(dc, rect(21, H - 27, 7, 7), busy ? accent : RGB(67, 185, 133), 7);
+    label(dc, rect(36, H - 40, W - 224, 34), status, captionFont, muted, 0);
+}
+static void draw_button(DRAWITEMSTRUCT *d) {
+    int id = (int)d->CtlID;
+    HDC dc = d->hDC;
+    RECT r = d->rcItem;
+    BOOL disabled = d->itemState & ODS_DISABLED;
+    fill(dc, r, id == B_CLEAR || id == B_STOP || id >= B_LOG_MENU ? card : bg, 0);
+    wchar_t caption[160];
+    GetWindowTextW(d->hwndItem, caption, 160);
+    if (id == B_LOG_MENU) {
+        fill(dc, r, card, 8);
+        label(dc, r, expanded ? L"\uE70E" : L"\uE70D", icons, muted, DT_CENTER);
+    } else if (id == B_CLIENT) {
+        fill(dc, r, card, 16);
+        int w = MulDiv(r.right, 96, dpi);
+        label(dc, rect(14, 8, w - 28, 20), tr(L"client"), captionFont, muted, 0);
+        label(dc, rect(14, 31, w - 36, 35),
+              selected < 0                                    ? tr(L"none")
+              : !wcscmp(installed.items[selected].key, L"JP") ? L"JP  (Yostar)"
+              : !wcscmp(installed.items[selected].key, L"CN") ? L"CN  (Manjuu)"
+              : !wcscmp(installed.items[selected].key, L"TW") ? L"TW  (JIMI)"
+                                                              : L"KR  (Nexon)",
+              num, fg, 0);
+        label(dc, rect(w - 27, 31, 20, 35), L"⌄", font, muted, 0);
+        const wchar_t *s = selected < 0 ? tr(L"pickClient") : installed.items[selected].root;
+        label(dc, rect(14, 69, w - 28, 21), s, captionFont, muted, 0);
+    } else {
+        BOOL toggle = id == B_KEEP || id == B_WSL || id == B_AUTO;
+        BOOL flat = toggle || id <= B_PREF;
+        COLORREF color = flat ? bg : card, txt = disabled ? muted : fg;
+        if (id == B_PLAY) {
+            color = disabled ? card : accent;
+            txt = disabled ? muted : RGB(255, 255, 255);
+        }
+        if (id == B_PRIV) {
+            color = dark ? RGB(23, 52, 42) : RGB(216, 242, 230);
+            txt = dark ? RGB(130, 229, 178) : RGB(28, 112, 76);
+        }
+        if (d->itemState & ODS_SELECTED)
+            color = dark ? RGB(65, 67, 82) : RGB(215, 219, 233);
+        fill(dc, r, color, 11);
+        const ButtonSpec *spec = &buttons[id - B_THEME];
+        RECT t = r;
+        if (toggle) {
+            BOOL checked = id == B_KEEP ? keep : id == B_WSL ? wsl : autoscroll;
+            int right = r.right - px(4), cy = r.bottom / 2;
+            RECT rail = {right - px(31), cy - px(8), right, cy + px(8)};
+            fill(dc, rail, checked ? accent : muted, 16);
+            int left = checked ? right - px(14) : right - px(28);
+            RECT knob = {left, cy - px(5), left + px(10), cy + px(5)};
+            fill(dc, knob, RGB(255, 255, 255), 10);
+            t.right = rail.left - px(5);
+            label(dc, t, caption, font, txt, DT_LEFT);
+        } else if (spec->icon) {
+            wchar_t glyph[2] = {spec->icon, 0};
+            t.left += px(9);
+            t.right = t.left + px(19);
+            label(dc, t, glyph, icons, txt, DT_CENTER);
+            t = r;
+            t.left += px(32);
+            t.right -= px(4);
+            label(dc, t, caption, font, txt, 0);
+        } else
+            label(dc, t, caption, id == B_WAIT ? bold : font, txt, DT_CENTER);
+    }
+    if (d->itemState & ODS_FOCUS) {
+        InflateRect(&r, -3, -3);
+        DrawFocusRect(dc, &r);
+    }
+}
+
+static void refresh_buttons(void) {
+    for (int i = B_CLIENT; i <= B_MORE; i++)
+        EnableWindow(btn[i - B_THEME], !busy);
+    EnableWindow(btn[B_PLAY - B_THEME], !busy && selected >= 0);
+    EnableWindow(btn[B_COMBO - B_THEME], !busy && selected >= 0);
+    EnableWindow(btn[B_SCAN - B_THEME], !busy);
+    EnableWindow(btn[B_WSL - B_THEME], !busy && hasWsl);
+    EnableWindow(btn[B_PREF - B_THEME], !busy);
+    SetWindowTextW(btn[B_STOP - B_THEME], tr(active == MONITOR || active == DIAGNOSTICS ? L"stop" : L"cancel"));
+    ShowWindow(btn[B_STOP - B_THEME],
+               busy && (active == MONITOR || active == DIAGNOSTICS || active == PLAY || active == CLEAN_PLAY ||
+                        active == OPTIMIZE || active == FOXO || (active == MOVE && job.waitExit))
+                   ? SW_SHOW
+                   : SW_HIDE);
+    InvalidateRect(mainwin, NULL, FALSE);
+}
+static unsigned __stdcall work(void *unused) {
+    (void)unused;
+    HRESULT hr = CoInitializeEx(NULL, COINIT_MULTITHREADED);
+    BOOL ok = FALSE;
+    DWORD error = ERROR_SUCCESS;
+    if (job.action == SCAN) {
+        ok = discover(&pending, job.all);
+        if (!ok)
+            error = GetLastError();
+    } else {
+        HANDLE gate = CreateMutexW(NULL, FALSE, L"Local\\ExpGiftia.Optimizer.Native.Operation");
+        DWORD state = gate ? WaitForSingleObject(gate, 0) : WAIT_FAILED;
+        if (state == WAIT_OBJECT_0 || state == WAIT_ABANDONED) {
+            ok = execute_job(&job);
+            if (!ok)
+                error = GetLastError();
+            ReleaseMutex(gate);
+        } else {
+            error = state == WAIT_TIMEOUT ? ERROR_BUSY : GetLastError();
+            failure(tr(L"busy"), error);
+        }
+        if (gate)
+            CloseHandle(gate);
+    }
+    computedOK = snapshot_cache(job.all, &pendingStats);
+    if (SUCCEEDED(hr))
+        CoUninitialize();
+    PostMessageW(mainwin, WM_DONE, ok, error);
+    return 0;
+}
+static BOOL folder(Path out, const wchar_t *caption) {
+    IFileOpenDialog *d = NULL;
+    IShellItem *item = NULL;
+    PWSTR result = NULL;
+    DWORD opts;
+    HRESULT hr =
+        CoCreateInstance(&CLSID_FileOpenDialog, NULL, CLSCTX_INPROC_SERVER, &IID_IFileOpenDialog, (void **)&d);
+    if (SUCCEEDED(hr))
+        hr = IFileOpenDialog_GetOptions(d, &opts);
+    if (SUCCEEDED(hr))
+        hr = IFileOpenDialog_SetOptions(d, opts | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST);
+    if (SUCCEEDED(hr))
+        hr = IFileOpenDialog_SetTitle(d, caption);
+    if (SUCCEEDED(hr))
+        hr = IFileOpenDialog_Show(d, mainwin);
+    if (SUCCEEDED(hr))
+        hr = IFileOpenDialog_GetResult(d, &item);
+    if (SUCCEEDED(hr))
+        hr = IShellItem_GetDisplayName(item, SIGDN_FILESYSPATH, &result);
+    if (SUCCEEDED(hr))
+        hr = StringCchCopyW(out, CAP, result);
+    CoTaskMemFree(result);
+    if (item)
+        IShellItem_Release(item);
+    if (d)
+        IFileOpenDialog_Release(d);
+    return SUCCEEDED(hr);
+}
+static BOOL needs_client(Action a) { return a == PLAY || a == CLEAN_PLAY || a == OPTIMIZE || a == FOXO; }
+static void begin_action(Action a) {
+    if (busy || (needs_client(a) && selected < 0))
+        return;
+    Job next = {0};
+    next.action = a;
+    next.all = all;
+    next.keep = keep;
+    next.wsl = wsl;
+    next.minutes = minutes;
+    next.wait = waitSec;
+    next.priority = priorities[priorityIndex];
+    next.interval = interval;
+    next.waitExit = waitExit && !forceOnce;
+    next.forceOnce = forceOnce && (a == CLEAN || a == MOVE);
+    next.previewLaunch = previewLaunch;
+    StringCchCopyW(next.csvFolder, CAP, csvFolder);
+    if (selected >= 0)
+        next.client = installed.items[selected];
+    if (a == MOVE || a == INSTALL || a == HEAL) {
+        Path p;
+        if (!folder(p, tr(L"cacheFolder")))
+            return;
+        if (!_wcsicmp(PathFindFileNameW(p), L"AzurPromilia_Cache"))
+            StringCchCopyW(next.dest, CAP, p);
+        else if (!pathjoin(next.dest, p, L"AzurPromilia_Cache"))
+            return;
+    }
+    if (a != SCAN && a != PREVIEW && a != STATUS && a != DIAGNOSTICS && a != MONITOR && a != REPORT &&
+        a != RESTORE_PREVIEW) {
+        wchar_t msg[2400];
+        const wchar_t *hint = a == RESTORE_ALL || a == RESTORE_CACHE ? tr(L"restoreHint")
+                              : a == CLEAN || a == CLEAN_PLAY        ? tr(L"cacheHint")
+                                                                     : L"";
+        StringCchPrintfW(msg, COUNT(msg), L"%s\n\n%s\n%s\n%s", tr(L"confirm"), tr(actionKey[a]),
+                         needs_client(a) ? next.client.exe : next.dest, hint);
+        if (next.forceOnce)
+            StringCchCatW(msg, COUNT(msg), tr(L"forceOnce"));
+        if (MessageBoxW(mainwin, msg, tr(L"desk"), MB_OKCANCEL | MB_ICONQUESTION | MB_DEFBUTTON2) != IDOK)
+            return;
+    }
+    if (next.forceOnce)
+        forceOnce = FALSE;
+    job = next;
+    busy = TRUE;
+    active = a;
+    ResetEvent(cancelMonitor);
+    StringCchCopyW(status, COUNT(status), tr(actionKey[a]));
+    append_log(status);
+    journal_job(&next);
+    refresh_buttons();
+    uintptr_t th = _beginthreadex(NULL, 0, work, NULL, 0, NULL);
+    if (th)
+        CloseHandle((HANDLE)th);
+    else {
+        busy = FALSE;
+        refresh_buttons();
+        StringCchCopyW(status, COUNT(status), tr(L"failed"));
+        append_log(tr(L"failed"));
+        export_log(TRUE);
+    }
+}
+static void update(BOOL manual) {
+    if (updating)
+        return;
+    updating = TRUE;
+    uintptr_t th = _beginthreadex(NULL, 0, update_worker, (void *)(INT_PTR)manual, 0, NULL);
+    if (th)
+        CloseHandle((HANDLE)th);
+    else
+        updating = FALSE;
+}
+static int popup(HMENU m, int id) {
+    RECT r;
+    GetWindowRect(btn[id - B_THEME], &r);
+    int choice = TrackPopupMenu(m, TPM_RETURNCMD | TPM_NONOTIFY, r.left, r.bottom, 0, mainwin, NULL);
+    DestroyMenu(m);
+    return choice;
+}
+static void add_menu(HMENU m, int n, const wchar_t *s, BOOL check) {
+    AppendMenuW(m, MF_STRING | (check ? MF_CHECKED : 0), n, s);
+}
+static void choose_theme(HWND owner, HWND anchor) {
+    HMENU m = CreatePopupMenu();
+    for (int i = 0; i < COUNT(themeNames); i++)
+        add_menu(m, THEME_SYSTEM + i, tr(themeNames[i]), i == theme);
+    RECT r;
+    GetWindowRect(anchor, &r);
+    TrackPopupMenu(m, TPM_LEFTALIGN, r.left, r.bottom, 0, owner, NULL);
+    DestroyMenu(m);
+}
+
+typedef struct {
+    const wchar_t *message, *pathLabel, *path;
+    BOOL report;
+    HFONT heading;
+    Path folder;
+} ErrorView;
+static void error_colors(HWND w) {
+    DwmSetWindowAttribute(w, 20, &dark, sizeof(dark));
+    SetWindowPos(w, NULL, 0, 0, 0, 0,
+                 SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+    RedrawWindow(w, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+}
+static void error_font(HWND w, ErrorView *v) {
+    LOGFONTW lf;
+    if (!GetObjectW((HFONT)SendMessageW(w, WM_GETFONT, 0, 0), sizeof(lf), &lf))
+        return;
+    lf.lfHeight = -MulDiv(20, GetDpiForWindow(w), 96);
+    lf.lfWeight = FW_SEMIBOLD;
+    HFONT heading = CreateFontIndirectW(&lf);
+    if (heading) {
+        SendDlgItemMessageW(w, IDC_ERROR_TITLE, WM_SETFONT, (WPARAM)heading, TRUE);
+        if (v->heading)
+            DeleteObject(v->heading);
+        v->heading = heading;
+    }
+}
+static INT_PTR CALLBACK error_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
+    ErrorView *v = (ErrorView *)GetWindowLongPtrW(w, DWLP_USER);
+    switch (msg) {
+    case WM_INITDIALOG: {
+        v = (ErrorView *)lp;
+        SetWindowLongPtrW(w, DWLP_USER, lp);
+        errorWindow = w;
+        SetWindowTextW(w, tr(L"desk"));
+        SetDlgItemTextW(w, IDC_ERROR_TITLE, tr(L"failed"));
+        SetDlgItemTextW(w, IDC_ERROR_BODY, v->message);
+        SetDlgItemTextW(w, IDC_ERROR_FOLDER, tr(L"openLogs"));
+        EnableWindow(GetDlgItem(w, IDC_ERROR_FOLDER), *v->folder != 0);
+        SetDlgItemTextW(w, IDC_ERROR_REPORT, tr(L"openIssue"));
+        SetDlgItemTextW(w, IDCANCEL, tr(L"close"));
+        if (!v->report)
+            ShowWindow(GetDlgItem(w, IDC_ERROR_REPORT), SW_HIDE);
+        if (v->path) {
+            SetDlgItemTextW(w, IDC_ERROR_PATH_LABEL, v->pathLabel);
+            SetDlgItemTextW(w, IDC_ERROR_PATH, v->path);
+            SendDlgItemMessageW(w, IDC_ERROR_PATH, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN,
+                                MAKELPARAM(5, 5));
+        } else {
+            ShowWindow(GetDlgItem(w, IDC_ERROR_PATH_LABEL), SW_HIDE);
+            ShowWindow(GetDlgItem(w, IDC_ERROR_PATH), SW_HIDE);
+            RECT gap = {0, 0, 0, 42};
+            MapDialogRect(w, &gap);
+            const int footer[] = {IDC_ERROR_FOLDER, IDC_ERROR_REPORT, IDCANCEL};
+            for (int i = 0; i < COUNT(footer); i++) {
+                HWND b = GetDlgItem(w, footer[i]);
+                RECT r;
+                GetWindowRect(b, &r);
+                MapWindowPoints(NULL, w, (POINT *)&r, 2);
+                SetWindowPos(b, NULL, r.left, r.top - gap.bottom, 0, 0, SWP_NOSIZE | SWP_NOZORDER);
+            }
+            RECT r;
+            GetWindowRect(w, &r);
+            SetWindowPos(w, NULL, 0, 0, r.right - r.left, r.bottom - r.top - gap.bottom,
+                         SWP_NOMOVE | SWP_NOZORDER);
+        }
+        error_font(w, v);
+        error_colors(w);
+        SendMessageW(w, DM_SETDEFID, IDCANCEL, 0);
+        SetFocus(GetDlgItem(w, IDCANCEL));
+        return FALSE;
+    }
+    case WM_APP + 10:
+        error_colors(w);
+        return TRUE;
+    case WM_DPICHANGED:
+        PostMessageW(w, WM_APP + 11, 0, 0);
+        return FALSE;
+    case WM_APP + 11:
+        error_font(w, v);
+        return TRUE;
+    case WM_CTLCOLORDLG:
+        return (INT_PTR)bgBrush;
+    case WM_CTLCOLORSTATIC: {
+        BOOL input = GetDlgCtrlID((HWND)lp) == IDC_ERROR_PATH;
+        SetTextColor((HDC)wp, GetDlgCtrlID((HWND)lp) == IDC_ERROR_PATH_LABEL ? muted : fg);
+        SetBkColor((HDC)wp, input ? inner : bg);
+        return (INT_PTR)(input ? editBrush : bgBrush);
+    }
+    case WM_DRAWITEM: {
+        DRAWITEMSTRUCT *d = (DRAWITEMSTRUCT *)lp;
+        RECT r = d->rcItem;
+        int id = d->CtlID;
+        BOOL mark = id == IDC_ERROR_MARK, close = id == IDCANCEL;
+        fill(d->hDC, r, bg, 0);
+        COLORREF color = mark ? (dark ? RGB(76, 44, 45) : RGB(255, 224, 222)) : close ? accent : card;
+        if (d->itemState & ODS_SELECTED)
+            color = dark ? RGB(65, 67, 82) : RGB(211, 216, 230);
+        fill(d->hDC, r, color, 10);
+        wchar_t name[120] = L"!";
+        if (!mark)
+            GetWindowTextW(d->hwndItem, name, COUNT(name));
+        COLORREF ink = mark ? (dark ? RGB(255, 170, 167) : RGB(145, 40, 35))
+                       : close && !(d->itemState & ODS_SELECTED) ? RGB(255, 255, 255)
+                                                                 : fg;
+        HFONT f = (HFONT)SendMessageW(w, WM_GETFONT, 0, 0);
+        label(d->hDC, r, name, mark && v->heading ? v->heading : f, ink, DT_CENTER);
+        if (d->itemState & ODS_FOCUS) {
+            InflateRect(&r, -3, -3);
+            DrawFocusRect(d->hDC, &r);
+        }
+        return TRUE;
+    }
+    case WM_COMMAND:
+        switch (LOWORD(wp)) {
+        case IDC_ERROR_FOLDER:
+            if (*v->folder && (INT_PTR)ShellExecuteW(w, L"open", v->folder, NULL, NULL, SW_SHOWNORMAL) <= 32)
+                SetDlgItemTextW(w, IDC_ERROR_BODY, tr(L"folderError"));
+            return TRUE;
+        case IDC_ERROR_REPORT:
+            if (v->report)
+                EndDialog(w, IDYES);
+            return TRUE;
+        case IDOK:
+        case IDCANCEL:
+        case IDNO:
+            EndDialog(w, IDCANCEL);
+            return TRUE;
+        }
+        return FALSE;
+    case WM_CLOSE:
+        EndDialog(w, IDCANCEL);
+        return TRUE;
+    case WM_DESTROY:
+        if (v && v->heading)
+            DeleteObject(v->heading);
+        return FALSE;
+    }
+    return FALSE;
+}
+BOOL show_error(const wchar_t *message, const wchar_t *pathLabel, const wchar_t *path,
+                const wchar_t *folderPath, BOOL allowReport) {
+    HWND previous = errorWindow;
+    ErrorView view = {message, pathLabel, path, allowReport};
+    if (folderPath && directory(folderPath))
+        StringCchCopyW(view.folder, CAP, folderPath);
+    INT_PTR result = DialogBoxParamW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(IDD_ERROR),
+                                     previous ? previous : mainwin, error_proc, (LPARAM)&view);
+    errorWindow = previous;
+    if (result == -1)
+        MessageBoxW(previous ? previous : mainwin, message, tr(L"failed"), MB_OK | MB_ICONERROR);
+    return result == IDYES;
+}
+static void act_menu(int id, const Action *ids, int count) {
+    HMENU m = CreatePopupMenu();
+    for (int i = 0; i < count; i++) {
+        BOOL enabled = !needs_client(ids[i]) || selected >= 0;
+        if (ids[i] == FOXO &&
+            (!MAINLAND || !all || selected < 0 || wcscmp(installed.items[selected].key, L"JP")))
+            continue;
+        AppendMenuW(m, MF_STRING | (enabled ? 0 : MF_GRAYED), i + 1, tr(actionKey[ids[i]]));
+    }
+    int pick = popup(m, id);
+    if (pick)
+        begin_action(ids[pick - 1]);
+}
+static void choose_client(void) {
+    HMENU m = CreatePopupMenu();
+    if (MAINLAND) {
+        add_menu(m, 201, tr(L"scopeCN"), !all);
+        add_menu(m, 202, tr(L"scopeAll"), all);
+        AppendMenuW(m, MF_SEPARATOR, 0, NULL);
+    }
+    for (int i = 0; i < installed.count; i++) {
+        wchar_t s[1200];
+        StringCchPrintfW(s, COUNT(s), L"%s   ·   %s", installed.items[i].key, installed.items[i].root);
+        add_menu(m, i + 1, s, i == selected);
+    }
+    AppendMenuW(m, MF_SEPARATOR, 0, NULL);
+    const wchar_t *keys[] = {L"CN", L"JP", L"TW", L"KR"};
+    for (int i = 0; i < 4; i++)
+        if (i ? (!MAINLAND || all) : MAINLAND) {
+            wchar_t s[128];
+            StringCchPrintfW(s, 128, L"%s    %s", tr(L"choose"), keys[i]);
+            add_menu(m, 210 + i, s, FALSE);
+        }
+    int pick = popup(m, B_CLIENT);
+    if (pick >= 210) {
+        Path p;
+        Client c;
+        if (!folder(p, tr(L"gameFolder")))
+            return;
+        if (!client_at(&c, keys[pick - 210], p)) {
+            append_log(tr(L"gameFolder"));
+            return;
+        }
+        int i = 0;
+        while (i < installed.count && _wcsicmp(installed.items[i].exe, c.exe))
+            i++;
+        if (i == COUNT(installed.items))
+            return;
+        installed.items[i] = c;
+        if (i == installed.count)
+            installed.count++;
+        selected = i;
+    } else if (pick == 201 || pick == 202) {
+        all = pick == 202;
+        selected = -1;
+        begin_action(SCAN);
+    } else if (pick)
+        selected = pick - 1;
+    refresh_buttons();
+    InvalidateRect(btn[B_CLIENT - B_THEME], NULL, TRUE);
+}
+static void command(int id) {
+    switch (id) {
+    case THEME_SYSTEM:
+    case THEME_DARK:
+    case THEME_LIGHT:
+        theme = id - THEME_SYSTEM;
+        colors();
+        break;
+    case B_CLIENT:
+        choose_client();
+        break;
+    case B_THEME: {
+        choose_theme(mainwin, btn[B_THEME - B_THEME]);
+        break;
+    }
+    case B_SCAN:
+        begin_action(SCAN);
+        break;
+    case B_PREF: {
+        HMENU m = CreatePopupMenu();
+        add_menu(m, 1, tr(L"update"), FALSE);
+        HMENU lang = CreatePopupMenu();
+        const wchar_t *ls[] = {L"English", L"日本語", L"繁體中文", L"简体中文"};
+        for (int i = 0; i < 4; i++)
+            if (MAINLAND ? (i == 0 || i == 3) : i != 3)
+                add_menu(lang, 10 + i, ls[i], language == i);
+        AppendMenuW(m, MF_POPUP, (UINT_PTR)lang, L"Language");
+        HMENU times = CreatePopupMenu();
+        int vals[] = {1, 5, 15, 30, 60, 120, 240};
+        for (int i = 0; i < COUNT(vals); i++) {
+            wchar_t v[16];
+            StringCchPrintfW(v, 16, L"%d", vals[i]);
+            add_menu(times, 30 + i, v, minutes == vals[i]);
+        }
+        AppendMenuW(m, MF_POPUP, (UINT_PTR)times, tr(L"duration"));
+        HMENU pri = CreatePopupMenu(), period = CreatePopupMenu();
+        const wchar_t *levels[] = {L"normal", L"above", L"high"};
+        for (int i = 0; i < 3; i++)
+            add_menu(pri, 50 + i, tr(levels[i]), i == priorityIndex);
+        AppendMenuW(m, MF_POPUP, (UINT_PTR)pri, tr(L"priority"));
+        int step[] = {0, 1, 3, 5, 10, 30, 60};
+        for (int i = 0; i < COUNT(step); i++) {
+            wchar_t v[40];
+            if (i)
+                StringCchPrintfW(v, 40, L"%d", step[i]);
+            else
+                StringCchCopyW(v, 40, L"3 s / 5 s");
+            add_menu(period, 60 + i, v, interval == step[i]);
+        }
+        AppendMenuW(m, MF_POPUP, (UINT_PTR)period, tr(L"interval"));
+        add_menu(m, 70, tr(L"csvDir"), csvFolder[0] != 0);
+        add_menu(m, 71, tr(L"waitExit"), waitExit);
+        add_menu(m, 72, tr(L"preLaunch"), previewLaunch);
+        add_menu(m, 73, tr(L"forceOnce"), forceOnce);
+        add_menu(m, 74, tr(L"detect"), FALSE);
+        int k = popup(m, id);
+        if (k == 1)
+            update(TRUE);
+        else if (k == 2) {
+            SendMessageW(logview, EM_SETSEL, 0, -1);
+            SendMessageW(logview, WM_COPY, 0, 0);
+        } else if (k == 74)
+            begin_action(REPORT);
+        else if (k == 73)
+            forceOnce = !forceOnce;
+        else if (k == 72)
+            previewLaunch = !previewLaunch;
+        else if (k == 71)
+            waitExit = !waitExit;
+        else if (k == 70)
+            folder(csvFolder, tr(L"csvDir"));
+        else if (k >= 60)
+            interval = step[k - 60];
+        else if (k >= 50)
+            priorityIndex = k - 50;
+        else if (k >= 30)
+            minutes = vals[k - 30];
+        else if (k >= 10) {
+            language = k - 10;
+            captions();
+            StringCchCopyW(status, 190, tr(L"ready"));
+            layout();
+            RedrawWindow(mainwin, NULL, NULL, RDW_INVALIDATE | RDW_ALLCHILDREN);
+        }
+        break;
+    }
+    case B_PREVIEW:
+        begin_action(PREVIEW);
+        break;
+    case B_CLEAN:
+        begin_action(CLEAN);
+        break;
+    case B_PLAY:
+        begin_action(PLAY);
+        break;
+    case B_COMBO:
+        begin_action(CLEAN_PLAY);
+        break;
+    case B_MOVE:
+        begin_action(MOVE);
+        break;
+    case B_REPAIR: {
+        Action a[] = {STATUS, INSTALL, HEAL, UNINSTALL};
+        act_menu(id, a, COUNT(a));
+        break;
+    }
+    case B_RESTORE: {
+        Action a[] = {RESTORE_ALL, RESTORE_POWER, RESTORE_CACHE, RESTORE_PREVIEW};
+        act_menu(id, a, COUNT(a));
+        break;
+    }
+    case B_OPT: {
+        Action a[] = {TUNE, OPTIMIZE, POWER_ONLY, FOXO};
+        act_menu(id, a, COUNT(a));
+        break;
+    }
+    case B_SETUP: {
+        Action a[] = {SETUP, REMOVE_SETUP};
+        act_menu(id, a, COUNT(a));
+        break;
+    }
+    case B_DIAG:
+        begin_action(DIAGNOSTICS);
+        break;
+    case B_MON:
+        begin_action(MONITOR);
+        break;
+    case B_FOLDER: {
+        Path *paths = calloc(64, sizeof(Path));
+        if (!paths)
+            break;
+        size_t n = cache_folders(all, paths, 64);
+        HMENU m = CreatePopupMenu();
+        for (size_t i = 0; i < n; i++)
+            add_menu(m, (int)i + 1, paths[i], FALSE);
+        add_menu(m, 99, tr(L"cFolder"), FALSE);
+        int k = popup(m, id);
+        if (k)
+            ShellExecuteW(mainwin, L"open", k == 99 ? appdir : paths[k - 1], NULL, NULL, SW_SHOWNORMAL);
+        free(paths);
+        break;
+    }
+    case B_LOG_MENU:
+        expanded = !expanded;
+        SetWindowTextW(btn[B_LOG_MENU - B_THEME], tr(expanded ? L"hideLogMenu" : L"logMenu"));
+        layout();
+        InvalidateRect(btn[B_LOG_MENU - B_THEME], NULL, TRUE);
+        break;
+    case B_EXPORT:
+        export_log(FALSE);
+        break;
+    case B_LOG_DIR:
+        open_logs();
+        break;
+    case B_COPY: {
+        DWORD first, last;
+        SendMessageW(logview, EM_GETSEL, (WPARAM)&first, (LPARAM)&last);
+        SendMessageW(logview, EM_SETSEL, 0, -1);
+        SendMessageW(logview, WM_COPY, 0, 0);
+        SendMessageW(logview, EM_SETSEL, first, last);
+        break;
+    }
+    case B_KEEP:
+        keep = !keep;
+        break;
+    case B_WSL:
+        if (hasWsl)
+            wsl = !wsl;
+        break;
+    case B_AUTO:
+        autoscroll = !autoscroll;
+        break;
+    case B_LESS:
+    case B_MORE:
+        waitSec = max(15, min(900, waitSec + (id == B_MORE ? 15 : -15)));
+        captions();
+        break;
+    case B_WAIT:
+        waitSec = 180;
+        captions();
+        break;
+    case B_CLEAR:
+        SetWindowTextW(logview, L"");
+        break;
+    case B_STOP:
+        SetEvent(cancelMonitor);
+        break;
+    }
+    if (id >= B_THEME && id < B_LAST)
+        InvalidateRect(btn[id - B_THEME], NULL, FALSE);
+}
+
+static LRESULT CALLBACK proc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
+    switch (msg) {
+    case WM_CREATE: {
+        mainwin = wnd;
+        dpi = GetDpiForWindow(wnd);
+        fonts();
+        admin = IsUserAnAdmin();
+        SC_HANDLE scm = OpenSCManagerW(NULL, NULL, SC_MANAGER_CONNECT);
+        if (scm) {
+            SC_HANDLE service = OpenServiceW(scm, L"WslService", SERVICE_QUERY_STATUS);
+            if (!service)
+                service = OpenServiceW(scm, L"LxssManager", SERVICE_QUERY_STATUS);
+            hasWsl = service != NULL;
+            if (service)
+                CloseServiceHandle(service);
+            CloseServiceHandle(scm);
+        }
+        cancelMonitor = CreateEventW(NULL, TRUE, FALSE, NULL);
+        for (int i = 0; i < COUNT(buttons); i++)
+            btn[i] = CreateWindowW(L"BUTTON", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW, 0, 0, 0,
+                                   0, wnd, (HMENU)(INT_PTR)(B_THEME + i), NULL, NULL);
+        logview = CreateWindowExW(0, MSFTEDIT_CLASS, L"",
+                                  WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL | ES_MULTILINE | ES_READONLY |
+                                      ES_AUTOVSCROLL,
+                                  0, 0, 0, 0, wnd, NULL, NULL, NULL);
+        if (!logview)
+            return -1;
+        SendMessageW(logview, WM_SETFONT, (WPARAM)mono, TRUE);
+        SendMessageW(logview, EM_EXLIMITTEXT, 0, 500000);
+        journal_start();
+        logTip = CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, NULL, WS_POPUP | TTS_ALWAYSTIP, 0, 0, 0, 0,
+                                 wnd, NULL, NULL, NULL);
+        TOOLINFOW ti = {sizeof(ti)};
+        ti.uFlags = TTF_IDISHWND | TTF_SUBCLASS;
+        ti.hwnd = wnd;
+        ti.uId = (UINT_PTR)btn[B_LOG_MENU - B_THEME];
+        ti.lpszText = LPSTR_TEXTCALLBACKW;
+        SendMessageW(logTip, TTM_ADDTOOLW, 0, (LPARAM)&ti);
+        captions();
+        colors();
+        layout();
+        refresh_buttons();
+        StringCchCopyW(status, 190, tr(L"ready"));
+        SetTimer(wnd, 1, 4000, NULL);
+        PostMessageW(wnd, WM_COMMAND, B_SCAN, 0);
+        update(FALSE);
+        return 0;
+    }
+    case WM_SIZE:
+        layout();
+        return 0;
+    case WM_GETMINMAXINFO: {
+        MINMAXINFO *p = (MINMAXINFO *)lp;
+        p->ptMinTrackSize.x = px(785);
+        p->ptMinTrackSize.y = px(605);
+        return 0;
+    }
+    case WM_DPICHANGED: {
+        dpi = HIWORD(wp);
+        fonts();
+        RECT *r = (RECT *)lp;
+        SetWindowPos(wnd, NULL, r->left, r->top, r->right - r->left, r->bottom - r->top, SWP_NOZORDER);
+        layout();
+        return 0;
+    }
+    case WM_SETTINGCHANGE:
+        if (!theme)
+            colors();
+        return 0;
+    case WM_TIMER:
+        InvalidateRect(wnd, NULL, FALSE);
+        return 0;
+    case WM_DRAWITEM:
+        draw_button((DRAWITEMSTRUCT *)lp);
+        return TRUE;
+    case WM_PRINTCLIENT:
+        draw_page((HDC)wp);
+        return 0;
+    case WM_ERASEBKGND:
+        return 1;
+    case WM_PAINT: {
+        PAINTSTRUCT ps;
+        HDC dc = BeginPaint(wnd, &ps);
+        RECT r;
+        GetClientRect(wnd, &r);
+        HDC mem = CreateCompatibleDC(dc);
+        HBITMAP bitmap = CreateCompatibleBitmap(dc, max(1, r.right), max(1, r.bottom));
+        HGDIOBJ old = SelectObject(mem, bitmap);
+        draw_page(mem);
+        BitBlt(dc, 0, 0, r.right, r.bottom, mem, 0, 0, SRCCOPY);
+        SelectObject(mem, old);
+        DeleteObject(bitmap);
+        DeleteDC(mem);
+        EndPaint(wnd, &ps);
+        return 0;
+    }
+    case WM_NOTIFY: {
+        NMHDR *nm = (NMHDR *)lp;
+        if (nm && nm->hwndFrom == logTip && nm->code == TTN_GETDISPINFOW) {
+            ((NMTTDISPINFOW *)lp)->lpszText = (LPWSTR)tr(expanded ? L"hideLogMenu" : L"logMenu");
+            return 0;
+        }
+        break;
+    }
+    case WM_COMMAND:
+        if (HIWORD(wp) == BN_CLICKED)
+            command(LOWORD(wp));
+        return 0;
+    case WM_LOG:
+        append_log((const wchar_t *)lp);
+        free((void *)lp);
+        return 0;
+    case WM_DONE:
+        if (active == SCAN) {
+            Client old = {0};
+            if (selected >= 0)
+                old = installed.items[selected];
+            installed = pending;
+            selected = installed.count == 1 ? 0 : -1;
+            for (int i = 0; i < installed.count; i++) {
+                if (!_wcsicmp(old.exe, installed.items[i].exe))
+                    selected = i;
+                say(L"%s  ·  %s", installed.items[i].key, installed.items[i].exe);
+            }
+        }
+        stats = pendingStats;
+        statsOK = computedOK;
+        busy = FALSE;
+        StringCchPrintfW(status, 190, L"%s   ·   %s", tr(actionKey[active]),
+                         tr(wp                      ? L"complete"
+                            : lp == ERROR_CANCELLED ? L"cancelled"
+                                                    : L"failed"));
+        append_log(status);
+        refresh_buttons();
+        InvalidateRect(btn[B_CLIENT - B_THEME], NULL, TRUE);
+        if (!wp && lp != ERROR_CANCELLED)
+            export_log(TRUE);
+        return 0;
+    case WM_VERSION:
+        updating = FALSE;
+        if (wp && MessageBoxW(wnd, tr(L"new"), tr(L"update"), MB_YESNO) == IDYES)
+            ShellExecuteW(wnd, L"open",
+                          MAINLAND ? L"https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/latest"
+                                   : L"https://github.com/ExpGiftia/azur-promilia-optimizer/releases/latest",
+                          NULL, NULL, SW_SHOWNORMAL);
+        return 0;
+    case WM_CLOSE:
+        if (busy) {
+            MessageBoxW(wnd, tr(L"busy"), tr(L"desk"), MB_OK);
+            return 0;
+        }
+        DestroyWindow(wnd);
+        return 0;
+    case WM_DESTROY:
+        journal_end();
+        KillTimer(wnd, 1);
+        PostQuitMessage(0);
+        return 0;
+    }
+    return DefWindowProcW(wnd, msg, wp, lp);
+}
+int WINAPI wWinMain(HINSTANCE h, HINSTANCE previous, PWSTR cmd, int show) {
+    (void)previous;
+    (void)cmd;
+    SetDllDirectoryW(L"");
+    GetModuleFileNameW(NULL, self, CAP);
+    StringCchCopyW(appdir, CAP, self);
+    PathRemoveFileSpecW(appdir);
+    resource_text(h, 101);
+    resource_text(h, 102);
+    CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+    int argc = 0;
+    wchar_t **args = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (argc > 1) {
+        int code = worker_entry(argc, args);
+        LocalFree(args);
+        CoUninitialize();
+        return code;
+    }
+    LocalFree(args);
+    LoadLibraryExW(L"Msftedit.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    WNDCLASSW wc = {0};
+    wc.hInstance = h;
+    wc.lpfnWndProc = proc;
+    wc.hCursor = LoadCursorW(NULL, IDC_ARROW);
+    wc.hIcon = LoadIconW(NULL, IDI_APPLICATION);
+    wc.lpszClassName = L"ExpGiftia.Optimizer.Dashboard";
+    RegisterClassW(&wc);
+    int sysdpi = GetDpiForSystem();
+    RECT area;
+    SystemParametersInfoW(SPI_GETWORKAREA, 0, &area, 0);
+    int w = min(MulDiv(970, sysdpi, 96), area.right - area.left),
+        ht = min(MulDiv(765, sysdpi, 96), area.bottom - area.top);
+    HWND win = CreateWindowExW(0, wc.lpszClassName, tr(L"title"), WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+                               area.left + (area.right - area.left - w) / 2,
+                               area.top + (area.bottom - area.top - ht) / 2, w, ht, NULL, NULL, h, NULL);
+    if (!win)
+        return 1;
+    ShowWindow(win, show);
+    MSG m;
+    while (GetMessageW(&m, NULL, 0, 0) > 0)
+        if (!IsDialogMessageW(win, &m)) {
+            TranslateMessage(&m);
+            DispatchMessageW(&m);
+        }
+    CoUninitialize();
+    return 0;
+}
