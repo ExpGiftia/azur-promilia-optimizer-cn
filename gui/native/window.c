@@ -449,6 +449,11 @@ static unsigned __stdcall work(void *unused) {
         ok = discover(&pending, job.all);
         if (!ok)
             error = GetLastError();
+    } else if (job.action == DIAGNOSTICS) {
+        /* A long, read-only recording must not lock other optimizer sessions out of maintenance. */
+        ok = monitor_action(&job);
+        if (!ok)
+            error = GetLastError();
     } else {
         HANDLE gate = CreateMutexW(NULL, FALSE, L"Local\\ExpGiftia.Optimizer.Native.Operation");
         DWORD state = gate ? WaitForSingleObject(gate, 0) : WAIT_FAILED;
@@ -995,7 +1000,7 @@ static void command(int id) {
                 add_menu(lang, 10 + i, ls[i], language == i);
         AppendMenuW(m, MF_POPUP, (UINT_PTR)lang, tr(L"language"));
         HMENU times = CreatePopupMenu();
-        int vals[] = {1, 5, 15, 30, 60, 120, 240};
+        int vals[] = {1, 5, 15, 30, 60, 120, 240, 360, 480};
         for (int i = 0; i < COUNT(vals); i++) {
             wchar_t v[16];
             StringCchPrintfW(v, 16, L"%d", vals[i]);

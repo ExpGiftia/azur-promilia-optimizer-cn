@@ -15,9 +15,9 @@
 
 在「运行日志」右上角点击小箭头，选择「导出日志」。资源管理器会打开保存目录。操作失败时也会自动保存日志。提交 GitHub Issue 时，请写明服务器、复现步骤、预期和实际结果，检查日志里的个人路径后再附上文件。
 
-**[图形界面测试版 · v1.2.1-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.2.1-beta.1)** · [使用说明 · v1.2.1-beta.1](docs/GUI-v1.2.1-beta.1.md)
+**[下载国服图形界面测试版 · v1.2.2-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/raw/refs/tags/v1.2.2-beta.1/bin/Optimizer.exe)** · [本版变化](RELEASE-NOTES.md)
 
-下载所需语言的 ZIP 或 7z，完整解压到可写入的目录，双击 `Optimizer.exe`。图形界面适用于 64 位 Windows。
+将 `Optimizer.exe` 下载到可写入的目录后双击运行，适用于 64 位 Windows。排查战斗卡顿时，选中国服客户端，在「设置」里选 1 秒采样，再点「性能监控」。长时间游玩可选择 360 或 480 分钟，比较同一场景在刚启动、长时间游玩和重启后的读数。
 
 一键解决《蓝色星原：旅谣》**国服** PC 端最常被反馈的两个问题：
 

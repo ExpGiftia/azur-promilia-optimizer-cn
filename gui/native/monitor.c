@@ -18,71 +18,172 @@ static double peak_gpu(PDH_HCOUNTER c) {
     free(items);
     return max;
 }
+typedef struct {
+    HANDLE handle;
+    DWORD pid;
+    ULONGLONG lastTick;
+    IO_COUNTERS lastIo;
+} GameProbe;
+
+static void refresh_game(GameProbe *probe, const wchar_t *exe) {
+    DWORD exitCode;
+    if (probe->handle) {
+        if (GetExitCodeProcess(probe->handle, &exitCode) && exitCode == STILL_ACTIVE)
+            return;
+        CloseHandle(probe->handle);
+        ZeroMemory(probe, sizeof(*probe));
+    }
+    DWORD pid = process_id(exe);
+    if (!pid)
+        return;
+    HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    Path actual;
+    DWORD count = CAP;
+    if (h && QueryFullProcessImageNameW(h, 0, actual, &count) && !_wcsicmp(actual, exe)) {
+        probe->handle = h;
+        probe->pid = pid;
+    } else if (h) {
+        CloseHandle(h);
+    }
+}
+
+static ULONGLONG file_ticks(FILETIME ft) {
+    return ((ULONGLONG)ft.dwHighDateTime << 32) | ft.dwLowDateTime;
+}
+
+static void write_game_sample(FILE *f, GameProbe *probe, const Client *client) {
+    refresh_game(probe, client->exe);
+    fprintf(f, ",%ls", client->key);
+    if (!probe->handle) {
+        fputs(",,,,,,", f);
+        return;
+    }
+    fprintf(f, ",%lu,", probe->pid);
+    FILETIME birth, exitTime, kernel, user, now;
+    GetSystemTimeAsFileTime(&now);
+    if (GetProcessTimes(probe->handle, &birth, &exitTime, &kernel, &user) && file_ticks(now) >= file_ticks(birth))
+        fprintf(f, "%llu", (file_ticks(now) - file_ticks(birth)) / 10000000);
+    PROCESS_MEMORY_COUNTERS_EX mem = {sizeof(mem)};
+    if (GetProcessMemoryInfo(probe->handle, (PROCESS_MEMORY_COUNTERS *)&mem, sizeof(mem)))
+        fprintf(f, ",%.2f,%.2f", mem.WorkingSetSize / 1048576.0, mem.PrivateUsage / 1048576.0);
+    else
+        fputs(",,", f);
+    IO_COUNTERS io;
+    ULONGLONG tick = GetTickCount64();
+    if (!GetProcessIoCounters(probe->handle, &io)) {
+        probe->lastTick = 0;
+        fputs(",,", f);
+        return;
+    }
+    if (probe->lastTick && tick > probe->lastTick && io.ReadTransferCount >= probe->lastIo.ReadTransferCount &&
+        io.ReadOperationCount >= probe->lastIo.ReadOperationCount) {
+        double seconds = (tick - probe->lastTick) / 1000.0;
+        fprintf(f, ",%.3f,%.2f", (io.ReadTransferCount - probe->lastIo.ReadTransferCount) / 1048576.0 / seconds,
+                (io.ReadOperationCount - probe->lastIo.ReadOperationCount) / seconds);
+    } else {
+        fputs(",,", f);
+    }
+    probe->lastTick = tick;
+    probe->lastIo = io;
+}
+
+static double counter_value(PDH_HCOUNTER counter) {
+    PDH_FMT_COUNTERVALUE value;
+    if (!counter || PdhGetFormattedCounterValue(counter, PDH_FMT_DOUBLE, NULL, &value) != ERROR_SUCCESS ||
+        (value.CStatus != PDH_CSTATUS_VALID_DATA && value.CStatus != PDH_CSTATUS_NEW_DATA))
+        return -1;
+    return value.doubleValue;
+}
+
 BOOL monitor_action(const Job *j) {
     SYSTEMTIME now;
     GetLocalTime(&now);
     Path name, path;
-    StringCchPrintfW(name, CAP, L"%s-%04u%02u%02u-%02u%02u%02u-%03u.csv",
+    StringCchPrintfW(name, CAP, L"%s-%04u%02u%02u-%02u%02u%02u-%03u-%lu.csv",
                      j->action == MONITOR ? L"cache-writes" : L"performance", now.wYear, now.wMonth, now.wDay,
-                     now.wHour, now.wMinute, now.wSecond, now.wMilliseconds);
+                     now.wHour, now.wMinute, now.wSecond, now.wMilliseconds, GetCurrentProcessId());
     if (!pathjoin(path, j->csvFolder[0] ? j->csvFolder : appdir, name))
         return FALSE;
     FILE *f = _wfopen(path, L"wx");
     if (!f)
         return failure(path, ERROR_WRITE_FAULT);
     say(L"%s", path);
-    PDH_HQUERY q = NULL;
-    PDH_HCOUNTER cpu = NULL, gpu = NULL;
-    BOOL ok = TRUE;
     if (j->action == MONITOR) {
-        ok = record_cache(j, f);
+        BOOL ok = record_cache(j, f);
         return !fclose(f) && ok;
-    } else {
-        fprintf(f, "Time,CPU_Pct,RAMFree_MB,RAMCommit_Pct,GPUbusiest_Pct\n");
-        if (!PdhOpenQueryW(NULL, 0, &q)) {
-            PdhAddEnglishCounterW(q, L"\\Processor(_Total)\\% Processor Time", 0, &cpu);
-            PdhAddEnglishCounterW(q, L"\\GPU Engine(*)\\Utilization Percentage", 0, &gpu);
-            PdhCollectQueryData(q);
-        }
     }
-    ULONGLONG end = GetTickCount64() + 60000ull * j->minutes;
-    do {
-        if (!ok)
-            break;
-        if (j->action == DIAGNOSTICS && WaitForSingleObject(cancelMonitor, 1000) == WAIT_OBJECT_0)
-            break;
-        GetLocalTime(&now);
-        fprintf(f, "%04u-%02u-%02u %02u:%02u:%02u,", now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute,
-                now.wSecond);
-        {
-            PDH_FMT_COUNTERVALUE val = {0};
-            double usage = -1, peak = -1;
-            if (q && !PdhCollectQueryData(q)) {
-                if (cpu && !PdhGetFormattedCounterValue(cpu, PDH_FMT_DOUBLE, NULL, &val) && val.CStatus <= 1)
-                    usage = val.doubleValue;
-                peak = peak_gpu(gpu);
-            }
-            MEMORYSTATUSEX mem = {sizeof(mem)};
-            PERFORMANCE_INFORMATION perf = {sizeof(perf)};
-            if (!GlobalMemoryStatusEx(&mem) || !GetPerformanceInfo(&perf, sizeof(perf)) || !perf.CommitLimit) {
-                ok = FALSE;
-                break;
-            }
-            if (usage >= 0)
-                fprintf(f, "%.2f", usage);
-            fprintf(f, ",%llu,%.2f,", mem.ullAvailPhys >> 20, 100.0 * perf.CommitTotal / perf.CommitLimit);
-            if (peak >= 0)
-                fprintf(f, "%.2f", peak);
-            fprintf(f, "\n");
-            say(L"%s   %.1f GiB", tr(L"ram"), mem.ullAvailPhys / 1073741824.0);
+
+    fputs("Time,CPU_Pct,RAMFree_MB,RAMCommit_Pct,GPUbusiest_Pct,Client,GamePID,GameAge_s,"
+          "GameWorkingSet_MiB,GamePrivateCommit_MiB,GameRead_MiBps,GameReadOps_per_s,"
+          "InstallDrive,DriveReads_per_s,DriveAvgRead_ms\n", f);
+    GameProbe probe = {0};
+    PDH_HQUERY q = NULL;
+    PDH_HCOUNTER cpu = NULL, gpu = NULL, reads = NULL, latency = NULL;
+    Path volume;
+    wchar_t drive[3] = L"";
+    if (j->client.exe[0] && GetVolumePathNameW(j->client.exe, volume, CAP) &&
+        wcslen(volume) == 3 && volume[1] == L':' && volume[2] == L'\\')
+        StringCchCopyNW(drive, COUNT(drive), volume, 2);
+    if (PdhOpenQueryW(NULL, 0, &q) == ERROR_SUCCESS) {
+        PdhAddEnglishCounterW(q, L"\\Processor(_Total)\\% Processor Time", 0, &cpu);
+        PdhAddEnglishCounterW(q, L"\\GPU Engine(*)\\Utilization Percentage", 0, &gpu);
+        if (*drive) {
+            wchar_t counter[96];
+            StringCchPrintfW(counter, COUNT(counter), L"\\LogicalDisk(%s)\\Disk Reads/sec", drive);
+            PdhAddEnglishCounterW(q, counter, 0, &reads);
+            StringCchPrintfW(counter, COUNT(counter), L"\\LogicalDisk(%s)\\Avg. Disk sec/Read", drive);
+            PdhAddEnglishCounterW(q, counter, 0, &latency);
         }
-        if (fflush(f)) {
+        PdhCollectQueryData(q);
+    }
+    say(L"%s", tr(L"performanceHint"));
+    DWORD interval = (DWORD)max(1, j->interval ? j->interval : 3) * 1000;
+    ULONGLONG end = GetTickCount64() + 60000ull * j->minutes;
+    DWORD delay = 1000;
+    BOOL ok = TRUE;
+    DWORD wait;
+    while ((wait = WaitForSingleObject(cancelMonitor, delay)) == WAIT_TIMEOUT) {
+        GetLocalTime(&now);
+        MEMORYSTATUSEX mem = {sizeof(mem)};
+        PERFORMANCE_INFORMATION perf = {sizeof(perf)};
+        if (!GlobalMemoryStatusEx(&mem) || !GetPerformanceInfo(&perf, sizeof(perf)) || !perf.CommitLimit) {
             ok = FALSE;
             break;
         }
-    } while (GetTickCount64() < end &&
-             WaitForSingleObject(cancelMonitor, (max(1, j->interval ? j->interval : 3) - 1) * 1000) ==
-                 WAIT_TIMEOUT);
+        BOOL sampled = q && PdhCollectQueryData(q) == ERROR_SUCCESS;
+        double usage = sampled ? counter_value(cpu) : -1;
+        double peak = sampled ? peak_gpu(gpu) : -1;
+        fprintf(f, "%04u-%02u-%02u %02u:%02u:%02u,", now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute,
+                now.wSecond);
+        if (usage >= 0)
+            fprintf(f, "%.2f", usage);
+        fprintf(f, ",%llu,%.2f,", mem.ullAvailPhys >> 20, 100.0 * perf.CommitTotal / perf.CommitLimit);
+        if (peak >= 0)
+            fprintf(f, "%.2f", peak);
+        write_game_sample(f, &probe, &j->client);
+        fprintf(f, ",%ls,", drive);
+        double rate = sampled ? counter_value(reads) : -1;
+        if (rate >= 0)
+            fprintf(f, "%.2f", rate);
+        fputc(',', f);
+        double seconds = sampled ? counter_value(latency) : -1;
+        if (rate > 0 && seconds >= 0)
+            fprintf(f, "%.3f", seconds * 1000);
+        fputc('\n', f);
+        if (ferror(f) || fflush(f)) {
+            ok = failure(path, ERROR_WRITE_FAULT);
+            break;
+        }
+        say(L"%s   %.1f GiB", tr(L"ram"), mem.ullAvailPhys / 1073741824.0);
+        ULONGLONG tick = GetTickCount64();
+        if (tick >= end)
+            break;
+        delay = (DWORD)min((ULONGLONG)interval, end - tick);
+    }
+    if (wait == WAIT_FAILED)
+        ok = failure(path, GetLastError());
+    if (probe.handle)
+        CloseHandle(probe.handle);
     if (q)
         PdhCloseQuery(q);
     return !fclose(f) && ok;

@@ -1,5 +1,7 @@
 #include "optimizer.h"
 #include <powrprof.h>
+#include <stdlib.h>
+#include <string.h>
 /* The harness redirects HKCU and substitutes the power and elevation providers.
    Client processes, NTFS junctions and scheduler registrations use disposable fixtures. */
 static GUID plan;
@@ -100,6 +102,44 @@ static void stop_fixture(const wchar_t *exe) {
     DWORD pid = process_id(exe);
     if (pid)
         adjust(exe, pid, TRUE, NORMAL_PRIORITY_CLASS);
+}
+static int check_game_recording(const Client *client, const wchar_t *root, DWORD expectedPid) {
+    Job record = {0};
+    record.action = DIAGNOSTICS;
+    record.client = *client;
+    TEST(pathjoin(record.csvFolder, root, expectedPid ? L"record-running" : L"record-stopped"));
+    TEST(CreateDirectoryW(record.csvFolder, NULL));
+    TEST(execute_job(&record));
+    Path path;
+    WIN32_FIND_DATAW entry;
+    TEST(pathjoin(path, record.csvFolder, L"performance-*.csv"));
+    HANDLE search = FindFirstFileW(path, &entry);
+    TEST(search != INVALID_HANDLE_VALUE);
+    FindClose(search);
+    TEST(pathjoin(path, record.csvFolder, entry.cFileName));
+    FILE *f = _wfopen(path, L"rt");
+    TEST(f);
+    char header[512], row[512];
+    BOOL read = fgets(header, sizeof(header), f) && fgets(row, sizeof(row), f);
+    fclose(f);
+    TEST(read && strstr(header, "GamePrivateCommit_MiB") && strstr(header, "DriveAvgRead_ms"));
+    char *column[15] = {row};
+    int count = 1;
+    for (char *s = row; *s; ++s) {
+        if (*s == ',') {
+            TEST(count < COUNT(column));
+            *s = 0;
+            column[count++] = s + 1;
+        }
+    }
+    TEST(count == COUNT(column) && !strcmp(column[5], "CN") && !*column[10] && !*column[11]);
+    if (expectedPid) {
+        TEST(strtoul(column[6], NULL, 10) == expectedPid && *column[7]);
+        TEST(atof(column[8]) > 0 && atof(column[9]) > 0);
+    } else {
+        TEST(!*column[6] && !*column[7] && !*column[8] && !*column[9]);
+    }
+    return 0;
 }
 static DWORD capture(void) {
     DWORD x = 123, n = sizeof(x);
@@ -226,9 +266,11 @@ static int exercise(const wchar_t *root) {
     HANDLE game = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, process_id(fixture.exe));
     TEST(game && GetPriorityClass(game) == ABOVE_NORMAL_PRIORITY_CLASS);
     CloseHandle(game);
+    TEST(!check_game_recording(&fixture, root, process_id(fixture.exe)));
     j.action = RESTORE_POWER;
     TEST(execute_job(&j));
     stop_fixture(fixture.exe);
+    TEST(!check_game_recording(&fixture, root, 0));
     TEST(create_client(root, L"JP", TRUE));
     j.client = fixture;
     j.action = PLAY;

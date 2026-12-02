@@ -15,9 +15,9 @@ The GUI on this branch is written in C and runs as a standalone Windows applicat
 
 Click the arrow in the upper-right corner of **Activity log** and choose **Export log**. File Explorer opens the folder containing the file. A failed operation also saves a log. When reporting it on GitHub, include your server, the steps you took, and the expected and actual results. Check the log for personal paths before attaching it.
 
-**[GUI beta · v1.2.1-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.2.1-beta.1)** · [User guide · v1.2.1-beta.1](docs/GUI-v1.2.1-beta.1.en.md)
+**[Download the CN GUI beta · v1.2.2-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/raw/refs/tags/v1.2.2-beta.1/bin/Optimizer.exe)** · [What changed](RELEASE-NOTES.en.md)
 
-Download the ZIP or 7z for your language, extract the whole archive to a writable folder, and open `Optimizer.exe`. The GUI requires 64-bit Windows.
+Save `Optimizer.exe` in a writable folder on 64-bit Windows and open it. Select English in Options if needed. To investigate combat stutter, select the CN client, set a one-second sampling interval, and choose **Record metrics**. For a longer comparison, select 360 or 480 minutes and revisit the same scene after a fresh start, after extended play, and after restarting the game.
 
 One-click PowerShell toolkit for the **mainland-CN server** of Azur Promilia (蓝色星原：旅谣, operated by Manjuu) that fixes two well-known PC issues:
 

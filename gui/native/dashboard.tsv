@@ -73,3 +73,4 @@ working	In progress	処理中	作業進行中	操作进行中
 viewRelease	View release	リリースを表示	查看發行版本	查看发布页
 sharedPublisher	Other files share this publisher junction. Restore stopped.	同じジャンクションにほかのファイルがあるため、復元を中止しました。	此發行商的目錄聯結包含其他檔案，已停止還原。	此发行商的目录联接包含其他文件，已停止还原。
 language	Language	言語	語言	语言
+performanceHint	CSV records the selected game and its installation drive. Unavailable readings are left blank.	CSV に選択中のゲームとインストール先ドライブの情報を記録します。取得できない項目は空欄になります。	CSV 會記錄所選遊戲與安裝磁碟機的資訊，無法取得的數值會留白。	CSV 同时记录所选游戏和安装盘的数据，无法获取的读数会留空。
