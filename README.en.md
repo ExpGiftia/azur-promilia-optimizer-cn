@@ -16,6 +16,24 @@ One-click PowerShell toolkit for the **mainland-CN server** of Azur Promilia (�
 
 The toolkit changes Windows settings and manages the shader cache. It does not inject code or modify game files.
 
+[Stable scripts v1.0.2](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.0.2) · [GUI prerelease v1.2.1-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.2.1-beta.1) · [Stutter monitoring test build v1.2.2-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/tree/v1.2.2-beta.1)
+
+<details>
+<summary>All versions, newest version number first</summary>
+
+| Version | Distribution |
+| --- | --- |
+| [v1.2.2-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/tree/v1.2.2-beta.1) | GUI test tag |
+| [v1.2.1-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.2.1-beta.1) | GUI prerelease |
+| [v1.2.0-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.2.0-beta.1) | GUI prerelease |
+| [v1.1.1-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/tree/v1.1.1-beta.1) | GUI test tag |
+| [v1.1.0-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.1.0-beta.1) | Foxo script prerelease |
+| [v1.0.2](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.0.2) | Stable scripts |
+| [v1.0.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.0.1) | Stable scripts |
+| [v1.0.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.0.0) | Stable scripts |
+
+</details>
+
 ## Server coverage
 
 This project is **CN-first** (Manjuu, client `AzurPromilia.exe` / `launcher.exe`, cache `%TEMP%\manjuu`; legacy `%TEMP%\manju` also handled) and has been tested on a real CN install.
