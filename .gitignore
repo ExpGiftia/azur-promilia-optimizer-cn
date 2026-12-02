@@ -3,3 +3,4 @@
 *.csv
 状态-电源方案.txt
 *.tmp
+/Optimizer.exe

@@ -67,18 +67,7 @@ foreach ($r in $rows) {
 
 # 验证：写穿透测试
 Write-Host ""
-foreach ($r in $rows) {
-    if ($r.State -like '*失败*' -or -not (Test-IsJunction $r.Path)) { continue }
-    $probe = Join-Path $r.Path '_link_test.txt'
-    try {
-        Set-Content -LiteralPath $probe -Value 'ok' -ErrorAction Stop
-        $ok = Test-Path -LiteralPath (Join-Path $r.Target '_link_test.txt')
-        Remove-Item -LiteralPath $probe -Force -ErrorAction SilentlyContinue
-        Write-Host ("[{0}] 链接验证: {1}" -f $r.Path, $(if ($ok) { '通过，写入落在 ' + $r.Target } else { '失败' })) -ForegroundColor $(if ($ok) { 'Green' } else { 'Red' })
-    } catch {
-        Write-Host ("[{0}] 链接验证失败: {1}" -f $r.Path, $_.Exception.Message) -ForegroundColor Red
-    }
-}
+
 
 if ($rows | Where-Object { $_.State -like '*跳过*' }) {
     Write-Host "`n提示：游戏正在运行的部分已跳过，完全退出后再运行一次即可完成迁移。" -ForegroundColor Yellow
@@ -88,8 +77,8 @@ Write-Host "`n说明：迁移后建议运行 .\登录自愈.ps1 -Install，登�
 # SIG # Begin signature block
 # MIIHbwYJKoZIhvcNAQcCoIIHYDCCB1wCAQExDzANBglghkgBZQMEAgEFADB5Bgor
 # BgEEAYI3AgEEoGswaTA0BgorBgEEAYI3AgEeMCYCAwEAAAQQH8w7YFlLCE63JNLG
-# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCDqnKaYwGBqqHi5
-# VcbT41/xj6IG4jZ5Pa42yimQlkPuRqCCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
+# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCCcFirCu/WEkgun
+# Cl+xRgukaE/PRyoaDaFbgkt11d//46CCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
 # uEf6P6t3S1+IMA0GCSqGSIb3DQEBCwUAMDkxNzA1BgNVBAMMLkV4cEdpZnRpYSBB
 # enVyIFByb21pbGlhIE9wdGltaXplciBDb2RlIFNpZ25pbmcwHhcNMjYxMTMwMjMz
 # ODEzWhcNMjkxMTMwMjM0ODEzWjA5MTcwNQYDVQQDDC5FeHBHaWZ0aWEgQXp1ciBQ
@@ -116,14 +105,14 @@ Write-Host "`n说明：迁移后建议运行 .\登录自愈.ps1 -Install，登�
 # dGlhIEF6dXIgUHJvbWlsaWEgT3B0aW1pemVyIENvZGUgU2lnbmluZwIQJK6WGtDK
 # x7hH+j+rd0tfiDANBglghkgBZQMEAgEFAKCBhDAYBgorBgEEAYI3AgEMMQowCKAC
 # gAChAoAAMBkGCSqGSIb3DQEJAzEMBgorBgEEAYI3AgEEMBwGCisGAQQBgjcCAQsx
-# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCArfRViqKIRVkCt5o5YVXhu
-# MNXYNx9iWgmxiFCfj+H3NzANBgkqhkiG9w0BAQEFAASCAYAoZQz2WbbPWSWfWyow
-# 0QJBQcs4bWET3+7gjhsg3VaoisjQ7CdkKxqh0bFkiMZ7IT32r9ZZfuMA8h0wVG8M
-# b8JnAi31r/Iwc1EbslQdSTO5LNMhS95zvp5mpiqwLo2f4ZGMhZ8Z5ascDDiImc1k
-# 9PxTbO8zJW1atXuZTTKo9OufvCjoE5lIU4qmZ4xn/u8zO7amgesSvgq/iMnAni4r
-# 1xF0hCIEAInCwF20YPp+UGjJGqMpSxm9lztkkmb6qugGAXo+j+XQuNcZCTbZmVYt
-# at9eljEpNdALTWHeE8am/nWhFULB6hmshaHuy+mmm8+lcugEwxqJSmbdZ3/0akRf
-# H/yDF5HcFzy6aQnbJi5qDZrFEUAZFsACYNGWaYXNDMzdb57qY5GPHvgWH3fIzUzw
-# z0dKI/XbAfcnoTVJOfjeadKBLeYytSCunEBACAJQFe7W8Cle0OSVLs68W+u45DJv
-# Q81x7Z3snCntGEUmelNf5Yuj+Yv7fuAhvEH8nYKEpIfipEM=
+# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCB5uhteNjD0xAYruGUYiJLQ
+# yzJnGkw7NidXITtN5DRFuTANBgkqhkiG9w0BAQEFAASCAYDLCcwoGSm3Iw+GZtxX
+# he4q31/h24EfdYcMnH70Qapps/AtSUQIpclF4sd3T+Zn+ZOUOms/bjjFGpIu3tUh
+# padsZExrW7MJmO12wJTK2HO1LZaRUVcxNWjS//JQZu7frQCUj28Wy4vUonWRM2OS
+# 1v8BjNXQn804UbAjrB0pfcGOa0mrW9gd0qL+NuGC91fOilnq6tSMDA72JqW6I+o2
+# Qu67V9K44CYsgGuqhLbnl5t00zffHTTzYxVUwVFUBCu5OpqkIDZngPkny0X4RV7A
+# 3WoJ5oftjKHBSB/ioqR2RAxuK9I1pvNmO6p89Wn4gmr3mkF7jJaBRilEhG2NQXKX
+# CVTWziYr2dlKel2MtmV3a1zI4AKbBW4lEt0sS3+gwko/zwPavWEv6H9qFcxDTAMK
+# QdS/gjnCUMmPsn7bhI1Ceh5Iyk+qkLjGkcdiRes2pz5LPaFAzqevhkdmQDtF95hE
+# oOcydkdDiGg5o8B3L55LK0GMYQAm/3AAiaKHYYMVwLQDB9I=
 # SIG # End signature block

@@ -4,7 +4,6 @@
   所有脚本通过: Import-Module (Join-Path $PSScriptRoot 'lib\Azur-Tools.psm1') 使用。
   不包含任何写死的用户路径，全部自适应检测。
 #>
-. (Join-Path $PSScriptRoot 'Cache-Files.ps1')
 Set-StrictMode -Off
 $ErrorActionPreference = 'SilentlyContinue'
 
@@ -34,6 +33,7 @@ function Get-AzurClients {
       日服/韩服/台服不属于本项目范围（请用国际版工具）。
       返回 PSCustomObject 数组: Key(CN), Label, InstallDir, ExePath, LauncherPath
     #>
+    if ($global:AzurGuiSelectedClient) { return $global:AzurGuiSelectedClient }
     $clients = New-Object System.Collections.Generic.List[object]
     $seen = @{}
 
@@ -80,14 +80,11 @@ function Get-AzurClients {
     return @()
 }
 
+. (Join-Path $PSScriptRoot 'Azur-Cache.ps1')
+. (Join-Path $PSScriptRoot 'Azur-Process.ps1')
+
 function Get-AzurCachePaths {
-    <# 返回国服写着色器缓存的所有 %TEMP% 路径（manjuu 为主，manju 为旧版/兼容变体） #>
-    $names = @('manjuu', 'manju')
-    $out = New-Object System.Collections.Generic.List[string]
-    foreach ($n in $names) {
-        $out.Add((Join-Path $env:TEMP $n))
-    }
-    return $out.ToArray()
+    Get-AzurGameRoots $false
 }
 
 function Test-IsJunction {
@@ -104,7 +101,9 @@ function Get-JunctionTarget {
 
 function Get-RunningGameProcesses {
     <# 返回正在运行的国服游戏/启动器进程（按进程名 + 路径特征，路径不写死） #>
+    $guiPath = Join-Path (Split-Path (Split-Path $PSScriptRoot)) 'Optimizer.exe'
     Get-Process -ErrorAction SilentlyContinue | Where-Object {
+        if ($_.ProcessName -eq 'Optimizer' -and $_.Path -eq $guiPath) { return $false }
         $_.ProcessName -eq 'AzurPromilia' -or
         ($_.ProcessName -eq 'launcher' -and $_.Path -and $_.Path -match 'AzurPromilia') -or
         ($_.Path -and $_.Path -match 'AzurPromilia')
@@ -112,16 +111,8 @@ function Get-RunningGameProcesses {
 }
 
 function Get-AzurSuggestionTarget {
-    <# 迁移缓存目录的推荐目标：已有联接就用原目标；否则用剩余空间最大的固定盘 #>
-    foreach ($p in (Get-AzurCachePaths)) {
-        if (Test-IsJunction $p) {
-            $t = Get-JunctionTarget $p
-            if ($t) {
-                $parent = Split-Path -Parent $t
-                if ($parent) { return $parent }
-            }
-        }
-    }
+    $existing = Get-AzurExistingBase @(Get-AzurCachePaths)
+    if ($existing) { return $existing }
     $best = Get-CimInstance Win32_LogicalDisk -Filter "DriveType=3" -ErrorAction SilentlyContinue |
             Sort-Object FreeSpace -Descending | Select-Object -First 1
     if ($best) { return (Join-Path $best.DeviceID 'AzurPromilia_Cache') }
@@ -131,107 +122,23 @@ function Get-AzurSuggestionTarget {
 # ---------- 缓存清理（核心逻辑，各脚本共用） ----------
 
 function Invoke-AzurCacheCleanup {
-    <#
-      清理 %TEMP% 下游戏写的着色器缓存。
-      目录是 junction 时只清内容、保留联接（缓存才不会退回系统盘）。
-      返回结果对象数组；-DryRun 只统计不删。
-    #>
     param([switch]$DryRun, [switch]$Force)
-
-    $running = @(Get-RunningGameProcesses)
-    if ($running.Count -gt 0 -and -not $Force -and -not $DryRun) {
-        throw "游戏/启动器仍在运行（$($running[0].ProcessName)），请先完全退出再清理，或加 -Force 强制。"
+    Invoke-AzurCacheLocked {
+        if (!$DryRun -and !$Force -and @(Get-RunningGameProcesses).Count) { throw '请先退出游戏和启动器。' }
+        Invoke-AzurCleanFiles @(Get-AzurCachePaths) ([bool]$DryRun) $true
     }
-
-    $results = New-Object System.Collections.Generic.List[object]
-    $totalBytes = [long]0
-    $totalFiles = 0
-
-    foreach ($p in (Get-AzurCachePaths)) {
-        if (-not (Test-Path -LiteralPath $p)) {
-            $results.Add([pscustomobject]@{ Path = $p; Exists = $false; IsJunction = $false; Files = 0; Bytes = [long]0; Action = '不存在' })
-            continue
-        }
-        $files = @(Get-AzurShaderFiles -Root $p)
-        $bytes = [long](($files | Measure-Object -Property Length -Sum).Sum)
-        $isLink = Test-IsJunction $p
-        $totalFiles += $files.Count
-        $totalBytes += $bytes
-
-        if ($DryRun) {
-            $action = '预览着色器文件'
-        } else {
-            foreach ($f in $files) { Remove-Item -LiteralPath $f.FullName -Force -ErrorAction Stop }
-            $action = if ($isLink) { '已清理着色器（联接保留）' } else { '已清理着色器' }
-        }
-        $results.Add([pscustomobject]@{
-            Path = $p; Exists = $true; IsJunction = $isLink
-            Files = $files.Count; Bytes = $bytes; Action = $action
-        })
-    }
-
-    $results.Add([pscustomobject]@{
-        Path = '(合计)'; Exists = $true; IsJunction = $false
-        Files = $totalFiles; Bytes = $totalBytes; Action = ''
-    })
-    return $results.ToArray()
 }
 
 # ---------- 缓存迁移到其他盘（目录联接方案） ----------
 
 function Invoke-AzurJunctionMigrate {
-    <#
-      把 %TEMP% 下的缓存目录搬到 $TargetDir（幂等）。
-      已有正确联接→跳过；联接丢失/损坏→重新搬家重建；游戏运行中→跳过。
-    #>
     param([string]$TargetDir, [switch]$Force)
-
-    if (-not $TargetDir) { $TargetDir = Get-AzurSuggestionTarget }
-    if (-not $TargetDir) { throw '无法确定迁移目标目录，请用 -TargetDir 指定。' }
-    $TargetDir = [System.IO.Path]::GetFullPath($TargetDir)
-    $tempRoot = [IO.Path]::GetFullPath($env:TEMP).TrimEnd('\') + '\'
-    if (($TargetDir.TrimEnd('\') + '\').StartsWith($tempRoot, [StringComparison]::OrdinalIgnoreCase)) {
-        throw '请选择临时目录以外的迁移目标。'
+    if (!$TargetDir) { $TargetDir = Get-AzurSuggestionTarget }
+    if (!$TargetDir) { throw 'Specify -TargetDir.' }
+    Invoke-AzurCacheLocked {
+        if (!$Force -and @(Get-RunningGameProcesses).Count) { throw '请先退出游戏和启动器。' }
+        Invoke-AzurMoveGameRoots @(Get-AzurCachePaths) $TargetDir
     }
-
-    $running = @(Get-RunningGameProcesses)
-    $results = New-Object System.Collections.Generic.List[object]
-
-    # A destination below another junction can point back into the cache tree.
-    $ancestor = [IO.DirectoryInfo]::new($TargetDir)
-    while ($ancestor) {
-        if ($ancestor.Exists -and ($ancestor.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "迁移目标路径含有联接： $ancestor" }
-        $ancestor = $ancestor.Parent
-    }
-    [IO.Directory]::CreateDirectory($TargetDir) | Out-Null
-
-    foreach ($cachePath in (Get-AzurCachePaths)) {
-        $name = Split-Path -Leaf $cachePath
-        $target = Join-Path $TargetDir $name
-
-        if (Test-IsJunction $cachePath) {
-            $cur = Get-JunctionTarget $cachePath
-            if ($cur -and $cur.TrimEnd('\') -ieq $target.TrimEnd('\')) {
-                $results.Add([pscustomobject]@{ Path = $cachePath; Target = $target; State = '已就绪（联接正常）' })
-                continue
-            }
-        }
-        if ($running.Count -gt 0 -and -not $Force) {
-            $results.Add([pscustomobject]@{ Path = $cachePath; Target = $target; State = '游戏运行中，跳过（退出后再运行一次）' })
-            continue
-        }
-
-        if (Test-IsJunction $cachePath) { throw "请先还原已有联接，再更改迁移目标： $cachePath" }
-        if (Test-IsJunction $target) { throw "迁移目标不能是联接：$target" }
-        $movedMB = Move-AzurCacheToJunction -Source $cachePath -Target $target
-        if (Test-IsJunction $cachePath) {
-            $state = if ($movedMB -gt 0) { "已搬迁 $movedMB MB 并建立联接" } else { '新建联接' }
-        } else {
-            $state = '创建联接失败'
-        }
-        $results.Add([pscustomobject]@{ Path = $cachePath; Target = $target; State = $state })
-    }
-    return $results.ToArray()
 }
 
 # ---------- 电源计划 ----------
@@ -298,8 +205,8 @@ Export-ModuleMember -Function *
 # SIG # Begin signature block
 # MIIHbwYJKoZIhvcNAQcCoIIHYDCCB1wCAQExDzANBglghkgBZQMEAgEFADB5Bgor
 # BgEEAYI3AgEEoGswaTA0BgorBgEEAYI3AgEeMCYCAwEAAAQQH8w7YFlLCE63JNLG
-# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCDvyYPm2xC3AYdE
-# Mf85QYhkTR2Mfjp9jlN1io+8/66HHqCCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
+# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCDPy2S4Xp0zya6n
+# s1r1KosmcW97MoL+2sfwPq05Ql7PuqCCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
 # uEf6P6t3S1+IMA0GCSqGSIb3DQEBCwUAMDkxNzA1BgNVBAMMLkV4cEdpZnRpYSBB
 # enVyIFByb21pbGlhIE9wdGltaXplciBDb2RlIFNpZ25pbmcwHhcNMjYxMTMwMjMz
 # ODEzWhcNMjkxMTMwMjM0ODEzWjA5MTcwNQYDVQQDDC5FeHBHaWZ0aWEgQXp1ciBQ
@@ -326,14 +233,14 @@ Export-ModuleMember -Function *
 # dGlhIEF6dXIgUHJvbWlsaWEgT3B0aW1pemVyIENvZGUgU2lnbmluZwIQJK6WGtDK
 # x7hH+j+rd0tfiDANBglghkgBZQMEAgEFAKCBhDAYBgorBgEEAYI3AgEMMQowCKAC
 # gAChAoAAMBkGCSqGSIb3DQEJAzEMBgorBgEEAYI3AgEEMBwGCisGAQQBgjcCAQsx
-# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCBM9SIMset1FBk3LL2SVS40
-# Qw1p3L1Mmx/qOwIVTjPHxDANBgkqhkiG9w0BAQEFAASCAYC/oxzWTD3caNmRLxKD
-# JadzxXzSo+X0zAIpxYcQ0PhxkIM5+37rYikP4WR4UChha/5gr1NgH4czqUDbr7nA
-# Mj5IKJzyxXIDaUhCjh3ML9c4XzJn7G7nrxYxBlCfUr2gf10DRTN3UkmO3fv5O/RZ
-# O4s9P6uD9ktDhOVY1c7O6tSj8t8m1861c2hD4vyPkH6CeA1Wh+JnQqBXuDX6LR4w
-# I9ci4hbyvnAt+ih7Gqzgn1Mt7pQOYrcj4GGwNdV7s4W/21E3DHXiFV5hMDn+x8rj
-# e5Alf7ysaRMyITCpwthNt0785vRNydyr5+c3bnwc9gEU1euPI0G2v58qWu1a5nHl
-# enKa0WSyXjkncl50pvu1KYcw7l5Vx6PcOJxpwJQ5sKEJm6ZUbO0ckFWkQwWd9iNo
-# qS8QueeDIVDAJuyVzMcteUvShtYCRxsLGiAAx3/IrdnGItPO/SJZf10Etv0U9GAD
-# 3DEKje3d3n2Qq/a60tU5wCSYIrv4gpZOmhgibMxVwSCUZj4=
+# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCA+ZY5NwlpBjDGkNUQKjJ6Z
+# OKa2rJHNazEwt89Ywq1ZDjANBgkqhkiG9w0BAQEFAASCAYDOxJRKzV80WfQky6Hg
+# es3Vdhltr8939Jgdk2OhFMUmk8JAwY6/5QCPaSiWkmeeHZb6avZTAMV2KMH2lGk2
+# 4fqMUXHTTT8BY+THTOJf9ZGr7BHRuH3f+RF6H3YfmuO1ZgcJzdv3R+YId+zGT0Zq
+# XfUzOwc0gzVBmGscrY+458caceDK+unCNSLzSNA3+EtB0RjfbQ/7xpBkDY7lNHQb
+# P0xdC//JxAySLPQVwojP0Zbn/ltyLlLai9GSIMzaEAGWF98g5VmZtvFgfPcI9k6H
+# FgkNIkn3mnESbMxY0MxTf+vv/U8r8fXqHbiQCnMJdBw+NDew3FRXjbXtt5fcnfCH
+# 3cG0f97naiUGwGem1xpA98OnBsrNw6uY1cZDMM9h1+fpJZnngqNmKGB4xy49KTrv
+# +mM3nSKzCBv5G7Whzpt2mpKJcuTEyf/dcaw25ETrTKxBuySCVstf9lTqjZU8Ff29
+# agm/tLpoPrnSrfnlfuHAIr4dZ5FiizJ5Hi+/d89Cpee1xks=
 # SIG # End signature block
