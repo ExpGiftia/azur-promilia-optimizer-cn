@@ -15,7 +15,7 @@ The GUI on this branch is written in C and runs as a standalone Windows applicat
 
 Click the arrow in the upper-right corner of **Activity log** and choose **Export log**. File Explorer opens the folder containing the file. A failed operation also saves a log. When reporting it on GitHub, include your server, the steps you took, and the expected and actual results. Check the log for personal paths before attaching it.
 
-**[GUI beta · v1.2.0-beta.2](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.2.0-beta.2)** · [User guide · v1.2.0-beta.2](docs/GUI-v1.2.0-beta.2.en.md)
+**[GUI beta · v1.2.1-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.2.1-beta.1)** · [User guide · v1.2.1-beta.1](docs/GUI-v1.2.1-beta.1.en.md)
 
 Download the ZIP or 7z for your language, extract the whole archive to a writable folder, and open `Optimizer.exe`. The GUI requires 64-bit Windows.
 

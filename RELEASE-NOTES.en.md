@@ -4,6 +4,10 @@
 
 ## What changed
 
+This build carries forward the previous GUI beta’s features. The executable, diagnostic logs, and download packages now identify the build as `v1.2.1-beta.1`. This release uses the tested dialog, cache, and restore fixes. The newer JP Foxo integration remains on its own branch.
+
+### Features in this build
+
 - Confirmation, update, busy, and error dialogs follow the dashboard theme. Short messages use smaller windows. A log path stays selectable, with a button to open its folder.
 - Both the BAT tools and the GUI clean only `.spcb` files in the active shader cache. Migration works on individual game folders and attempts to roll back on failure. Restore stops if another game shares a legacy publisher junction.
 - Repair now recreates missing junction targets. The elevation helper can validate a manually selected client, and the restore preview checks all three possible logon repair tasks.
@@ -13,4 +17,4 @@
 
 Download the ZIP or 7z for your language, extract the whole archive to a writable folder, and open `Optimizer.exe`. The GUI requires 64-bit Windows.
 
-[User guide · v1.2.0-beta.2](docs/GUI-v1.2.0-beta.2.en.md)
+[User guide · v1.2.1-beta.1](docs/GUI-v1.2.1-beta.1.en.md)
