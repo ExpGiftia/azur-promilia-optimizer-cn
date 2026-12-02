@@ -1,0 +1,41 @@
+name: mirrorchyan_release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (leave empty for the latest release)'
+        default: ''
+        required: false
+        type: string
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  mirrorchyan:
+    if: ${{ github.repository_owner == 'ExpGiftia' && !github.event.release.draft }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rid: azur-promilia-optimizer-cn
+            filename: AzurPromilia-CN-Optimizer-GUI-*-zh-CN.zip
+          - rid: azur-promilia-optimizer-en
+            filename: AzurPromilia-CN-Optimizer-GUI-*-en.zip
+    steps:
+      - uses: MirrorChyan/uploading-action@v1
+        with:
+          filetype: latest-release
+          filename: ${{ matrix.filename }}
+          mirrorchyan_rid: ${{ matrix.rid }}
+          tag: ${{ inputs.tag || github.event.release.tag_name }}
+          os: win
+          arch: x64
+          owner: ExpGiftia
+          repo: azur-promilia-optimizer-cn
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          upload_token: ${{ secrets.MirrorChyanUploadToken }}
