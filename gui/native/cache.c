@@ -259,7 +259,7 @@ static BOOL each_root(BOOL all, RootFn fn, void *ctx) {
     Path temp, p, nexon;
     if (!GetTempPathW(CAP, temp))
         return FALSE;
-    const wchar_t *names[] = {L"manjuu", L"manju", L"YostarJP"};
+    const wchar_t *names[] = {L"manjuu\\AzurPromilia", L"manju\\AzurPromilia", L"YostarJP\\AzurPromiliaJP"};
     for (int i = 0; i < (MAINLAND && !all ? 2 : 3); i++) {
         if (!pathjoin(p, temp, names[i]) || !fn(p, names[i], ctx))
             return FALSE;
@@ -335,9 +335,62 @@ static BOOL can_move(const wchar_t *from, const wchar_t *to, unsigned depth) {
     SetLastError(err);
     return ok && (err == ERROR_NO_MORE_FILES || failure(from, err));
 }
+/* A legacy publisher junction may also serve other games. Detach it only when
+   it contains the expected game alone. Its destination and files are retained. */
+static BOOL exclusive_legacy_root(const wchar_t *target, const wchar_t *game) {
+    Path pattern;
+    if (!pathjoin(pattern, target, L"*"))
+        return FALSE;
+    WIN32_FIND_DATAW d;
+    HANDLE h = FindFirstFileW(pattern, &d);
+    if (h == INVALID_HANDLE_VALUE) {
+        DWORD e = GetLastError();
+        return e == ERROR_FILE_NOT_FOUND || failure(target, e);
+    }
+    BOOL ok = TRUE;
+    do {
+        if (wcscmp(d.cFileName, L".") && wcscmp(d.cFileName, L"..") && _wcsicmp(d.cFileName, game)) {
+            Path sibling;
+            if (pathjoin(sibling, target, d.cFileName))
+                say(L"%s: %s", tr(L"sharedPublisher"), sibling);
+            ok = FALSE;
+            break;
+        }
+    } while (FindNextFileW(h, &d));
+    DWORD e = ok ? GetLastError() : ERROR_DIR_NOT_EMPTY;
+    FindClose(h);
+    return (ok && e == ERROR_NO_MORE_FILES) || failure(target, e);
+}
 static BOOL operate(const wchar_t *root, const wchar_t *name, void *data) {
     Context *ctx = data;
     const Job *j = ctx->job;
+    Path parent;
+    StringCchCopyW(parent, CAP, root);
+    PathRemoveFileSpecW(parent);
+    DWORD pa = GetFileAttributesW(parent);
+    BOOL legacy = wcschr(name, L'\\') && pa != INVALID_FILE_ATTRIBUTES && (pa & FILE_ATTRIBUTE_REPARSE_POINT);
+    if (legacy) {
+        Path actual;
+        if (!junction(parent, actual))
+            return failure(parent, ERROR_REPARSE_TAG_MISMATCH);
+        if (j->action == STATUS) {
+            say(L"%s  →  %s", parent, actual);
+        }
+        if (j->action == RESTORE_ALL || j->action == RESTORE_CACHE) {
+            if (!exclusive_legacy_root(actual, PathFindFileNameW(root)))
+                return FALSE;
+            return change(ctx->log, DROP_LINK, parent, actual);
+        }
+        if (j->action == MOVE || j->action == HEAL || j->action == INSTALL) {
+            Path expected, child, temp;
+            if (!GetTempPathW(CAP, temp) || !pathjoin(expected, j->dest, PathFindFileNameW(parent)) ||
+                _wcsicmp(expected, actual) || rooted(expected, temp) || !physical(expected))
+                return failure(parent, ERROR_ALREADY_ASSIGNED);
+            if (!pathjoin(child, expected, PathFindFileNameW(root)) || !physical(child))
+                return failure(parent, ERROR_BAD_PATHNAME);
+            return mkdir_p(child, ctx->log) && (directory(root) || failure(root, ERROR_PATH_NOT_FOUND));
+        }
+    }
     DWORD a = GetFileAttributesW(root);
     BOOL exists = a != INVALID_FILE_ATTRIBUTES;
     if (!exists && GetLastError() != ERROR_FILE_NOT_FOUND && GetLastError() != ERROR_PATH_NOT_FOUND)
@@ -358,8 +411,11 @@ static BOOL operate(const wchar_t *root, const wchar_t *name, void *data) {
         GetTempPathW(CAP, temp);
         if (!pathjoin(dest, j->dest, name) || !physical(dest) || rooted(dest, temp) || rooted(root, dest))
             return failure(j->dest, ERROR_BAD_PATHNAME);
-        if (link)
-            return !_wcsicmp(dest, target) || failure(root, ERROR_ALREADY_ASSIGNED);
+        if (link) {
+            if (_wcsicmp(dest, target))
+                return failure(root, ERROR_ALREADY_ASSIGNED);
+            return mkdir_p(dest, ctx->log) && (directory(root) || failure(root, ERROR_PATH_NOT_FOUND));
+        }
         if (exists && !can_move(root, dest, 0))
             return FALSE;
         if (!mkdir_p(dest, ctx->log))
@@ -367,7 +423,8 @@ static BOOL operate(const wchar_t *root, const wchar_t *name, void *data) {
         if (exists && (!walk(root, dest, FALSE, FALSE, &ctx->s, 0, NULL, NULL, ctx->log) ||
                        !change(ctx->log, DROP_DIR, root, NULL)))
             return FALSE;
-        return change(ctx->log, MAKE_LINK, root, dest);
+        return mkdir_p(parent, ctx->log) && change(ctx->log, MAKE_LINK, root, dest) &&
+               (directory(root) || failure(root, ERROR_PATH_NOT_FOUND));
     }
     if (!exists)
         return TRUE;

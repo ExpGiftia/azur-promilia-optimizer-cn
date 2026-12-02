@@ -9,7 +9,7 @@
 typedef struct {
     wchar_t *key, *text[4];
 } Translation;
-static Translation texts[165];
+static Translation texts[192];
 static int ntexts;
 static void resource_text(HINSTANCE h, int id) {
     HRSRC res = FindResourceW(h, MAKEINTRESOURCEW(id), RT_RCDATA);
@@ -499,6 +499,8 @@ static BOOL folder(Path out, const wchar_t *caption) {
     return SUCCEEDED(hr);
 }
 static BOOL needs_client(Action a) { return a == PLAY || a == CLEAN_PLAY || a == OPTIMIZE || a == FOXO; }
+static BOOL prompt(const wchar_t *heading, const wchar_t *message, const wchar_t *action,
+                   const wchar_t *pathLabel, const wchar_t *path, const wchar_t *folder, BOOL error);
 static void begin_action(Action a) {
     if (busy || (needs_client(a) && selected < 0))
         return;
@@ -532,11 +534,17 @@ static void begin_action(Action a) {
         const wchar_t *hint = a == RESTORE_ALL || a == RESTORE_CACHE ? tr(L"restoreHint")
                               : a == CLEAN || a == CLEAN_PLAY        ? tr(L"cacheHint")
                                                                      : L"";
-        StringCchPrintfW(msg, COUNT(msg), L"%s\n\n%s\n%s\n%s", tr(L"confirm"), tr(actionKey[a]),
-                         needs_client(a) ? next.client.exe : next.dest, hint);
-        if (next.forceOnce)
+        StringCchCopyW(msg, COUNT(msg), tr(L"confirm"));
+        if (*hint) {
+            StringCchCatW(msg, COUNT(msg), L"\r\n");
+            StringCchCatW(msg, COUNT(msg), hint);
+        }
+        if (next.forceOnce) {
+            StringCchCatW(msg, COUNT(msg), L"\r\n");
             StringCchCatW(msg, COUNT(msg), tr(L"forceOnce"));
-        if (MessageBoxW(mainwin, msg, tr(L"desk"), MB_OKCANCEL | MB_ICONQUESTION | MB_DEFBUTTON2) != IDOK)
+        }
+        const wchar_t *path = needs_client(a) ? next.client.exe : next.dest;
+        if (!prompt(tr(actionKey[a]), msg, tr(L"runAction"), tr(L"location"), path, NULL, FALSE))
             return;
     }
     if (next.forceOnce)
@@ -570,13 +578,88 @@ static void update(BOOL manual) {
     else
         updating = FALSE;
 }
-static int popup(HMENU m, int id) {
-    RECT r;
-    GetWindowRect(btn[id - B_THEME], &r);
-    int choice = TrackPopupMenu(m, TPM_RETURNCMD | TPM_NONOTIFY, r.left, r.bottom, 0, mainwin, NULL);
-    DestroyMenu(m);
-    return choice;
+typedef struct MenuLabel {
+    struct MenuLabel *next;
+    BOOL separator;
+    wchar_t text[1];
+} MenuLabel;
+
+static void style_menu(HMENU menu, HBRUSH brush, MenuLabel **labels) {
+    MENUINFO info = {sizeof(info), MIM_BACKGROUND};
+    info.hbrBack = brush;
+    SetMenuInfo(menu, &info);
+    int count = GetMenuItemCount(menu);
+    for (int i = 0; i < count; i++) {
+        MENUITEMINFOW mi = {sizeof(mi)};
+        mi.fMask = MIIM_FTYPE | MIIM_SUBMENU | MIIM_STRING;
+        if (!GetMenuItemInfoW(menu, i, TRUE, &mi))
+            continue;
+        if (mi.hSubMenu)
+            style_menu(mi.hSubMenu, brush, labels);
+        MenuLabel *item = calloc(1, sizeof(*item) + mi.cch * sizeof(wchar_t));
+        if (!item)
+            continue;
+        item->separator = (mi.fType & MFT_SEPARATOR) != 0;
+        mi.dwTypeData = item->text;
+        mi.cch++;
+        if (!GetMenuItemInfoW(menu, i, TRUE, &mi)) {
+            free(item);
+            continue;
+        }
+        mi.fMask = MIIM_FTYPE | MIIM_DATA;
+        mi.fType |= MFT_OWNERDRAW;
+        mi.dwItemData = (ULONG_PTR)item;
+        if (!SetMenuItemInfoW(menu, i, TRUE, &mi)) {
+            free(item);
+            continue;
+        }
+        item->next = *labels;
+        *labels = item;
+    }
 }
+static int track_menu(HMENU menu, HWND owner, HWND button) {
+    MenuLabel *labels = NULL;
+    HBRUSH brush = CreateSolidBrush(card);
+    style_menu(menu, brush, &labels);
+    RECT r;
+    GetWindowRect(button, &r);
+    int result = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY, r.left, r.bottom, 0, owner, NULL);
+    DestroyMenu(menu);
+    DeleteObject(brush);
+    while (labels) {
+        MenuLabel *next = labels->next;
+        free(labels);
+        labels = next;
+    }
+    return result;
+}
+static void draw_menu_item(DRAWITEMSTRUCT *d) {
+    const MenuLabel *item = (MenuLabel *)d->itemData;
+    RECT r = d->rcItem;
+    BOOL selected = (d->itemState & ODS_SELECTED) != 0;
+    BOOL disabled = (d->itemState & (ODS_DISABLED | ODS_GRAYED)) != 0;
+    fill(d->hDC, r, card, 0);
+    if (item->separator) {
+        r.left += px(8);
+        r.right -= px(8);
+        r.top = (r.top + r.bottom) / 2;
+        r.bottom = r.top + 1;
+        fill(d->hDC, r, inner, 0);
+        return;
+    }
+    if (selected)
+        fill(d->hDC, r, disabled ? inner : accent, 6);
+    COLORREF ink = disabled ? muted : selected ? RGB(255, 255, 255) : fg;
+    if (d->itemState & ODS_CHECKED) {
+        RECT mark = r;
+        mark.right = mark.left + px(26);
+        label(d->hDC, mark, L"\u2713", font, ink, DT_CENTER);
+    }
+    r.left += px(28);
+    r.right -= px(16);
+    label(d->hDC, r, item->text, font, ink, DT_LEFT);
+}
+static int popup(HMENU m, int id) { return track_menu(m, mainwin, btn[id - B_THEME]); }
 static void add_menu(HMENU m, int n, const wchar_t *s, BOOL check) {
     AppendMenuW(m, MF_STRING | (check ? MF_CHECKED : 0), n, s);
 }
@@ -584,15 +667,14 @@ static void choose_theme(HWND owner, HWND anchor) {
     HMENU m = CreatePopupMenu();
     for (int i = 0; i < COUNT(themeNames); i++)
         add_menu(m, THEME_SYSTEM + i, tr(themeNames[i]), i == theme);
-    RECT r;
-    GetWindowRect(anchor, &r);
-    TrackPopupMenu(m, TPM_LEFTALIGN, r.left, r.bottom, 0, owner, NULL);
-    DestroyMenu(m);
+    int choice = track_menu(m, owner, anchor);
+    if (choice)
+        SendMessageW(owner, WM_COMMAND, choice, 0);
 }
 
 typedef struct {
-    const wchar_t *message, *pathLabel, *path;
-    BOOL report;
+    const wchar_t *title, *message, *action, *pathLabel, *path;
+    BOOL error;
     HFONT heading;
     Path folder;
 } ErrorView;
@@ -616,6 +698,85 @@ static void error_font(HWND w, ErrorView *v) {
         v->heading = heading;
     }
 }
+static RECT measure_text(HDC dc, const wchar_t *text, int width, UINT flags) {
+    RECT r = {0, 0, width, 0};
+    DrawTextW(dc, text, -1, &r, DT_CALCRECT | DT_NOPREFIX | flags);
+    return r;
+}
+static void layout_prompt(HWND w, ErrorView *v) {
+    HWND owner = GetWindow(w, GW_OWNER);
+    RECT anchor, frame, client;
+    GetWindowRect(owner ? owner : w, &anchor);
+    GetWindowRect(w, &frame);
+    GetClientRect(w, &client);
+    MONITORINFO mon = {sizeof(mon)};
+    GetMonitorInfoW(MonitorFromRect(&anchor, MONITOR_DEFAULTTONEAREST), &mon);
+    const int edge = frame.right - frame.left - client.right;
+    const int bar = frame.bottom - frame.top - client.bottom;
+    int dpiHere = GetDpiForWindow(w);
+    int pad = MulDiv(16, dpiHere, 96), gap = MulDiv(8, dpiHere, 96), icon = MulDiv(28, dpiHere, 96);
+    HDC dc = GetDC(w);
+    HFONT normal = (HFONT)SendMessageW(w, WM_GETFONT, 0, 0);
+    HGDIOBJ previous = SelectObject(dc, normal);
+    RECT line = measure_text(dc, L"Ag国", 0, DT_SINGLELINE);
+    const int lineHeight = line.bottom + 2;
+    int btnHeight = max(MulDiv(30, dpiHere, 96), lineHeight + gap);
+    int ids[] = {IDC_ERROR_FOLDER, IDC_ERROR_REPORT, IDCANCEL}, widths[COUNT(ids)] = {0};
+    int footer = 0;
+    for (int i = 0; i < COUNT(ids); ++i) {
+        HWND btn = GetDlgItem(w, ids[i]);
+        if (!(GetWindowLongW(btn, GWL_STYLE) & WS_VISIBLE))
+            continue;
+        wchar_t label[160];
+        GetWindowTextW(btn, label, COUNT(label));
+        widths[i] = max(MulDiv(64, dpiHere, 96), measure_text(dc, label, 0, DT_SINGLELINE).right + pad * 2);
+        footer += widths[i] + (footer ? gap : 0);
+    }
+    int limit = max(1, mon.rcWork.right - mon.rcWork.left - edge - 2 * pad);
+    int natural = measure_text(dc, v->message, 0, 0).right;
+    int width = max(footer, min(natural, MulDiv(420, dpiHere, 96)));
+    if (v->path)
+        width = max(width,
+                    min(measure_text(dc, v->path, 0, DT_SINGLELINE).right + pad, MulDiv(460, dpiHere, 96)));
+    if (v->heading)
+        SelectObject(dc, v->heading);
+    int titleWidth = measure_text(dc, v->title, 0, DT_SINGLELINE).right;
+    width = min(limit, max(width, max(icon + gap + titleWidth, MulDiv(196, dpiHere, 96))));
+    int titleHeight = max(icon, measure_text(dc, v->title, max(1, width - icon - gap), DT_WORDBREAK).bottom);
+    MoveWindow(GetDlgItem(w, IDC_ERROR_MARK), pad, pad, icon, icon, TRUE);
+    MoveWindow(GetDlgItem(w, IDC_ERROR_TITLE), pad + icon + gap, pad, width - icon - gap, titleHeight, TRUE);
+    SelectObject(dc, normal);
+    int bodyHeight =
+        max(lineHeight, measure_text(dc, v->message, width, DT_WORDBREAK | DT_EDITCONTROL).bottom + 2);
+    SelectObject(dc, previous);
+    ReleaseDC(w, dc);
+    int y = pad + titleHeight + gap;
+    MoveWindow(GetDlgItem(w, IDC_ERROR_BODY), pad, y, width, bodyHeight, TRUE);
+    y += bodyHeight + pad;
+    if (v->path) {
+        MoveWindow(GetDlgItem(w, IDC_ERROR_PATH_LABEL), pad, y, width, lineHeight, TRUE);
+        y += lineHeight + gap / 2;
+        MoveWindow(GetDlgItem(w, IDC_ERROR_PATH), pad, y, width, lineHeight + gap, TRUE);
+        y += lineHeight + gap + pad;
+    }
+    int x = pad + width;
+    for (int i = COUNT(ids) - 1; i >= 0; --i) {
+        if (!widths[i])
+            continue;
+        if (x < pad + widths[i]) {
+            y += btnHeight + gap;
+            x = pad + width;
+        }
+        int buttonWidth = min(width, widths[i]);
+        x -= buttonWidth;
+        MoveWindow(GetDlgItem(w, ids[i]), x, y, buttonWidth, btnHeight, TRUE);
+        x -= gap;
+    }
+    int ww = width + 2 * pad + edge, hh = y + btnHeight + pad + bar;
+    int left = max(mon.rcWork.left, min(mon.rcWork.right - ww, (anchor.left + anchor.right - ww) / 2));
+    int top = max(mon.rcWork.top, min(mon.rcWork.bottom - hh, (anchor.top + anchor.bottom - hh) / 2));
+    SetWindowPos(w, NULL, left, top, ww, hh, SWP_NOZORDER | SWP_NOACTIVATE);
+}
 static INT_PTR CALLBACK error_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
     ErrorView *v = (ErrorView *)GetWindowLongPtrW(w, DWLP_USER);
     switch (msg) {
@@ -624,13 +785,15 @@ static INT_PTR CALLBACK error_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         SetWindowLongPtrW(w, DWLP_USER, lp);
         errorWindow = w;
         SetWindowTextW(w, tr(L"desk"));
-        SetDlgItemTextW(w, IDC_ERROR_TITLE, tr(L"failed"));
+        SetDlgItemTextW(w, IDC_ERROR_TITLE, v->title);
         SetDlgItemTextW(w, IDC_ERROR_BODY, v->message);
         SetDlgItemTextW(w, IDC_ERROR_FOLDER, tr(L"openLogs"));
+        if (!v->error)
+            ShowWindow(GetDlgItem(w, IDC_ERROR_FOLDER), SW_HIDE);
         EnableWindow(GetDlgItem(w, IDC_ERROR_FOLDER), *v->folder != 0);
-        SetDlgItemTextW(w, IDC_ERROR_REPORT, tr(L"openIssue"));
-        SetDlgItemTextW(w, IDCANCEL, tr(L"close"));
-        if (!v->report)
+        SetDlgItemTextW(w, IDC_ERROR_REPORT, v->action ? v->action : L"");
+        SetDlgItemTextW(w, IDCANCEL, tr(v->action && !v->error ? L"cancel" : L"close"));
+        if (!v->action)
             ShowWindow(GetDlgItem(w, IDC_ERROR_REPORT), SW_HIDE);
         if (v->path) {
             SetDlgItemTextW(w, IDC_ERROR_PATH_LABEL, v->pathLabel);
@@ -640,22 +803,9 @@ static INT_PTR CALLBACK error_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         } else {
             ShowWindow(GetDlgItem(w, IDC_ERROR_PATH_LABEL), SW_HIDE);
             ShowWindow(GetDlgItem(w, IDC_ERROR_PATH), SW_HIDE);
-            RECT gap = {0, 0, 0, 42};
-            MapDialogRect(w, &gap);
-            const int footer[] = {IDC_ERROR_FOLDER, IDC_ERROR_REPORT, IDCANCEL};
-            for (int i = 0; i < COUNT(footer); i++) {
-                HWND b = GetDlgItem(w, footer[i]);
-                RECT r;
-                GetWindowRect(b, &r);
-                MapWindowPoints(NULL, w, (POINT *)&r, 2);
-                SetWindowPos(b, NULL, r.left, r.top - gap.bottom, 0, 0, SWP_NOSIZE | SWP_NOZORDER);
-            }
-            RECT r;
-            GetWindowRect(w, &r);
-            SetWindowPos(w, NULL, 0, 0, r.right - r.left, r.bottom - r.top - gap.bottom,
-                         SWP_NOMOVE | SWP_NOZORDER);
         }
         error_font(w, v);
+        layout_prompt(w, v);
         error_colors(w);
         SendMessageW(w, DM_SETDEFID, IDCANCEL, 0);
         SetFocus(GetDlgItem(w, IDCANCEL));
@@ -669,6 +819,7 @@ static INT_PTR CALLBACK error_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         return FALSE;
     case WM_APP + 11:
         error_font(w, v);
+        layout_prompt(w, v);
         return TRUE;
     case WM_CTLCOLORDLG:
         return (INT_PTR)bgBrush;
@@ -684,16 +835,20 @@ static INT_PTR CALLBACK error_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         int id = d->CtlID;
         BOOL mark = id == IDC_ERROR_MARK, close = id == IDCANCEL;
         fill(d->hDC, r, bg, 0);
-        COLORREF color = mark ? (dark ? RGB(76, 44, 45) : RGB(255, 224, 222)) : close ? accent : card;
+        COLORREF color = mark && v->error ? (dark ? RGB(76, 44, 45) : RGB(255, 224, 222))
+                         : close || mark  ? accent
+                                          : card;
         if (d->itemState & ODS_SELECTED)
             color = dark ? RGB(65, 67, 82) : RGB(211, 216, 230);
         fill(d->hDC, r, color, 10);
         wchar_t name[120] = L"!";
+        if (mark && !v->error)
+            StringCchCopyW(name, COUNT(name), v->action ? L"?" : L"i");
         if (!mark)
             GetWindowTextW(d->hwndItem, name, COUNT(name));
-        COLORREF ink = mark ? (dark ? RGB(255, 170, 167) : RGB(145, 40, 35))
-                       : close && !(d->itemState & ODS_SELECTED) ? RGB(255, 255, 255)
-                                                                 : fg;
+        COLORREF ink = mark && v->error ? (dark ? RGB(255, 170, 167) : RGB(145, 40, 35))
+                       : (close || mark) && !(d->itemState & ODS_SELECTED) ? RGB(255, 255, 255)
+                                                                           : fg;
         HFONT f = (HFONT)SendMessageW(w, WM_GETFONT, 0, 0);
         label(d->hDC, r, name, mark && v->heading ? v->heading : f, ink, DT_CENTER);
         if (d->itemState & ODS_FOCUS) {
@@ -705,11 +860,15 @@ static INT_PTR CALLBACK error_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_COMMAND:
         switch (LOWORD(wp)) {
         case IDC_ERROR_FOLDER:
-            if (*v->folder && (INT_PTR)ShellExecuteW(w, L"open", v->folder, NULL, NULL, SW_SHOWNORMAL) <= 32)
-                SetDlgItemTextW(w, IDC_ERROR_BODY, tr(L"folderError"));
+            if (*v->folder &&
+                (INT_PTR)ShellExecuteW(w, L"open", v->folder, NULL, NULL, SW_SHOWNORMAL) <= 32) {
+                v->message = tr(L"folderError");
+                SetDlgItemTextW(w, IDC_ERROR_BODY, v->message);
+                layout_prompt(w, v);
+            }
             return TRUE;
         case IDC_ERROR_REPORT:
-            if (v->report)
+            if (v->action)
                 EndDialog(w, IDYES);
             return TRUE;
         case IDOK:
@@ -729,18 +888,23 @@ static INT_PTR CALLBACK error_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
     }
     return FALSE;
 }
-BOOL show_error(const wchar_t *message, const wchar_t *pathLabel, const wchar_t *path,
-                const wchar_t *folderPath, BOOL allowReport) {
+static BOOL prompt(const wchar_t *heading, const wchar_t *message, const wchar_t *action,
+                   const wchar_t *pathLabel, const wchar_t *path, const wchar_t *folder, BOOL error) {
     HWND previous = errorWindow;
-    ErrorView view = {message, pathLabel, path, allowReport};
-    if (folderPath && directory(folderPath))
-        StringCchCopyW(view.folder, CAP, folderPath);
+    ErrorView view = {heading, message, action, pathLabel, path && *path ? path : NULL, error};
+    if (folder && directory(folder))
+        StringCchCopyW(view.folder, CAP, folder);
     INT_PTR result = DialogBoxParamW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(IDD_ERROR),
                                      previous ? previous : mainwin, error_proc, (LPARAM)&view);
     errorWindow = previous;
     if (result == -1)
-        MessageBoxW(previous ? previous : mainwin, message, tr(L"failed"), MB_OK | MB_ICONERROR);
+        append_log(message);
     return result == IDYES;
+}
+BOOL show_error(const wchar_t *message, const wchar_t *pathLabel, const wchar_t *path,
+                const wchar_t *folderPath, BOOL allowReport) {
+    return prompt(tr(L"failed"), message, allowReport ? tr(L"openIssue") : NULL, pathLabel, path, folderPath,
+                  TRUE);
 }
 static void act_menu(int id, const Action *ids, int count) {
     HMENU m = CreatePopupMenu();
@@ -829,7 +993,7 @@ static void command(int id) {
         for (int i = 0; i < 4; i++)
             if (MAINLAND ? (i == 0 || i == 3) : i != 3)
                 add_menu(lang, 10 + i, ls[i], language == i);
-        AppendMenuW(m, MF_POPUP, (UINT_PTR)lang, L"Language");
+        AppendMenuW(m, MF_POPUP, (UINT_PTR)lang, tr(L"language"));
         HMENU times = CreatePopupMenu();
         int vals[] = {1, 5, 15, 30, 60, 120, 240};
         for (int i = 0; i < COUNT(vals); i++) {
@@ -1067,7 +1231,21 @@ static LRESULT CALLBACK proc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_TIMER:
         InvalidateRect(wnd, NULL, FALSE);
         return 0;
+    case WM_MEASUREITEM: {
+        MEASUREITEMSTRUCT *m = (MEASUREITEMSTRUCT *)lp;
+        if (m->CtlType != ODT_MENU || !m->itemData)
+            break;
+        const MenuLabel *item = (MenuLabel *)m->itemData;
+        m->itemWidth = px(text_width(item->text) + 48);
+        m->itemHeight = px(item->separator ? 7 : 30);
+        return TRUE;
+    }
     case WM_DRAWITEM:
+        if (((DRAWITEMSTRUCT *)lp)->CtlType == ODT_MENU) {
+            if (((DRAWITEMSTRUCT *)lp)->itemData)
+                draw_menu_item((DRAWITEMSTRUCT *)lp);
+            return TRUE;
+        }
         draw_button((DRAWITEMSTRUCT *)lp);
         return TRUE;
     case WM_PRINTCLIENT:
@@ -1135,15 +1313,17 @@ static LRESULT CALLBACK proc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_VERSION:
         updating = FALSE;
-        if (wp && MessageBoxW(wnd, tr(L"new"), tr(L"update"), MB_YESNO) == IDYES)
-            ShellExecuteW(wnd, L"open",
-                          MAINLAND ? L"https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/latest"
-                                   : L"https://github.com/ExpGiftia/azur-promilia-optimizer/releases/latest",
-                          NULL, NULL, SW_SHOWNORMAL);
+        if (wp && prompt(tr(L"update"), tr(L"new"), tr(L"viewRelease"), NULL, NULL, NULL, FALSE)) {
+            const wchar_t *url = MAINLAND
+                ? L"https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/latest"
+                : L"https://github.com/ExpGiftia/azur-promilia-optimizer/releases/latest";
+            if ((INT_PTR)ShellExecuteW(wnd, L"open", url, NULL, NULL, SW_SHOWNORMAL) <= 32)
+                show_error(tr(L"browserError"), L"GitHub", url, NULL, FALSE);
+        }
         return 0;
     case WM_CLOSE:
         if (busy) {
-            MessageBoxW(wnd, tr(L"busy"), tr(L"desk"), MB_OK);
+            prompt(tr(L"working"), tr(L"busy"), NULL, NULL, NULL, NULL, FALSE);
             return 0;
         }
         DestroyWindow(wnd);

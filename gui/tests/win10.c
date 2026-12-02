@@ -3,7 +3,7 @@
 /* The harness redirects HKCU and substitutes the power and elevation providers.
    Client processes, NTFS junctions and scheduler registrations use disposable fixtures. */
 static GUID plan;
-static BOOL deny, missingPlans;
+static BOOL deny, missingPlans, hideFixture;
 static Client fixture;
 static DWORD get_plan(HKEY key, GUID **out) {
     *out = LocalAlloc(LPTR, sizeof(GUID));
@@ -44,7 +44,7 @@ static BOOL elevation(SHELLEXECUTEINFOW *p) {
 }
 static BOOL fixture_discover(Clients *clients, BOOL all) {
     clients->items[0] = fixture;
-    clients->count = 1;
+    clients->count = hideFixture ? 0 : 1;
     return TRUE;
 }
 static BOOL fixture_busy(void) { return FALSE; }
@@ -107,6 +107,39 @@ static DWORD capture(void) {
                ? MAXDWORD
                : x;
 }
+typedef struct {
+    BOOL exists, refuse;
+} FakePolicy;
+static HRESULT policy_read(void *ctx, const wchar_t *path, BOOL *found) {
+    *found = ((FakePolicy *)ctx)->exists;
+    return S_OK;
+}
+static HRESULT policy_write(void *ctx, const wchar_t *path, BOOL remove) {
+    FakePolicy *p = ctx;
+    if (p->refuse)
+        return E_ACCESSDENIED;
+    p->exists = !remove;
+    return S_OK;
+}
+static int check_ownership(void) {
+    HKEY ledger;
+    TEST(!RegCreateKeyW(HKEY_CURRENT_USER, L"FixtureOwnership", &ledger));
+    FakePolicy f = {TRUE, FALSE};
+    const wchar_t *p = L"Fixture";
+    TEST(SUCCEEDED(owned_exclusion(ledger, 1, FALSE, p, &f, policy_read, policy_write)));
+    TEST(SUCCEEDED(owned_exclusion(ledger, 1, TRUE, p, &f, policy_read, policy_write)) && f.exists);
+    f.exists = FALSE;
+    TEST(SUCCEEDED(owned_exclusion(ledger, 1, FALSE, p, &f, policy_read, policy_write)) && f.exists);
+    TEST(SUCCEEDED(owned_exclusion(ledger, 2, FALSE, p, &f, policy_read, policy_write)));
+    TEST(SUCCEEDED(owned_exclusion(ledger, 1, TRUE, p, &f, policy_read, policy_write)) && f.exists);
+    f.refuse = TRUE;
+    TEST(FAILED(owned_exclusion(ledger, 2, TRUE, p, &f, policy_read, policy_write)) && f.exists);
+    f.refuse = FALSE;
+    TEST(SUCCEEDED(owned_exclusion(ledger, 2, TRUE, p, &f, policy_read, policy_write)) && !f.exists);
+    RegCloseKey(ledger);
+    wprintf(L"PASS exclusion ownership, shared restore, denied restore and retry (mock provider)\n");
+    return 0;
+}
 static int exercise(const wchar_t *root) {
     Job j = {0};
     j.all = TRUE;
@@ -132,6 +165,7 @@ static int exercise(const wchar_t *root) {
         StringCchPrintfW(taskIds[i], 96, L"Optimizer-Isolated-%08lX-%d", id.Data1, i);
         tasknames[i] = taskIds[i];
     }
+    TEST(!check_ownership());
     plan = balanced;
     TEST(create_client(root, L"CN", FALSE));
     j.client = fixture;
@@ -201,6 +235,16 @@ static int exercise(const wchar_t *root) {
     TEST(execute_job(&j) && process_id(fixture.exe) && process_id(fixture.launcher));
     j.action = OPTIMIZE;
     TEST(execute_job(&j) && process_id(fixture.launcher));
+    hideFixture = TRUE;
+    wchar_t pid[20], level[20];
+    StringCchPrintfW(pid, COUNT(pid), L"%lu", process_id(fixture.exe));
+    StringCchPrintfW(level, COUNT(level), L"%lu", (DWORD)NORMAL_PRIORITY_CLASS);
+    wchar_t *manual[] = {L"test", L"--adjust", pid, L"0", level, fixture.exe, fixture.key, fixture.root};
+    TEST(!worker_entry(COUNT(manual), manual));
+    manual[5] = fixture.launcher;
+    TEST(worker_entry(COUNT(manual), manual) != 0);
+    hideFixture = FALSE;
+    wprintf(L"PASS manual client selection and mismatched executable refusal\n");
     if (MAINLAND) {
         Path fox, bin, entry, exe, src, pythonw;
         pathjoin(fox, root, L"Foxo");
@@ -240,7 +284,7 @@ static int exercise(const wchar_t *root) {
         StringCchPrintfW(query, COUNT(query), L"/query /tn \"%s\"", tasknames[MAINLAND ? 1 : 2]);
         BOOL taskBack = run_system(L"schtasks.exe", query, NULL);
         Path link;
-        pathjoin(link, tmp, L"manjuu");
+        pathjoin(link, tmp, L"manjuu\\AzurPromilia");
         BOOL linkBack = (GetFileAttributesW(link) & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
         TEST(DeleteFileW(state) && MoveFileW(original, state));
         if (!taskBack || !linkBack || !failed) {

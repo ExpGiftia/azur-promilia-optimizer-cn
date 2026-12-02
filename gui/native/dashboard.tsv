@@ -67,3 +67,9 @@ folderError	File Explorer could not open the folder.	エクスプローラーで
 browserError	Copy the link below and open it in your browser.	下のリンクをコピーしてブラウザーで開いてください。	請複製下方的連結，並以瀏覽器開啟。	请复制下方链接，在浏览器中打开。
 recover	Restoring the previous state	変更前の状態に戻しています	正在還原先前的狀態	正在恢复操作前的状态
 recoverFail	Recovery needs attention. Check the paths and errors in the log.	元の状態に戻せなかった項目があります。ログに記載されたパスとエラーをご確認ください。	部分項目未能還原，請查看記錄中的路徑及錯誤。	部分项目未能还原，请查看日志中的路径和错误。
+runAction	Continue	実行	繼續	继续
+location	Location	対象の場所	位置	位置
+working	In progress	処理中	作業進行中	操作进行中
+viewRelease	View release	リリースを表示	查看發行版本	查看发布页
+sharedPublisher	Other files share this publisher junction. Restore stopped.	同じジャンクションにほかのファイルがあるため、復元を中止しました。	此發行商的目錄聯結包含其他檔案，已停止還原。	此发行商的目录联接包含其他文件，已停止还原。
+language	Language	言語	語言	语言

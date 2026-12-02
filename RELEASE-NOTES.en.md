@@ -4,12 +4,13 @@
 
 ## What changed
 
-- The dashboard now runs in native C. The home screen shows the selected client, shader cache size, free space on the system drive, and game status.
-- Error dialogs follow the main window’s theme. Choose **Open logs folder** to reopen File Explorer, or select and copy the full log path.
-- Cleanup, migration, and combined launch operations now try to undo changes if a later step fails. You can cancel while waiting for the game to start.
+- Confirmation, update, busy, and error dialogs follow the dashboard theme. Short messages use smaller windows. A log path stays selectable, with a button to open its folder.
+- Both the BAT tools and the GUI clean only `.spcb` files in the active shader cache. Migration works on individual game folders and attempts to roll back on failure. Restore stops if another game shares a legacy publisher junction.
+- Repair now recreates missing junction targets. The elevation helper can validate a manually selected client, and the restore preview checks all three possible logon repair tasks.
+- Defender exclusions are tracked by edition. Existing and untracked entries are preserved. An exclusion shared by both editions is removed when the last edition releases it.
 
 ## Quick start
 
 Download the ZIP or 7z for your language, extract the whole archive to a writable folder, and open `Optimizer.exe`. The GUI requires 64-bit Windows.
 
-[User guide · v1.2.0-beta.1](docs/GUI-v1.2.0-beta.1.en.md)
+[User guide · v1.2.0-beta.2](docs/GUI-v1.2.0-beta.2.en.md)

@@ -100,19 +100,10 @@ function Get-AzurClientsAll {
     return @()
 }
 
+. (Join-Path $PSScriptRoot 'Azur-Cache.ps1')
+
 function Get-AzurCachePathsAll {
-    <# 所有服的 %TEMP% 缓存目录（日服 YostarJP；国服/台服 manjuu、manju；韩服 nexon 自动发现） #>
-    $paths = New-Object System.Collections.Generic.List[string]
-    foreach ($n in @('YostarJP', 'manjuu', 'manju')) {
-        $paths.Add((Join-Path $env:TEMP $n))
-    }
-    $nexon = Join-Path $env:TEMP 'nexon'
-    if (Test-Path -LiteralPath $nexon) {
-        Get-ChildItem -LiteralPath $nexon -Directory -ErrorAction SilentlyContinue |
-            Where-Object { $_.Name -match 'AzurPromilia' } |
-            ForEach-Object { $paths.Add($_.FullName) }
-    }
-    return $paths.ToArray()
+    Get-AzurGameRoots $true
 }
 
 function Test-IsJunction {
@@ -138,12 +129,8 @@ function Get-RunningGameProcessesAll {
 }
 
 function Get-AzurSuggestionTarget {
-    foreach ($p in (Get-AzurCachePathsAll)) {
-        if (Test-IsJunction $p) {
-            $t = Get-JunctionTarget $p
-            if ($t) { $parent = Split-Path -Parent $t; if ($parent) { return $parent } }
-        }
-    }
+    $existing = Get-AzurExistingBase @(Get-AzurCachePathsAll)
+    if ($existing) { return $existing }
     $best = Get-CimInstance Win32_LogicalDisk -Filter "DriveType=3" -ErrorAction SilentlyContinue |
             Sort-Object FreeSpace -Descending | Select-Object -First 1
     if ($best) { return (Join-Path $best.DeviceID 'AzurPromilia_Cache') }
@@ -154,96 +141,22 @@ function Get-AzurSuggestionTarget {
 
 function Invoke-AzurCacheCleanupAll {
     param([switch]$DryRun, [switch]$Force)
-    $running = @(Get-RunningGameProcessesAll)
-    if ($running.Count -gt 0 -and -not $Force -and -not $DryRun) {
-        throw "游戏/启动器仍在运行（$($running[0].ProcessName)），请先完全退出再清理，或加 -Force 强制。"
+    Invoke-AzurCacheLocked {
+        if (!$DryRun -and !$Force -and @(Get-RunningGameProcessesAll).Count) { throw '请先退出游戏和启动器。' }
+        Invoke-AzurCleanFiles @(Get-AzurCachePathsAll) ([bool]$DryRun) $true
     }
-    $results = New-Object System.Collections.Generic.List[object]
-    $totalBytes = [long]0
-    $totalFiles = 0
-    foreach ($p in (Get-AzurCachePathsAll)) {
-        if (-not (Test-Path -LiteralPath $p)) {
-            $results.Add([pscustomobject]@{ Path = $p; Exists = $false; IsJunction = $false; Files = 0; Bytes = [long]0; Action = '不存在' })
-            continue
-        }
-        $files = @(Get-ChildItem -LiteralPath $p -File -Recurse -Force -ErrorAction SilentlyContinue)
-        $bytes = [long](($files | Measure-Object -Property Length -Sum).Sum)
-        $isLink = Test-IsJunction $p
-        $totalFiles += $files.Count
-        $totalBytes += $bytes
-        $action = ''
-        if ($DryRun) {
-            $action = if ($isLink) { '预览（保留联接）' } else { '预览（将删除）' }
-        } elseif ($isLink) {
-            Get-ChildItem -LiteralPath $p -Force -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
-            $action = '已清空（联接保留）'
-        } else {
-            Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction SilentlyContinue
-            $action = '已删除'
-        }
-        $results.Add([pscustomobject]@{ Path = $p; Exists = $true; IsJunction = $isLink; Files = $files.Count; Bytes = $bytes; Action = $action })
-    }
-    $results.Add([pscustomobject]@{ Path = '(合计)'; Exists = $true; IsJunction = $false; Files = $totalFiles; Bytes = $totalBytes; Action = '' })
-    return $results.ToArray()
 }
 
 # ---------- 缓存迁移 ----------
 
 function Invoke-AzurJunctionMigrateAll {
     param([string]$TargetDir, [switch]$Force)
-    if (-not $TargetDir) { $TargetDir = Get-AzurSuggestionTarget }
-    if (-not $TargetDir) { throw '无法确定迁移目标目录，请用 -TargetDir 指定。' }
-    $TargetDir = [System.IO.Path]::GetFullPath($TargetDir)
-    $tempRoot = [IO.Path]::GetFullPath($env:TEMP).TrimEnd('\') + '\'
-    if (($TargetDir.TrimEnd('\') + '\').StartsWith($tempRoot, [StringComparison]::OrdinalIgnoreCase)) {
-        throw 'Choose a destination outside TEMP.'
+    if (!$TargetDir) { $TargetDir = Get-AzurSuggestionTarget }
+    if (!$TargetDir) { throw 'Specify -TargetDir.' }
+    Invoke-AzurCacheLocked {
+        if (!$Force -and @(Get-RunningGameProcessesAll).Count) { throw '请先退出游戏和启动器。' }
+        Invoke-AzurMoveGameRoots @(Get-AzurCachePathsAll) $TargetDir
     }
-    $running = @(Get-RunningGameProcessesAll)
-    $results = New-Object System.Collections.Generic.List[object]
-    # A destination below another junction can point back into the cache tree.
-    $ancestor = [IO.DirectoryInfo]::new($TargetDir)
-    while ($ancestor) {
-        if ($ancestor.Exists -and ($ancestor.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "Choose a physical destination: $ancestor" }
-        $ancestor = $ancestor.Parent
-    }
-    [IO.Directory]::CreateDirectory($TargetDir) | Out-Null
-    foreach ($cachePath in (Get-AzurCachePathsAll)) {
-        $rel = $cachePath.Substring($env:TEMP.TrimEnd('\').Length).TrimStart('\')
-        $name = $rel -replace '\\', '-'
-        if (-not $name) { $name = Split-Path -Leaf $cachePath }
-        $target = Join-Path $TargetDir $name
-        if (Test-IsJunction $cachePath) {
-            $cur = Get-JunctionTarget $cachePath
-            if ($cur -and $cur.TrimEnd('\') -ieq $target.TrimEnd('\')) {
-                $results.Add([pscustomobject]@{ Path = $cachePath; Target = $target; State = '已就绪（联接正常）' })
-                continue
-            }
-        }
-        if ($running.Count -gt 0 -and -not $Force) {
-            $results.Add([pscustomobject]@{ Path = $cachePath; Target = $target; State = '游戏运行中，跳过（退出后再运行一次）' })
-            continue
-        }
-        if (Test-IsJunction $cachePath) { throw "Restore the existing junction before changing its destination: $cachePath" }
-        $movedMB = 0
-        if (Test-IsJunction $target) { throw "Destination is a link: $target" }
-        [IO.Directory]::CreateDirectory($target) | Out-Null
-        if (Test-Path -LiteralPath $cachePath) {
-            $files = @(Get-ChildItem -LiteralPath $cachePath -File -Recurse -Force -ErrorAction SilentlyContinue)
-            $movedMB = [math]::Round((($files | Measure-Object Length -Sum).Sum) / 1MB, 1)
-            Get-ChildItem -LiteralPath $cachePath -Force -ErrorAction SilentlyContinue |
-                ForEach-Object {
-                    if (Test-Path -LiteralPath (Join-Path $target $_.Name)) { throw "Destination already contains $($_.Name)" }
-                    Move-Item -LiteralPath $_.FullName -Destination $target -ErrorAction Stop
-                }
-            [IO.Directory]::Delete($cachePath, $false)
-        }
-        New-Item -ItemType Junction -Path $cachePath -Target $target -ErrorAction Stop | Out-Null
-        if (Test-IsJunction $cachePath) {
-            $state = if ($movedMB -gt 0) { "已搬迁 $movedMB MB 并建立联接" } else { '新建联接' }
-        } else { $state = '创建联接失败' }
-        $results.Add([pscustomobject]@{ Path = $cachePath; Target = $target; State = $state })
-    }
-    return $results.ToArray()
 }
 
 # ---------- 电源计划 ----------
@@ -298,8 +211,8 @@ Export-ModuleMember -Function *
 # SIG # Begin signature block
 # MIIHbwYJKoZIhvcNAQcCoIIHYDCCB1wCAQExDzANBglghkgBZQMEAgEFADB5Bgor
 # BgEEAYI3AgEEoGswaTA0BgorBgEEAYI3AgEeMCYCAwEAAAQQH8w7YFlLCE63JNLG
-# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCBlqOeZDV1GDlEV
-# 9VZ5zjGafzTL6X4sQUSYGwcynDRntKCCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
+# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCD/FqNvpLQwOJ2p
+# yRSzL18jd8V6mnMcKG6kJ8OnEQ585qCCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
 # uEf6P6t3S1+IMA0GCSqGSIb3DQEBCwUAMDkxNzA1BgNVBAMMLkV4cEdpZnRpYSBB
 # enVyIFByb21pbGlhIE9wdGltaXplciBDb2RlIFNpZ25pbmcwHhcNMjYxMTMwMjMz
 # ODEzWhcNMjkxMTMwMjM0ODEzWjA5MTcwNQYDVQQDDC5FeHBHaWZ0aWEgQXp1ciBQ
@@ -326,14 +239,14 @@ Export-ModuleMember -Function *
 # dGlhIEF6dXIgUHJvbWlsaWEgT3B0aW1pemVyIENvZGUgU2lnbmluZwIQJK6WGtDK
 # x7hH+j+rd0tfiDANBglghkgBZQMEAgEFAKCBhDAYBgorBgEEAYI3AgEMMQowCKAC
 # gAChAoAAMBkGCSqGSIb3DQEJAzEMBgorBgEEAYI3AgEEMBwGCisGAQQBgjcCAQsx
-# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCCG/yzrIG4SqA7QKWBLTA6q
-# 1R1XoZnQE95LZ7xl6yPMzTANBgkqhkiG9w0BAQEFAASCAYAdBk5kEqJ3lS/wVyL2
-# h69JDFjlX4teO9UAshFpelt8CX+tyacZKsUC+Dgg6bXEFZZpHQdkcpIyWgcvT/C2
-# Sts77jD0uAV046j++EbW42RSlBVaTLgqCXgGoNwDxz+Wa19QTnveXsoATIqEYsIt
-# w3sSVdDaTHod/vNTwk/HyfMdVYQihim/ZcWNU8V9SRTE7Lrc9yMb7/gBapdQa3c8
-# aYozNTtuTQlMPKQMz/VHsQi0klV9UObVq6y11UBvjMAKiMQ0nb8nlb0sPPgTVRqU
-# zQs9kch4M99YTXrvRPlmPeewfeuhzl8CNzfvH+1z/JvL4tFxLuON2oRATAoFhnFs
-# THY525ZpmErZUx2sqtqB057PamDXOZgEqLBhKhgJCACt/Bdy5cCbYRyRhEYTq8lc
-# DzwCaZyoyRxzbrZ+mvT0aLNf/bw19Dv1sT8xvFJRisYmfv1iHg6m7VhKnBpOTI2N
-# V573duTA7w+gPZ/SKW3YEVR9grybzSb/Ra3TAInLlZnMzLc=
+# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCA9PGnNL8iaSMxixg4hS1Yp
+# K+nzZXSSFrp0WslIQj5X3jANBgkqhkiG9w0BAQEFAASCAYAfB+jbivWDvG+uEn88
+# VaZpesD2B0nzC5MO1Lg2bjQA4DqtMr12U7LXDDdc/74Xo2o/fE+muwdmbyUcHsH4
+# cE8e7rHjJiDGlOOtTWqYBi+Sw8ZtDsZ91Id9N8QDf7ZQ6wk4Px8pvacpHcjGW9TS
+# 3JwFdJN+ZbzyHd+UpzKSnjl0nslT6ektYELhry0rigA5dDwkTKTHjCAp3t7pFN5U
+# OOwnnIGOxGuD9zloBralS+K7S2Bd+26c+YOE74WBhWx+A3kcCRaBqLgyWF1ddsP/
+# vqcj2E1uX+j44DOybPQTsO6LW1hLPiwHiduL8tzCiJ0c7Pmb5b4e5q8pK/zFh2NX
+# QJJZeBmnzoGm9BxowpAwmmEu6ExFnmT5LCr/FNIZcTc5u4XX8tN/NslWnooy9XP5
+# scf4lj7JdV58q13ic2/61dd4odk/tYJS/D9PjG4REIuidRGvplIkGOllJXuxVjBZ
+# 2mP7X8opRttlKYEM96FXQmahqDCSpkD/OYEkbHn8aeCGoOU=
 # SIG # End signature block

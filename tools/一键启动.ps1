@@ -97,7 +97,7 @@ if ($DetectOnly) {
     foreach ($p in (Get-AzurCachePaths)) {
         if (-not (Test-Path -LiteralPath $p)) { Write-Host ("  [不存在] {0}" -f $p) -ForegroundColor DarkGray; continue }
         $isLink = Test-IsJunction $p
-        $files = @(Get-ChildItem -LiteralPath $p -File -Recurse -Force -ErrorAction SilentlyContinue)
+        $files = @(Get-AzurShaderFiles $p)
         $mb = [math]::Round((($files | Measure-Object Length -Sum).Sum) / 1MB, 1)
         if ($isLink) {
             $t = Get-JunctionTarget $p
@@ -345,8 +345,8 @@ while ($true) {
 # SIG # Begin signature block
 # MIIHbwYJKoZIhvcNAQcCoIIHYDCCB1wCAQExDzANBglghkgBZQMEAgEFADB5Bgor
 # BgEEAYI3AgEEoGswaTA0BgorBgEEAYI3AgEeMCYCAwEAAAQQH8w7YFlLCE63JNLG
-# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCClLsXMZqOGM8kd
-# mfgrFUwvL+anaajMRGkhTKIHBL2hYaCCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
+# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCA46h/Fdxds2Gz4
+# aaE5Y78wdgPP6/zEKkHGTDaFdsw6caCCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
 # uEf6P6t3S1+IMA0GCSqGSIb3DQEBCwUAMDkxNzA1BgNVBAMMLkV4cEdpZnRpYSBB
 # enVyIFByb21pbGlhIE9wdGltaXplciBDb2RlIFNpZ25pbmcwHhcNMjYxMTMwMjMz
 # ODEzWhcNMjkxMTMwMjM0ODEzWjA5MTcwNQYDVQQDDC5FeHBHaWZ0aWEgQXp1ciBQ
@@ -373,14 +373,14 @@ while ($true) {
 # dGlhIEF6dXIgUHJvbWlsaWEgT3B0aW1pemVyIENvZGUgU2lnbmluZwIQJK6WGtDK
 # x7hH+j+rd0tfiDANBglghkgBZQMEAgEFAKCBhDAYBgorBgEEAYI3AgEMMQowCKAC
 # gAChAoAAMBkGCSqGSIb3DQEJAzEMBgorBgEEAYI3AgEEMBwGCisGAQQBgjcCAQsx
-# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCBKoxzMac8OSwgEqUIo+NMe
-# RzoAzXug2gLynw39nZH7UTANBgkqhkiG9w0BAQEFAASCAYA7UPGD3vFTHtuP2Txe
-# KnlowrNNUxXt94qQH6VFLWRYujwtAiYJRu2gm1uu+31zq+MXshcKR0KLj3mrDBe7
-# 2QwlakYf5gmD1aalMePTyodz2HZMjtPOl8dMrVRyPnYrOHf5NZdCK6cy5CO+nbHT
-# NcTVzch6YcqsDY46EvFTfKIQ8v6e2nKMc7dir5fzXUbEDNhdseXl+WgbapNMAoU+
-# n5W3xQqxH6I46ml8xOtEYNqA8R7CmddWybGbyvJYEdl71qgS2vyf4r4okSAzYW6B
-# HhZCby0ECiTInwq0qua036o9JtkB4vP03geKjQTxhZlS6xSFfETemZ5RmdHyxT2y
-# Q5PYezSxWGm7w2fI1siApVhqIhDJ1vsjiNvM0SyKQlFXNGK3JPFjc4m8p0cbYfdF
-# LBKkSbmxaS/9OmbP7pv1bM/ejNQUKGcPamf3fyLkucoDGmsJBz2ow9Olx0GMfrex
-# OFrrXtuem6Jtm6ZKwO54lH4qt3DdCdvsKIpHgmnKQDJTMIo=
+# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCAnB5C888JYc4D+n8xF8+Ti
+# 9XjqNP8AJC8MEdQ2tz+/sDANBgkqhkiG9w0BAQEFAASCAYDBi63mVZEI94dJPuLF
+# dlmUTTtM7W3UQvkfR639GV3PecJbidg1Hlq+ySb/JO2bbsr2H9F9x0NfIOpeFXMO
+# oLJ7kMshkTPmkNDz5fZAdBLzJlrN45oGeQoLwHcCKN+L7sUbCk21KYipdTnjENO7
+# 2rualhvsQ7USjM5Jy2X0b8taRoJTBrm8/w7N3Q+EspTBO98UHN60YMJOCV4ljnhB
+# kOd1wi09vnYX69xA7jk2TGR+4toiw+C8Tqq+zY7HoscFTqr35GVsz3Ab8ZpR9h7u
+# XSKdVqvWkjLTxNWLhN2bTClvd9oPqqpQXa6TCDDq2gc3iqHpWO5zkCydCsWBl7t2
+# wK4WTGtOjnbVd9in+sK+HeOYBuV8SW5/64CPDQR/uCRJHXPBqiEFxmtwpZWkF1EF
+# 8Ylh90Z1ZeaHFivkmsqI3NYBZcZUPwUoxqOaWVzHGpSDvifwQRn8y5rNn8X2BjgD
+# zX7V7A0gV/e+yas3CYlljveRWnX9zlV4SuKfLEoC8NpyKwY=
 # SIG # End signature block

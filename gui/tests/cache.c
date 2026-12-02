@@ -38,6 +38,9 @@ int wmain(int argc, wchar_t **args) {
     CHECK(!_wcsicmp(tmp, verify));
     CHECK(sample(tmp, L"manjuu\\AzurPromilia\\ShaderProgramCodeCache"));
     CHECK(sample(tmp, L"manjuu\\AzurPromilia\\ShaderProgramCodeCache.ram-backup"));
+    Path sibling;
+    CHECK(sample(tmp, L"manjuu\\OtherGame\\ShaderProgramCodeCache"));
+    pathjoin(sibling, tmp, L"manjuu\\OtherGame\\ShaderProgramCodeCache\\test.spcb");
     pathjoin(shader, tmp, L"manjuu\\AzurPromilia\\ShaderProgramCodeCache\\test.spcb");
     pathjoin(backup, tmp, L"manjuu\\AzurPromilia\\ShaderProgramCodeCache.ram-backup\\test.spcb");
     Stats s = {0};
@@ -51,10 +54,15 @@ int wmain(int argc, wchar_t **args) {
     CHECK(cache_action(&j));
     pathjoin(real, j.dest, L"manjuu\\AzurPromilia\\ShaderProgramCodeCache\\test.spcb");
     CHECK(file(shader) && file(real));
+    Path emptyDest;
+    pathjoin(emptyDest, j.dest, L"manju\\AzurPromilia");
+    CHECK(RemoveDirectoryW(emptyDest));
+    j.action = HEAL;
+    CHECK(cache_action(&j) && directory(emptyDest) && file(sibling));
     j.action = CLEAN;
-    CHECK(cache_action(&j) && !file(shader) && !file(real) && file(backup));
+    CHECK(cache_action(&j) && !file(shader) && !file(real) && file(backup) && file(sibling));
     Path root;
-    pathjoin(root, tmp, L"manjuu");
+    pathjoin(root, tmp, L"manjuu\\AzurPromilia");
     CHECK(GetFileAttributesW(root) & FILE_ATTRIBUTE_REPARSE_POINT);
     j.action = RESTORE_CACHE;
     CHECK(cache_action(&j) && !directory(root));

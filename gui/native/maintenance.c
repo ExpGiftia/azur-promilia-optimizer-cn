@@ -162,6 +162,175 @@ static void add_path(Path *dirs, LONG *n, const wchar_t *path) {
             return;
     StringCchCopyW(dirs[(*n)++], CAP, path);
 }
+
+/* Read the provider before each change. A pre-existing exclusion has no owner entry. */
+typedef HRESULT (*QueryExclusion)(void *, const wchar_t *, BOOL *);
+typedef HRESULT (*ChangeExclusion)(void *, const wchar_t *, BOOL);
+static HRESULT query_exclusion(void *ctx, const wchar_t *path, BOOL *present) {
+    IWbemServices *svc = ctx;
+    IEnumWbemClassObject *rows = NULL;
+    IWbemClassObject *row = NULL;
+    BSTR lang = SysAllocString(L"WQL"),
+         query = SysAllocString(L"SELECT ExclusionPath FROM MSFT_MpPreference");
+    HRESULT hr = IWbemServices_ExecQuery(svc, lang, query, WBEM_FLAG_FORWARD_ONLY, NULL, &rows);
+    SysFreeString(lang);
+    SysFreeString(query);
+    ULONG count = 0;
+    if (SUCCEEDED(hr))
+        hr = IEnumWbemClassObject_Next(rows, 15000, 1, &row, &count);
+    if (SUCCEEDED(hr) && count != 1)
+        hr = E_FAIL;
+    VARIANT val;
+    VariantInit(&val);
+    if (SUCCEEDED(hr))
+        hr = IWbemClassObject_Get(row, L"ExclusionPath", 0, &val, NULL, NULL);
+    *present = FALSE;
+    if (SUCCEEDED(hr) && V_VT(&val) != VT_NULL && V_VT(&val) != VT_EMPTY) {
+        if (V_VT(&val) != (VT_ARRAY | VT_BSTR))
+            hr = E_UNEXPECTED;
+        LONG first = 0, last = -1;
+        if (SUCCEEDED(hr))
+            hr = SafeArrayGetLBound(V_ARRAY(&val), 1, &first);
+        if (SUCCEEDED(hr))
+            hr = SafeArrayGetUBound(V_ARRAY(&val), 1, &last);
+        for (LONG i = first; SUCCEEDED(hr) && i <= last; ++i) {
+            BSTR item = NULL;
+            hr = SafeArrayGetElement(V_ARRAY(&val), &i, &item);
+            if (SUCCEEDED(hr) && item) {
+                if (!_wcsnicmp(item, L"N/A", 3))
+                    hr = E_ACCESSDENIED;
+                if (!_wcsicmp(item, path))
+                    *present = TRUE;
+            }
+            SysFreeString(item);
+        }
+    }
+    VariantClear(&val);
+    RELEASE(row);
+    RELEASE(rows);
+    return hr;
+}
+static HRESULT change_exclusion(void *ctx, const wchar_t *path, BOOL remove) {
+    IWbemServices *svc = ctx;
+    IWbemClassObject *cls = NULL, *sig = NULL, *in = NULL, *out = NULL;
+    BSTR className = SysAllocString(L"MSFT_MpPreference"),
+         method = SysAllocString(remove ? L"Remove" : L"Add");
+    HRESULT hr = S_OK;
+    if (SUCCEEDED(hr))
+        hr = IWbemServices_GetObject(svc, className, 0, NULL, &cls, NULL);
+    if (SUCCEEDED(hr))
+        hr = IWbemClassObject_GetMethod(cls, method, 0, &sig, NULL);
+    if (SUCCEEDED(hr))
+        hr = IWbemClassObject_SpawnInstance(sig, 0, &in);
+    VARIANT paths;
+    VariantInit(&paths);
+    V_VT(&paths) = VT_ARRAY | VT_BSTR;
+    V_ARRAY(&paths) = SafeArrayCreateVector(VT_BSTR, 0, 1);
+    if (!V_ARRAY(&paths))
+        hr = E_OUTOFMEMORY;
+    if (SUCCEEDED(hr)) {
+        LONG i = 0;
+        BSTR p = SysAllocString(path);
+        hr = p ? SafeArrayPutElement(V_ARRAY(&paths), &i, p) : E_OUTOFMEMORY;
+        SysFreeString(p);
+    }
+    if (SUCCEEDED(hr))
+        hr = IWbemClassObject_Put(in, L"ExclusionPath", 0, &paths, 0);
+    if (SUCCEEDED(hr))
+        hr = IWbemServices_ExecMethod(svc, className, method, 0, NULL, in, &out, NULL);
+    VARIANT result;
+    VariantInit(&result);
+    if (SUCCEEDED(hr))
+        hr = IWbemClassObject_Get(out, L"ReturnValue", 0, &result, NULL, NULL);
+    if (SUCCEEDED(hr) && V_I4(&result))
+        hr = HRESULT_FROM_WIN32(V_I4(&result));
+    VariantClear(&result);
+    VariantClear(&paths);
+    RELEASE(out);
+    RELEASE(in);
+    RELEASE(sig);
+    RELEASE(cls);
+    SysFreeString(className);
+    SysFreeString(method);
+    return hr;
+}
+
+static HRESULT owned_exclusion(HKEY ledger, DWORD bit, BOOL remove, const wchar_t *path, void *ctx,
+                               QueryExclusion query, ChangeExclusion change) {
+    DWORD owners = 0, size = sizeof(owners);
+    LSTATUS e = RegGetValueW(ledger, NULL, path, RRF_RT_REG_DWORD, NULL, &owners, &size);
+    if (e != ERROR_SUCCESS && e != ERROR_FILE_NOT_FOUND)
+        return HRESULT_FROM_WIN32(e);
+    if (owners & ~3u)
+        return HRESULT_FROM_WIN32(ERROR_INVALID_DATA);
+    if (remove && !(owners & bit))
+        return S_OK;
+    BOOL present = FALSE;
+    HRESULT hr = query(ctx, path, &present);
+    if (FAILED(hr))
+        return hr;
+    if (!remove && present && !owners)
+        return S_OK;
+    DWORD next = remove ? owners & ~bit : owners | bit;
+    BOOL mutate = remove ? (!next && present) : !present;
+    if (mutate) {
+        hr = change(ctx, path, remove);
+        if (FAILED(hr))
+            return hr;
+        hr = query(ctx, path, &present);
+        if (FAILED(hr) || present == remove) {
+            if (!remove)
+                change(ctx, path, TRUE);
+            return FAILED(hr) ? hr : HRESULT_FROM_WIN32(ERROR_WRITE_FAULT);
+        }
+    }
+    if (next == owners)
+        return S_OK;
+    e = next ? RegSetValueExW(ledger, path, 0, REG_DWORD, (BYTE *)&next, sizeof(next))
+             : RegDeleteValueW(ledger, path);
+    if (e && mutate && !remove)
+        change(ctx, path, TRUE);
+    return HRESULT_FROM_WIN32(e);
+}
+static HRESULT apply_exclusions(IWbemServices *svc, BOOL remove, Path *dirs, LONG n) {
+    HANDLE lock = CreateMutexW(NULL, FALSE, L"Global\\ExpGiftia.Optimizer.DefenderOwnership");
+    if (!lock)
+        return HRESULT_FROM_WIN32(GetLastError());
+    DWORD wait = WaitForSingleObject(lock, 30000);
+    if (wait != WAIT_OBJECT_0 && wait != WAIT_ABANDONED) {
+        HRESULT hr = HRESULT_FROM_WIN32(wait == WAIT_TIMEOUT ? ERROR_BUSY : GetLastError());
+        CloseHandle(lock);
+        return hr;
+    }
+    HKEY ledger = NULL;
+    const wchar_t *key = L"SOFTWARE\\ExpGiftia\\AzurPromiliaOptimizer\\DefenderOwnership";
+    REGSAM access = KEY_QUERY_VALUE | KEY_SET_VALUE | KEY_WOW64_64KEY;
+    LONG e = remove ? RegOpenKeyExW(HKEY_LOCAL_MACHINE, key, 0, access, &ledger)
+                    : RegCreateKeyExW(HKEY_LOCAL_MACHINE, key, 0, NULL, 0, access, NULL, &ledger, NULL);
+    HRESULT hr = (remove && e == ERROR_FILE_NOT_FOUND) ? S_OK : HRESULT_FROM_WIN32(e);
+    DWORD bit = MAINLAND ? 1 : 2;
+    if (ledger && remove) {
+        DWORD count = 0;
+        hr = HRESULT_FROM_WIN32(
+            RegQueryInfoKeyW(ledger, NULL, NULL, NULL, NULL, NULL, NULL, &count, NULL, NULL, NULL, NULL));
+        while (SUCCEEDED(hr) && count) {
+            Path name;
+            DWORD chars = CAP;
+            hr = HRESULT_FROM_WIN32(RegEnumValueW(ledger, --count, name, &chars, NULL, NULL, NULL, NULL));
+            if (SUCCEEDED(hr))
+                hr = owned_exclusion(ledger, bit, TRUE, name, svc, query_exclusion, change_exclusion);
+        }
+    } else if (ledger) {
+        for (LONG i = 0; SUCCEEDED(hr) && i < n; ++i)
+            hr = owned_exclusion(ledger, bit, FALSE, dirs[i], svc, query_exclusion, change_exclusion);
+    }
+    if (ledger)
+        RegCloseKey(ledger);
+    ReleaseMutex(lock);
+    CloseHandle(lock);
+    return hr;
+}
+
 BOOL setup_defender(BOOL remove, BOOL all) {
     Clients *v = calloc(1, sizeof(*v));
     Path *dirs = calloc(160, sizeof(Path));
@@ -194,15 +363,13 @@ BOOL setup_defender(BOOL remove, BOOL all) {
         add_path(dirs, &n, p);
     }
     free(v);
-    if (!n) {
+    if (!remove && !n) {
         free(dirs);
         return failure(L"Defender", ERROR_PATH_NOT_FOUND);
     }
     IWbemLocator *loc = NULL;
     IWbemServices *svc = NULL;
-    IWbemClassObject *cls = NULL, *sig = NULL, *in = NULL, *out = NULL;
-    BSTR ns = SysAllocString(L"ROOT\\Microsoft\\Windows\\Defender"),
-         className = SysAllocString(L"MSFT_MpPreference"), method = SysAllocString(remove ? L"Remove" : L"Add");
+    BSTR ns = SysAllocString(L"ROOT\\Microsoft\\Windows\\Defender");
     HRESULT hr =
         CoCreateInstance(&CLSID_WbemLocator, NULL, CLSCTX_INPROC_SERVER, &IID_IWbemLocator, (void **)&loc);
     if (SUCCEEDED(hr))
@@ -211,46 +378,14 @@ BOOL setup_defender(BOOL remove, BOOL all) {
         hr = CoSetProxyBlanket((IUnknown *)svc, RPC_C_AUTHN_WINNT, RPC_C_AUTHZ_NONE, NULL,
                                RPC_C_AUTHN_LEVEL_PKT_PRIVACY, RPC_C_IMP_LEVEL_IMPERSONATE, NULL, EOAC_NONE);
     if (SUCCEEDED(hr))
-        hr = IWbemServices_GetObject(svc, className, 0, NULL, &cls, NULL);
-    if (SUCCEEDED(hr))
-        hr = IWbemClassObject_GetMethod(cls, method, 0, &sig, NULL);
-    if (SUCCEEDED(hr))
-        hr = IWbemClassObject_SpawnInstance(sig, 0, &in);
-    VARIANT paths;
-    VariantInit(&paths);
-    V_VT(&paths) = VT_ARRAY | VT_BSTR;
-    V_ARRAY(&paths) = SafeArrayCreateVector(VT_BSTR, 0, n);
-    if (!V_ARRAY(&paths))
-        hr = E_OUTOFMEMORY;
-    for (LONG i = 0; i < n && SUCCEEDED(hr); i++) {
-        BSTR p = SysAllocString(dirs[i]);
-        hr = SafeArrayPutElement(V_ARRAY(&paths), &i, p);
-        SysFreeString(p);
-    }
+        hr = apply_exclusions(svc, remove, dirs, n);
     free(dirs);
-    if (SUCCEEDED(hr))
-        hr = IWbemClassObject_Put(in, L"ExclusionPath", 0, &paths, 0);
-    if (SUCCEEDED(hr))
-        hr = IWbemServices_ExecMethod(svc, className, method, 0, NULL, in, &out, NULL);
-    VARIANT result;
-    VariantInit(&result);
-    if (SUCCEEDED(hr))
-        hr = IWbemClassObject_Get(out, L"ReturnValue", 0, &result, NULL, NULL);
-    if (SUCCEEDED(hr) && V_I4(&result))
-        hr = HRESULT_FROM_WIN32(V_I4(&result));
-    VariantClear(&result);
-    VariantClear(&paths);
-    RELEASE(out);
-    RELEASE(in);
-    RELEASE(sig);
-    RELEASE(cls);
     RELEASE(svc);
     RELEASE(loc);
     SysFreeString(ns);
-    SysFreeString(className);
-    SysFreeString(method);
     return SUCCEEDED(hr) || failure(L"Windows Defender", hr);
 }
+
 BOOL execute_job(const Job *j) {
     switch (j->action) {
     case CLEAN:
@@ -276,8 +411,13 @@ BOOL execute_job(const Job *j) {
                     say(L"↳  %s   PID %lu", c->launcher, process_id(c->launcher));
             }
             free(v);
-        } else
+        } else {
             readOnly.all = TRUE;
+            for (int i = 0; i < COUNT(tasknames); i++)
+                if (!task(&readOnly, tasknames[i], NULL, NULL))
+                    return FALSE;
+            return cache_action(&readOnly);
+        }
         return schedule_action(&readOnly) && cache_action(&readOnly);
     }
     case STATUS:

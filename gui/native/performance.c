@@ -157,8 +157,10 @@ static BOOL with_rights(const Client *c, BOOL close, DWORD priority) {
     DWORD e = GetLastError();
     if (e != ERROR_ACCESS_DENIED)
         return failure(path, e);
-    wchar_t args[2500];
-    StringCchPrintfW(args, COUNT(args), L"--adjust %lu %d %d \"%s\"", pid, close, priority, path);
+    wchar_t args[2 * CAP + 160];
+    if (FAILED(StringCchPrintfW(args, COUNT(args), L"--adjust %lu %d %lu \"%s\" %s \"%s\"", pid, close,
+                                priority, path, c->key, c->root)))
+        return failure(path, ERROR_FILENAME_EXCED_RANGE);
     return elevated(args);
 }
 static BOOL launch(const wchar_t *exe, const wchar_t *args, const wchar_t *cwd, BOOL wait) {
@@ -197,7 +199,7 @@ static BOOL foxo(Path root, Path pythonw) {
                   root, TRUE);
 }
 typedef struct {
-    Path exe;
+    Client client;
     DWORD pid, priority;
 } PreviousPriority;
 typedef struct {
@@ -224,7 +226,7 @@ static BOOL remember_priority(BeforeSystem *before, const Client *c, DWORD desir
     if (before->count >= COUNT(before->priorities))
         return failure(c->exe, ERROR_BUFFER_OVERFLOW);
     PreviousPriority *p = &before->priorities[before->count];
-    StringCchCopyW(p->exe, CAP, c->exe);
+    p->client = *c;
     p->pid = pid;
     p->priority = old;
     if (!with_rights(c, FALSE, desired))
@@ -339,11 +341,9 @@ BOOL system_action(const Job *j) {
         BOOL recovered = TRUE;
         while (s->count) {
             PreviousPriority *p = &s->priorities[--s->count];
-            if (process_id(p->exe) != p->pid)
+            if (process_id(p->client.exe) != p->pid)
                 continue;
-            Client c = {0};
-            StringCchCopyW(c.exe, CAP, p->exe);
-            if (!with_rights(&c, FALSE, p->priority))
+            if (!with_rights(&p->client, FALSE, p->priority))
                 recovered = FALSE;
         }
         if (s->touchDvr) {
@@ -412,7 +412,7 @@ int worker_entry(int argc, wchar_t **v) {
             CloseHandle(gate);
         return ok ? 0 : 1;
     }
-    if (argc == 6 && !wcscmp(v[1], L"--adjust")) {
+    if ((argc == 6 || argc == 8) && !wcscmp(v[1], L"--adjust")) {
         DWORD pid = wcstoul(v[2], NULL, 10);
         BOOL close = !wcscmp(v[3], L"1");
         DWORD priority = wcstoul(v[4], NULL, 10);
@@ -423,6 +423,21 @@ int worker_entry(int argc, wchar_t **v) {
         if (!known)
             return 1;
         discover(known, TRUE);
+        if (argc == 8 && known->count < COUNT(known->items) &&
+            ((!wcscmp(v[6], L"CN") && MAINLAND) || !wcscmp(v[6], L"JP") || !wcscmp(v[6], L"KR") ||
+             !wcscmp(v[6], L"TW"))) {
+            Client manual;
+            Path canonical;
+            DWORD len = GetFullPathNameW(v[7], CAP, canonical, NULL);
+            if (len && len < CAP && !_wcsicmp(canonical, v[7]) && client_at(&manual, v[6], canonical)) {
+                /* A manual pick may not elevate a launcher found above its selected install. */
+                const wchar_t *candidate = close ? manual.launcher : manual.exe;
+                size_t n = wcslen(canonical);
+                if (!_wcsnicmp(candidate, canonical, n) &&
+                    (canonical[n - 1] == L'\\' || candidate[n] == L'\\'))
+                    known->items[known->count++] = manual;
+            }
+        }
         BOOL ok = FALSE;
         for (int i = 0; i < known->count; i++) {
             Client *c = &known->items[i];
