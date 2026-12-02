@@ -16,7 +16,7 @@ One-click PowerShell toolkit for the **mainland-CN server** of Azur Promilia (�
 
 The toolkit changes Windows settings and manages the shader cache. It does not inject code or modify game files.
 
-[Stable scripts v1.0.2](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.0.2) · [GUI prerelease v1.2.1-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.2.1-beta.1) · [Stutter monitoring test build v1.2.2-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/tree/v1.2.2-beta.1)
+[Stable scripts v1.1.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.1.0) · [GUI prerelease v1.2.1-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.2.1-beta.1) · [Stutter monitoring test build v1.2.2-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/tree/v1.2.2-beta.1)
 
 <details>
 <summary>All versions, newest version number first</summary>
@@ -27,6 +27,7 @@ The toolkit changes Windows settings and manages the shader cache. It does not i
 | [v1.2.1-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.2.1-beta.1) | GUI prerelease |
 | [v1.2.0-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.2.0-beta.1) | GUI prerelease |
 | [v1.1.1-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/tree/v1.1.1-beta.1) | GUI test tag |
+| [v1.1.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.1.0) | Stable scripts |
 | [v1.1.0-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.1.0-beta.1) | Foxo script prerelease |
 | [v1.0.2](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.0.2) | Stable scripts |
 | [v1.0.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.0.1) | Stable scripts |
@@ -84,10 +85,22 @@ Dual license: the **code** (`.ps1` / `.psm1` / `.bat`) is licensed under [PolyFo
 **Q: How are the scripts signed?**
 The PowerShell scripts and modules carry a self-signed Authenticode signature. Windows does not trust this publisher by default. The release includes the public [AzurPromilia-CodeSigning.cer](AzurPromilia-CodeSigning.cer) certificate and the `SHA256SUMS.txt` checksum manifest covering the BAT launchers and the other package files. See [Verify and trust the self-signed certificate](docs/SIGNING.en.md).
 
+Cleanup targets `.spcb` files in the active shader cache and preserves RAM-cache backups and crash logs.
+
 ## Playing both CN and international servers
 
 Double-click `一键启动-全服.bat` if you play on both CN and international servers. The all-server entry keeps the JP launcher open to prevent the game from exiting with it. If you only play on international servers, see the [international repository](https://github.com/ExpGiftia/azur-promilia-optimizer).
 
-**PS: Foxo screen translation for the Japanese client is experimental.** The all-server entry in the [v1.1.0-beta.1 prerelease](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.1.0-beta.1) offers an option to optimize and launch the Japanese client with Foxo. Install Foxo separately and bind the game window manually. See the [test branch instructions](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/blob/v1.1.0-beta.1/README.en.md).
+### JP screen translation with Foxo
 
-If multiple Japanese client records are detected and the first has no game executable path, the test version may wait for the wrong process name and time out. Translation overlay, click-through, and latency still need testing on a live game screen. Online translation sends recognized text to the selected provider.
+Open `一键启动-全服.bat` as a standard user and select **5**. The optimizer requests UAC for the game optimization step, keeps the JP launcher open and starts Foxo from the original user session. For a regular JP launch, select **3** and choose JP.
+
+Install 64-bit Python 3.12 and download the [Foxo source](https://github.com/miaoyu2233/Foxo#readme) separately. Open PowerShell in the Foxo folder that contains `requirements.txt` and run the following commands.
+
+~~~powershell
+py -3.12 -m venv .venv312
+.\.venv312\Scripts\python.exe -m pip install -r requirements.txt
+[Environment]::SetEnvironmentVariable('AZUR_FOXO_HOME', (Get-Location).Path, 'User')
+~~~
+
+Reopen the BAT launcher after setting the environment variable. Without it, the optimizer looks for `work\Foxo` next to its own directory. In Foxo, choose application-window translation, bind the `AzurPromiliaJP` window, then select Japanese → Simplified Chinese and a translation service. Online providers receive the recognized text.

@@ -16,7 +16,7 @@
 2. **卡顿**：瓶颈**不是显卡**，而是 CPU 单线程 + 内存 + 引擎本身。启动器在后台抢 CPU/内存、DLSS 有 bug、游戏越玩越卡（内存泄漏）。
    - 参考视频：[技术分析：性能问题究竟因何而起？](https://www.bilibili.com/video/BV1xv1Nz9Ewf)、[为什么关掉游戏启动器，游戏能够变流畅？](https://www.bilibili.com/video/BV1js11zXEBd)
 
-[脚本正式版 v1.0.2](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.0.2) · [GUI 预发布版 v1.2.1-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.2.1-beta.1) · [卡顿监控测试版 v1.2.2-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/tree/v1.2.2-beta.1)
+[脚本正式版 v1.1.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.1.0) · [GUI 预发布版 v1.2.1-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.2.1-beta.1) · [卡顿监控测试版 v1.2.2-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/tree/v1.2.2-beta.1)
 
 <details>
 <summary>查看全部版本（按版本号从高到低）</summary>
@@ -27,6 +27,7 @@
 | [v1.2.1-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.2.1-beta.1) | GUI 预发布版 |
 | [v1.2.0-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.2.0-beta.1) | GUI 预发布版 |
 | [v1.1.1-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/tree/v1.1.1-beta.1) | GUI 测试标签 |
+| [v1.1.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.1.0) | 脚本正式版 |
 | [v1.1.0-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.1.0-beta.1) | Foxo 脚本预发布版 |
 | [v1.0.2](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.0.2) | 脚本正式版 |
 | [v1.0.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.0.1) | 脚本正式版 |
@@ -120,7 +121,7 @@ docs/
 .\一键启动.bat 清理缓存 -DryRun  # 预览
 ```
 
-它会**自动检测**：缓存目录（`%TEMP%\manjuu` / `%TEMP%\manju`）、游戏/启动器是否在运行、以及已安装客户端位置（注册表 + 磁盘扫描，仅供显示）。**没有任何写死的路径。** 删除缓存是安全的：游戏会重新生成，不影响账号和存档。若缓存已迁移到别的盘（是目录联接），清理只清空内容、**保留联接**。
+它会**自动检测**：缓存目录（`%TEMP%\manjuu` / `%TEMP%\manju`）、游戏/启动器是否在运行、以及已安装客户端位置（注册表 + 磁盘扫描，仅供显示）。**没有任何写死的路径。** 删除缓存是安全的：游戏会重新生成，不影响账号和存档。若缓存已迁移到别的盘（是目录联接），清理只移除当前着色器目录中的 `.spcb` 文件，**保留联接和 RAM 缓存备份**。
 
 ## 各脚本一览
 
@@ -200,6 +201,16 @@ PowerShell 脚本和模块带有自签名 Authenticode 签名。Windows 默认�
 
 同时游玩国服和国际服时，可双击 `一键启动-全服.bat`。全服入口会保留日服启动器，以免游戏一同退出。只玩国际服的玩家请访问[国际服仓库](https://github.com/ExpGiftia/azur-promilia-optimizer)。
 
-**PS：日服 Foxo 屏幕翻译正在测试。** [v1.1.0-beta.1 预发布版](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.1.0-beta.1)的全服入口提供独立选项，可在启动日服并优化后尝试启动 Foxo。Foxo 需要单独安装，启动后还需手动绑定游戏窗口，安装与配置步骤见[测试分支说明](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/blob/v1.1.0-beta.1/README.md)。
+### 日服 Foxo 屏幕翻译
 
-当前测试版在检测到多条日服记录、且第一条缺少游戏程序路径时，可能等待错误的进程名并超时。真实游戏画面中的中文覆盖、点击穿透和延迟仍待实测。使用联网翻译时，识别出的文字会发送给所选服务。
+以普通用户身份双击 `一键启动-全服.bat`，输入 **5**。优化步骤会单独请求 UAC。检测到日服游戏后会保留启动器，并从原来的普通用户窗口启动 Foxo。只想正常启动日服时选 **3**，再选 JP。
+
+先安装 64 位 Python 3.12，并单独下载 [Foxo 源码](https://github.com/miaoyu2233/Foxo#readme)。在含有 `requirements.txt` 的 Foxo 根目录打开 PowerShell，执行以下命令。
+
+~~~powershell
+py -3.12 -m venv .venv312
+.\.venv312\Scripts\python.exe -m pip install -r requirements.txt
+[Environment]::SetEnvironmentVariable('AZUR_FOXO_HOME', (Get-Location).Path, 'User')
+~~~
+
+设置后重新打开 BAT。没有设置环境变量时，工具会查找优化器目录同级的 `work\Foxo`。在 Foxo 里选择「应用窗口翻译」，绑定 `AzurPromiliaJP` 窗口，设置日语转简体中文并选择翻译服务。使用联网翻译时，识别出的文字会发送给所选服务。
