@@ -40,6 +40,7 @@ function Get-AzurClientsAll {
       检测已安装的所有《蓝色星原：旅谣》客户端：国服(CN) + 国际服(JP/KR/TW)。
       返回: Key(CN/JP/KR/TW), Label, InstallDir, ExePath, LauncherPath
     #>
+    if ($global:AzurGuiSelectedClient) { return $global:AzurGuiSelectedClient }
     $clients = New-Object System.Collections.Generic.List[object]
     $seen = @{}
     $cnInstallDirs = @()
@@ -122,16 +123,14 @@ function Test-IsJunction {
 
 function Get-JunctionTarget {
     param([string]$Path)
-    $out = & fsutil reparsepoint query $Path 2>$null
-    $line = $out | Where-Object { $_ -match '\\\?\?\\' } | Select-Object -First 1
-    if (-not $line) { return $null }
-    $m = [regex]::Match($line, '\\\?\?\\(.+)$')
-    if ($m.Success) { return $m.Groups[1].Value.Trim() }
-    return $null
+    $item = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
+    if ($item -and $item.LinkType -eq 'Junction') { return @($item.Target)[0] }
 }
 
 function Get-RunningGameProcessesAll {
+    $guiPath = Join-Path (Split-Path (Split-Path $PSScriptRoot)) 'Optimizer.exe'
     Get-Process -ErrorAction SilentlyContinue | Where-Object {
+        if ($_.ProcessName -eq 'Optimizer' -and $_.Path -eq $guiPath) { return $false }
         $_.ProcessName -match 'AzurPromilia|AZUPRO_JP' -or
         ($_.ProcessName -eq 'launcher' -and $_.Path -and $_.Path -match 'AzurPromilia') -or
         ($_.Path -and $_.Path -match 'AzurPromilia|YostarGames')
@@ -195,9 +194,19 @@ function Invoke-AzurJunctionMigrateAll {
     if (-not $TargetDir) { $TargetDir = Get-AzurSuggestionTarget }
     if (-not $TargetDir) { throw '无法确定迁移目标目录，请用 -TargetDir 指定。' }
     $TargetDir = [System.IO.Path]::GetFullPath($TargetDir)
+    $tempRoot = [IO.Path]::GetFullPath($env:TEMP).TrimEnd('\') + '\'
+    if (($TargetDir.TrimEnd('\') + '\').StartsWith($tempRoot, [StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Choose a destination outside TEMP.'
+    }
     $running = @(Get-RunningGameProcessesAll)
     $results = New-Object System.Collections.Generic.List[object]
-    New-Item -ItemType Directory -Path $TargetDir -Force -ErrorAction SilentlyContinue | Out-Null
+    # A destination below another junction can point back into the cache tree.
+    $ancestor = [IO.DirectoryInfo]::new($TargetDir)
+    while ($ancestor) {
+        if ($ancestor.Exists -and ($ancestor.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "Choose a physical destination: $ancestor" }
+        $ancestor = $ancestor.Parent
+    }
+    [IO.Directory]::CreateDirectory($TargetDir) | Out-Null
     foreach ($cachePath in (Get-AzurCachePathsAll)) {
         $rel = $cachePath.Substring($env:TEMP.TrimEnd('\').Length).TrimStart('\')
         $name = $rel -replace '\\', '-'
@@ -214,16 +223,21 @@ function Invoke-AzurJunctionMigrateAll {
             $results.Add([pscustomobject]@{ Path = $cachePath; Target = $target; State = '游戏运行中，跳过（退出后再运行一次）' })
             continue
         }
+        if (Test-IsJunction $cachePath) { throw "Restore the existing junction before changing its destination: $cachePath" }
         $movedMB = 0
-        New-Item -ItemType Directory -Path $target -Force -ErrorAction SilentlyContinue | Out-Null
+        if (Test-IsJunction $target) { throw "Destination is a link: $target" }
+        [IO.Directory]::CreateDirectory($target) | Out-Null
         if (Test-Path -LiteralPath $cachePath) {
             $files = @(Get-ChildItem -LiteralPath $cachePath -File -Recurse -Force -ErrorAction SilentlyContinue)
             $movedMB = [math]::Round((($files | Measure-Object Length -Sum).Sum) / 1MB, 1)
             Get-ChildItem -LiteralPath $cachePath -Force -ErrorAction SilentlyContinue |
-                ForEach-Object { Move-Item -LiteralPath $_.FullName -Destination $target -Force -ErrorAction SilentlyContinue }
-            Remove-Item -LiteralPath $cachePath -Recurse -Force -ErrorAction SilentlyContinue
+                ForEach-Object {
+                    if (Test-Path -LiteralPath (Join-Path $target $_.Name)) { throw "Destination already contains $($_.Name)" }
+                    Move-Item -LiteralPath $_.FullName -Destination $target -ErrorAction Stop
+                }
+            [IO.Directory]::Delete($cachePath, $false)
         }
-        $null = cmd.exe /c "mklink /J `"$cachePath`" `"$target`" 2>&1"
+        New-Item -ItemType Junction -Path $cachePath -Target $target -ErrorAction Stop | Out-Null
         if (Test-IsJunction $cachePath) {
             $state = if ($movedMB -gt 0) { "已搬迁 $movedMB MB 并建立联接" } else { '新建联接' }
         } else { $state = '创建联接失败' }
@@ -284,8 +298,8 @@ Export-ModuleMember -Function *
 # SIG # Begin signature block
 # MIIHbwYJKoZIhvcNAQcCoIIHYDCCB1wCAQExDzANBglghkgBZQMEAgEFADB5Bgor
 # BgEEAYI3AgEEoGswaTA0BgorBgEEAYI3AgEeMCYCAwEAAAQQH8w7YFlLCE63JNLG
-# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCA2tBy0e5cjtZSu
-# dwMIlwGPX8V26AgDM5heTRiSK71taaCCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
+# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCBlqOeZDV1GDlEV
+# 9VZ5zjGafzTL6X4sQUSYGwcynDRntKCCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
 # uEf6P6t3S1+IMA0GCSqGSIb3DQEBCwUAMDkxNzA1BgNVBAMMLkV4cEdpZnRpYSBB
 # enVyIFByb21pbGlhIE9wdGltaXplciBDb2RlIFNpZ25pbmcwHhcNMjYxMTMwMjMz
 # ODEzWhcNMjkxMTMwMjM0ODEzWjA5MTcwNQYDVQQDDC5FeHBHaWZ0aWEgQXp1ciBQ
@@ -312,14 +326,14 @@ Export-ModuleMember -Function *
 # dGlhIEF6dXIgUHJvbWlsaWEgT3B0aW1pemVyIENvZGUgU2lnbmluZwIQJK6WGtDK
 # x7hH+j+rd0tfiDANBglghkgBZQMEAgEFAKCBhDAYBgorBgEEAYI3AgEMMQowCKAC
 # gAChAoAAMBkGCSqGSIb3DQEJAzEMBgorBgEEAYI3AgEEMBwGCisGAQQBgjcCAQsx
-# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCC61lsy0df7YZWtN/TUqv4Z
-# ATZi3fproyw4pTBQX932VDANBgkqhkiG9w0BAQEFAASCAYASLpF5kVN50sBN8NSm
-# OuAmrKduFhGtT5I+afnxiyH7x2tzZ0TvMi/t8dFEGxCbO6ZSrjNExLKCQLJRuOK9
-# awNRr4n2Kod57AT7pVkVIb9xeq4VkOY4E4mze+EB1gRBJ+uI5FuJgD2tHKGI1GJr
-# 8BTbnXMEGXWN4l/pnjxQtcYbNEF8/OUWVIEBbrGtVdRN9deFDjGv9GB82UOGfTLl
-# fq8A+3uAJitK42yGbyaHeM1t4R1125HohUNzpRSiz7rUZkg/Cjl3iU/30BP+2DGD
-# /n2U5W7c+G3/QoAHTW6wknLrry91jDMj+hMkh1eL4zkTZa7TtmqU1nVLJlDsW7Tb
-# TthXk82lSZDJ/02CWxZJmGorBx0WRZ8Q9ItXqerLDgNpcekav5+p64t2ozUvM4o+
-# 9HVTkOu9K1Xa9qvxkflnxsDIi6r6gXz/vZmk8K0SnYoZMvQtPtfFZNIc/3MfR9by
-# wLDzrb2xRxDDhuIXtw6+8OeMY8b3gxrozG9PrWgl+oZccdw=
+# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCCG/yzrIG4SqA7QKWBLTA6q
+# 1R1XoZnQE95LZ7xl6yPMzTANBgkqhkiG9w0BAQEFAASCAYAdBk5kEqJ3lS/wVyL2
+# h69JDFjlX4teO9UAshFpelt8CX+tyacZKsUC+Dgg6bXEFZZpHQdkcpIyWgcvT/C2
+# Sts77jD0uAV046j++EbW42RSlBVaTLgqCXgGoNwDxz+Wa19QTnveXsoATIqEYsIt
+# w3sSVdDaTHod/vNTwk/HyfMdVYQihim/ZcWNU8V9SRTE7Lrc9yMb7/gBapdQa3c8
+# aYozNTtuTQlMPKQMz/VHsQi0klV9UObVq6y11UBvjMAKiMQ0nb8nlb0sPPgTVRqU
+# zQs9kch4M99YTXrvRPlmPeewfeuhzl8CNzfvH+1z/JvL4tFxLuON2oRATAoFhnFs
+# THY525ZpmErZUx2sqtqB057PamDXOZgEqLBhKhgJCACt/Bdy5cCbYRyRhEYTq8lc
+# DzwCaZyoyRxzbrZ+mvT0aLNf/bw19Dv1sT8xvFJRisYmfv1iHg6m7VhKnBpOTI2N
+# V573duTA7w+gPZ/SKW3YEVR9grybzSb/Ra3TAInLlZnMzLc=
 # SIG # End signature block

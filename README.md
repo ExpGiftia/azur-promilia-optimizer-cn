@@ -9,6 +9,10 @@
 >
 > 如果要让当前 Windows 用户信任此签名，请先核对证书 SHA-256，再按需手动导入。 [自签名证书核验与信任](docs/SIGNING.cn.md)
 
+**[图形界面测试版 · v1.1.1-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.1.1-beta.1)**
+
+任选 ZIP 或 7z，完整解压到可写入的目录，再双击 `Optimizer.exe`。需要 Windows 10 或 11 和 Windows PowerShell 5.1。压缩包里也保留了原来的 BAT 入口。
+
 一键解决《蓝色星原：旅谣》**国服** PC 端最常被反馈的两个问题：
 
 1. **系统盘被着色器缓存无限塞满**：每次启动游戏都会把约 **450 MB** 的 `ShaderProgramCodeCache` 重新写进 `%TEMP%\manjuu`，而且不会清理旧文件。玩上几天就可能浪费数 GB 空间，还白白消耗 SSD 写入寿命。

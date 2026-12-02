@@ -1,0 +1,62 @@
+title	Azur Promilia Optimizer	アズールプロミリア 最適化ツール	藍色星原：旅謠 效能最佳化工具	蓝色星原：旅谣 性能优化器
+editionCN	Mainland China edition	中国本土版	中國大陸版	国服版
+editionINT	International edition	海外版	國際版	国际版
+theme	Theme	テーマ	佈景主題	主题
+system	Windows theme	システム設定に従う	跟隨系統	跟随系统
+dark	Dark	ダーク	深色	深色
+light	Light	ライト	淺色	浅色
+update	Check for updates	更新を確認	檢查更新	检查更新
+current	Latest stable release	最新の正式版	最新正式版	最新正式版
+new	Open the newer stable release?	新しい正式版のリリースページを開きますか？	要開啟新版正式版的發行頁面嗎？	打开新版正式版的发布页面吗？
+client	Game client	ゲームクライアント	遊戲用戶端	游戏客户端
+scan	Rescan	再検索	重新掃描	重新扫描
+choose	Choose folder…	フォルダーを選択…	選擇資料夾…	选择文件夹…
+scopeCN	CN only	中国本土版のみ	僅限陸服	仅国服
+scopeAll	All servers	全サーバー	所有伺服器	全服
+none	Select a client	クライアントを選択してください	請選擇用戶端	请选择客户端
+launch	Launch & performance	起動と最適化	啟動與效能	启动与性能
+cache	Cache & repair	キャッシュと自動修復	快取與自動修復	缓存与自愈
+restore	Restore & Windows	復元と Windows 設定	還原與 Windows 設定	还原与系统设置
+measure	Diagnostics	診断	診斷	诊断
+play	Optimize and launch	最適化して起動	最佳化並啟動遊戲	优化并启动游戏
+cleanPlay	Clean cache, optimize and launch	キャッシュを削除して最適化・起動	清理快取、最佳化並啟動	清理缓存、优化并启动
+foxo	Launch JP with Foxo	日本版と Foxo を起動	啟動日服與 Foxo	启动日服与 Foxo
+tune	Apply settings without launching	ゲームを起動せずに設定を適用	只套用設定	仅应用优化设置
+optimize	Optimize a running game	起動中のゲームを最適化	最佳化執行中的遊戲	优化运行中的游戏
+preview	Preview cache cleanup	削除対象のキャッシュを確認	預覽快取清理範圍	预览缓存清理范围
+clean	Clean cache	キャッシュを削除	清理快取	清理缓存
+move	Move cache to another drive	キャッシュを別のドライブに移行	將快取移至其他磁碟機	迁移缓存到其他盘
+status	Check logon repair status	ログオン時の自動修復の状態を確認	查看登入自動修復狀態	查看登录自愈状态
+install	Enable logon repair	ログオン時の自動修復を有効にする	啟用登入自動修復	启用登录自愈
+heal	Repair cache junctions now	キャッシュのジャンクションを修復	立即修復快取目錄聯結	立即修复缓存联接
+uninstall	Remove logon repair task	自動修復タスクを削除	移除登入自動修復工作	移除登录自愈任务
+restoreAll	Restore performance and cache location	パフォーマンス設定とキャッシュの保存先を復元	還原效能設定與快取位置	全部还原（性能设置与缓存位置）
+restorePower	Restore performance settings	パフォーマンス設定を復元	還原效能設定	仅还原性能设置
+restoreCache	Restore cache to the system drive	キャッシュの保存先をシステムドライブに戻す	將快取位置還原至系統磁碟機	将缓存位置恢复到系统盘
+setup	Add Defender exclusions and disable Game DVR	Defender の除外を追加し、Game DVR を無効にする	新增 Defender 排除項目並關閉 Game DVR	添加 Defender 排除项并关闭 Game DVR
+removeSetup	Remove Defender exclusions	Defender の除外を解除	移除 Defender 排除項目	移除 Defender 排除项
+diagnostics	Record CPU, memory and GPU usage	CPU・メモリ・GPU 使用率を記録	記錄 CPU、記憶體與 GPU 使用率	记录 CPU、内存及 GPU 占用
+monitor	Record cache writes	キャッシュの書き込み量を記録	記錄快取寫入量	记录缓存写入量
+duration	Duration (minutes)	記録時間（分）	記錄時間（分鐘）	记录时长（分钟）
+run	Run	実行	執行	执行
+details	Operation details	実行結果の詳細	執行明細	操作详情
+ready	Ready	待機中	就緒	就绪
+running	Running	実行中	執行中	运行中
+done	Finished — see details	終了しました。詳細をご確認ください	已結束，可查看執行明細	已结束，可查看操作详情
+failed	Operation failed	操作に失敗しました	執行失敗	操作失败
+close	Close	閉じる	關閉	关闭
+copy	Copy	コピー	複製	复制
+ok	Continue	続行	繼續	继续
+cancel	Cancel	キャンセル	取消	取消
+confirm	Run this operation?	次の操作を実行しますか？	要執行這項操作嗎？	确认执行这项操作吗？
+busy	Please wait for the current operation to finish.	処理が完了するまでお待ちください。	請稍候，作業結束後即可關閉視窗。	请等待当前操作结束后再关闭窗口。
+gameFolder	Select the folder containing the game executable and its _Data folder.	ゲームの実行ファイルと _Data フォルダーがあるフォルダーを選択してください。	請選擇含有遊戲執行檔與 _Data 資料夾的目錄。	请选择同时包含游戏程序和 _Data 目录的文件夹。
+cacheFolder	Choose where to keep AzurPromilia_Cache.	AzurPromilia_Cache の保存先を選択してください。	請選擇 AzurPromilia_Cache 的儲存位置。	请选择 AzurPromilia_Cache 的存放位置。
+up	Up one level	上の階層へ	上一層	上一级
+drives	This PC	PC	本機	此电脑
+server	Server	サーバー	伺服器	服务器
+jpHint	The JP launcher stays open while the game runs.	日本版では、ゲームの終了を防ぐためランチャーを開いたままにします。	日服會保留啟動器，以免連同遊戲一起關閉。	日服会保留启动器，避免游戏随之退出。
+restoreHint	Restoring the cache location removes logon repair tasks. Existing files on the destination drive are kept.	保存先を復元すると、自動修復タスクは削除されます。移行先のファイルは残ります。	還原快取位置會移除登入自動修復工作，移轉目的地上的檔案會保留。	恢复缓存位置会移除登录自愈任务，迁移目标盘上的文件会保留。
+cacheHint	The cleanup covers the cache paths managed by this mode. Close the game and launcher before changing cache files.	このモードが管理するキャッシュが対象です。変更前にゲームとランチャーを終了してください。	清理範圍包含此模式管理的快取。變更檔案前請先關閉遊戲與啟動器。	清理范围包含当前模式管理的缓存。更改文件前请退出游戏和启动器。
+cnTools	Standalone maintenance tools use the CN tool set.	個別のメンテナンスには中国本土版のツールを使用します。	獨立維護功能使用陸服工具。	独立维护功能使用国服工具。
+csvHint	The script writes a CSV. See details for the output path.	CSV を出力します。保存先は実行結果の詳細でご確認ください。	工具會輸出 CSV，儲存位置可在執行明細中查看。	工具会输出 CSV，保存路径可在详情中查看。

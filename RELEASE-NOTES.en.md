@@ -4,11 +4,11 @@
 
 ## What's new
 
-- Read back and verify the current user Game DVR setting, and report failures.
-- Improve server selection, startup checks, error messages, and menu recovery in the all-server entry.
-- Report launcher and game process status separately. The JP launcher remains open.
-- Keep the separate CN and all-server launchers and the cleanup, optimization, and restore options.
+- The desktop window brings launch, cache management, restore and monitoring together. Choose the Windows, light or dark theme. Click the status line to read or copy the script output.
+- The optimizer scans for clients on startup. If it finds multiple installations, select the one to launch. You can also choose the folder containing the game executable and its matching `_Data` folder.
+- Switch between CN only and All servers in the client selector. In All servers, select JP to use the optional Foxo launch action. Foxo requires a separate installation.
+- Updates are checked against the latest stable release. Some diagnostic messages use the underlying script’s language.
 
 ## Quick start
 
-Extract the archive and open the appropriate launch BAT. Use the restore BAT to restore performance settings or the cache location. Windows 10 or 11 and Windows PowerShell 5.1 are required.
+Download the ZIP or 7z for your language, extract the whole archive to a writable folder and open `Optimizer.exe`. Windows 10 or 11 with Windows PowerShell 5.1 is required. The BAT launchers are also included.
