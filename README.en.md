@@ -51,7 +51,7 @@ In builds with MirrorChyan support, open **Settings → Check for updates**. The
 
 </details>
 
-On 64-bit Windows, extract the ZIP or 7z for your language to a writable folder and open `Optimizer.exe`. Select English in Options if needed. To investigate combat stutter, select the CN client, set a one-second sampling interval, and choose **Record metrics**. For a longer comparison, select 360 or 480 minutes and revisit the same scene after a fresh start, after extended play, and after restarting the game.
+On 64-bit Windows, extract the ZIP for your language to a writable folder and open `Optimizer.exe`. Select English in Options if needed. To investigate combat stutter, select the CN client, set a one-second sampling interval, and choose **Record metrics**. For a longer comparison, select 360 or 480 minutes and revisit the same scene after a fresh start, after extended play, and after restarting the game.
 
 One-click PowerShell toolkit for the **mainland-CN server** of Azur Promilia (蓝色星原：旅谣, operated by Manjuu) that fixes two well-known PC issues:
 
