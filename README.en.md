@@ -1,5 +1,7 @@
 # Azur Promilia CN-Server Optimizer (PC)
 
+> The standalone GUI repository is now home to GUI development, downloads, and issue reports. This repository continues to provide the BAT tools. [Download the standalone GUI](https://github.com/ExpGiftia/azur-promilia-optimizer-gui/releases/latest)
+
 [![简体中文](https://img.shields.io/badge/Language-简体中文-b07219)](README.md) [![English](https://img.shields.io/badge/Language-English-2ea44f)](README.en.md)
 [![License: CC BY-SA 4.0](https://img.shields.io/badge/License-CC%20BY--SA%204.0-lightgrey)](LICENSE) [![Code: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/Code-PolyForm%20Noncommercial%201.0.0-blue)](LICENSE-PolyForm-Noncommercial-1.0.0.md)
 
@@ -23,7 +25,7 @@ Compatibility mode (official launcher) is on by default. To start the game direc
 
 Turning off compatibility mode shows a warning for players who launch through platforms such as TapTap or WeGame. After 15 seconds, you can confirm direct launch or cancel.
 
-**[Download the CN GUI · v2.0.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.0.0)** · [What changed](RELEASE-NOTES.en.md)
+**[Archived CN GUI v2.0.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.0.0)** · [What changed](RELEASE-NOTES.en.md)
 
 In builds with MirrorChyan support, open **Settings → Check for updates**. The optimizer checks the release channel and language of the installed package. For a newer version, choose GitHub or enter a MirrorChyan CDK for this download. The optimizer verifies the full ZIP and signed file manifest, installs it in a new folder and opens that folder. Start the new Optimizer.exe from there. Your existing copy remains available.
 

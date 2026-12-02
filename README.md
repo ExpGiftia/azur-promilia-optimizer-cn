@@ -1,5 +1,7 @@
 # 蓝色星原：旅谣 国服优化工具（PC）
 
+> GUI 的后续维护、下载和反馈已迁至独立仓库。本仓库继续提供 BAT 脚本工具。 [下载独立 GUI](https://github.com/ExpGiftia/azur-promilia-optimizer-gui/releases/latest)
+
 [![简体中文](https://img.shields.io/badge/Language-简体中文-b07219)](README.md) [![English](https://img.shields.io/badge/Language-English-2ea44f)](README.en.md)
 [![License: CC BY-SA 4.0](https://img.shields.io/badge/License-CC%20BY--SA%204.0-lightgrey)](LICENSE) [![Code: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/Code-PolyForm%20Noncommercial%201.0.0-blue)](LICENSE-PolyForm-Noncommercial-1.0.0.md)
 
@@ -23,7 +25,7 @@
 
 关闭兼容模式时会提示 TapTap、WeGame 等渠道服优先使用官方启动器。等待 15 秒后，可确认切换为直启或取消。
 
-**[下载国服图形界面正式版 · v2.0.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.0.0)** · [本版变化](RELEASE-NOTES.md)
+**[国服历史 GUI · v2.0.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.0.0)** · [本版变化](RELEASE-NOTES.md)
 
 带有 Mirror酱更新功能的构建可在「设置 → 检查更新」查看当前通道的新版本。下载语言跟随安装包。发现新版后，可从 GitHub 下载，也可输入仅用于本次下载的 CDK。工具会校验完整 ZIP、签名清单和文件，安装到新目录后打开该目录。双击里面的 Optimizer.exe 即可使用新版，原目录可继续使用。
 
