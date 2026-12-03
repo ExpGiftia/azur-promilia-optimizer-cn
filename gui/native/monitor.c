@@ -229,7 +229,9 @@ static BOOL mirror_update(BOOL manual) {
             ok = CreateProcessW(shell, cmd, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi);
         if (ok) {
             DWORD code;
-            ok = WaitForSingleObject(pi.hProcess, INFINITE) == WAIT_OBJECT_0 && GetExitCodeProcess(pi.hProcess, &code) && !code;
+            /* 更新脚本卡死时终止它，而不是让更新流程永久等待。 */
+            ok = wait_process(pi.hProcess, WAIT_UPDATE_MS, L"MirrorUpdate") &&
+                 GetExitCodeProcess(pi.hProcess, &code) && !code;
             CloseHandle(pi.hThread);
             CloseHandle(pi.hProcess);
         }

@@ -38,6 +38,18 @@ BOOL failure(const wchar_t *where, DWORD err) {
     SetLastError(err);
     return FALSE;
 }
+BOOL wait_process(HANDLE process, DWORD milliseconds, const wchar_t *name) {
+    DWORD wait = WaitForSingleObject(process, milliseconds);
+    if (wait == WAIT_OBJECT_0)
+        return TRUE;
+    if (wait == WAIT_TIMEOUT) {
+        /* 外部程序卡死时结束它并保留明确错误，避免整个优化流程永久挂起。 */
+        TerminateProcess(process, ERROR_TIMEOUT);
+        WaitForSingleObject(process, 5000);
+        return failure(name, ERROR_TIMEOUT);
+    }
+    return failure(name, GetLastError());
+}
 BOOL run_system(const wchar_t *name, const wchar_t *args, DWORD *code) {
     Path sys, exe;
     wchar_t cmd[4096];
@@ -48,12 +60,12 @@ BOOL run_system(const wchar_t *name, const wchar_t *args, DWORD *code) {
     PROCESS_INFORMATION pi = {0};
     if (!CreateProcessW(exe, cmd, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi))
         return failure(name, GetLastError());
-    WaitForSingleObject(pi.hProcess, INFINITE);
+    BOOL finished = wait_process(pi.hProcess, WAIT_SYSTEM_MS, name);
     DWORD result = 1;
     GetExitCodeProcess(pi.hProcess, &result);
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
     if (code)
         *code = result;
-    return result == 0 || failure(name, result);
+    return finished && (result == 0 || failure(name, result));
 }

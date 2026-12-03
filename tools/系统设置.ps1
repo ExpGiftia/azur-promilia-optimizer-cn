@@ -14,18 +14,25 @@
   -Remove  移除已添加的排除项（还原）
 #>
 [CmdletBinding()]
-param([switch]$Remove)
+param([switch]$Remove, [switch]$ElevatedWorker)
 
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'lib\Azur-Tools.psm1') -Force
 
-# 不是管理员则自提权重跑
+# 不是管理员则自提权重跑；提权后仍不是管理员就报错退出，避免反复拉起自身。
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $isAdmin) {
+    if ($ElevatedWorker) { throw '未取得管理员权限。' }
     Write-Host "需要管理员权限，正在请求提权（会弹出 UAC）……" -ForegroundColor Yellow
-    $arg = '-NoProfile -ExecutionPolicy Bypass -File "' + $MyInvocation.MyCommand.Path + '"'
-    if ($Remove) { $arg += ' -Remove' }
-    exit (Start-Process powershell.exe -Verb RunAs -ArgumentList $arg -Wait -PassThru).ExitCode
+    $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"{0}"' -f $MyInvocation.MyCommand.Path), '-ElevatedWorker')
+    if ($Remove) { $arguments += '-Remove' }
+    try {
+        $child = Start-Process powershell.exe -Verb RunAs -ArgumentList $arguments -PassThru -ErrorAction Stop
+        $child.WaitForExit()
+    } catch {
+        throw ('管理员启动失败或已取消: {0}' -f $_.Exception.Message)
+    }
+    exit $child.ExitCode
 }
 
 # ---------- 自动收集路径（不写死） ----------

@@ -102,7 +102,10 @@ static BOOL elevated(const wchar_t *args) {
     s.nShow = SW_HIDE;
     if (!ShellExecuteExW(&s))
         return failure(L"UAC", GetLastError());
-    WaitForSingleObject(s.hProcess, INFINITE);
+    if (!wait_process(s.hProcess, WAIT_ELEVATED_MS, L"UAC")) {
+        CloseHandle(s.hProcess);
+        return FALSE;
+    }
     DWORD code = 1;
     GetExitCodeProcess(s.hProcess, &code);
     CloseHandle(s.hProcess);
@@ -173,7 +176,11 @@ static BOOL launch(const wchar_t *exe, const wchar_t *args, const wchar_t *cwd, 
         return failure(exe, GetLastError());
     DWORD result = 0;
     if (wait) {
-        WaitForSingleObject(pi.hProcess, INFINITE);
+        if (!wait_process(pi.hProcess, WAIT_LAUNCH_MS, exe)) {
+            CloseHandle(pi.hThread);
+            CloseHandle(pi.hProcess);
+            return FALSE;
+        }
         GetExitCodeProcess(pi.hProcess, &result);
     }
     CloseHandle(pi.hThread);
@@ -312,8 +319,15 @@ static BOOL run_settings(const Job *j, BeforeSystem *before) {
         return FALSE;
     if (j->action == POWER_ONLY)
         return power_plan(FALSE);
-    if (!power_plan(FALSE) || !dvr())
-        return FALSE;
+    if (!power_plan(FALSE) || !dvr()) {
+        /* 电源计划 / Game DVR 属于锦上添花：失败不应挡住游戏启动。 */
+        if (!start)
+            return FALSE;
+        say(L"%s", tr(L"skipOptimize"));
+        if (MessageBoxW(mainwin, tr(L"skipOptimizePrompt"), tr(L"title"),
+                        MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON1) != IDYES)
+            return FALSE;
+    }
     if (j->action == TUNE)
         return !j->wsl || run_system(L"wsl.exe", L"--shutdown", NULL);
     if (start && !process_id(c.exe)) {

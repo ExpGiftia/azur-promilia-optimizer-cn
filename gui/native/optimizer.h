@@ -24,6 +24,11 @@
 #define WM_LOG (WM_APP + 1)
 #define WM_DONE (WM_APP + 2)
 #define WM_VERSION (WM_APP + 3)
+/* 外部程序一律有限等待：超时后结束进程并报错，绝不无限阻塞界面。 */
+#define WAIT_SYSTEM_MS 120000
+#define WAIT_ELEVATED_MS 300000
+#define WAIT_LAUNCH_MS 600000
+#define WAIT_UPDATE_MS 900000
 typedef wchar_t Path[CAP];
 typedef struct {
     wchar_t key[4];
@@ -77,6 +82,7 @@ extern int language;
 const wchar_t *tr(const wchar_t *id);
 void say(const wchar_t *format, ...);
 BOOL failure(const wchar_t *where, DWORD error);
+BOOL wait_process(HANDLE process, DWORD milliseconds, const wchar_t *name);
 BOOL pathjoin(Path out, const wchar_t *dir, const wchar_t *name);
 BOOL file(const wchar_t *path);
 BOOL fill_rounded(HDC dc, RECT bounds, COLORREF color, int diameter);

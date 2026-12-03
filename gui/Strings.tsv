@@ -59,3 +59,5 @@ restoreHint	Restoring the cache location removes logon repair tasks. Existing fi
 cacheHint	The cleanup covers the cache paths managed by this mode. Close the game and launcher before changing cache files.	このモードが管理するキャッシュが対象です。変更前にゲームとランチャーを終了してください。	清理範圍包含此模式管理的快取。變更檔案前請先關閉遊戲與啟動器。	清理范围包含当前模式管理的缓存。更改文件前请退出游戏和启动器。
 cnTools	Standalone maintenance tools use the CN tool set.	個別のメンテナンスには中国本土版のツールを使用します。	獨立維護功能使用陸服工具。	独立维护功能使用国服工具。
 csvHint	The script writes a CSV. See details for the output path.	CSV を出力します。保存先は実行結果の詳細でご確認ください。	工具會輸出 CSV，儲存位置可在執行明細中查看。	工具会输出 CSV，保存路径可在详情中查看。
+skipOptimize	System optimization failed; the game will start without it.	システム最適化に失敗したため、最適化なしで起動します。	系統最佳化失敗，將略過最佳化並繼續啟動。	系统优化失败，将跳过优化继续启动。
+skipOptimizePrompt	Power plan or Game DVR could not be changed. Skip optimization and launch anyway?	電源プランまたは Game DVR を変更できませんでした。最適化をスキップして起動しますか？	無法變更電源計畫或 Game DVR。要略過最佳化，僅啟動遊戲嗎？	无法修改电源计划或 Game DVR。要跳过优化，仅启动游戏吗？
