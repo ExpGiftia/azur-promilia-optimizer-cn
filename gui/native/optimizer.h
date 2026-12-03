@@ -109,7 +109,13 @@ BOOL run_system(const wchar_t *name, const wchar_t *args, DWORD *code);
 BOOL execute_job(const Job *job);
 BOOL schedule_action(const Job *job);
 BOOL reset_tasks(void);
-unsigned __stdcall update_worker(void *manual);
+typedef struct {
+    BOOL manual;
+    volatile LONG completion;
+    wchar_t version[64], notes[1700];
+    Path destination;
+} MirrorRequest;
+unsigned __stdcall update_worker(void *request);
 int worker_entry(int argc, wchar_t **argv);
 
 BOOL record_cache(const Job *j, FILE *out);

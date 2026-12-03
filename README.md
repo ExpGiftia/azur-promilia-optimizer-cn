@@ -29,7 +29,7 @@
 
 **[国服历史 GUI · v2.0.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.0.0)** · [本版变化](RELEASE-NOTES.md)
 
-带有 Mirror酱更新功能的构建可在「设置 → 检查更新」查看当前通道的新版本。下载语言跟随安装包。发现新版后，可从 GitHub 下载，也可输入仅用于本次下载的 CDK。工具会校验完整 ZIP、签名清单和文件，安装到新目录后打开该目录。双击里面的 Optimizer.exe 即可使用新版，原目录可继续使用。
+带有 Mirror酱更新功能的构建可在「设置 → 软件更新 → 检查更新」查看当前通道的新版本。下载语言跟随安装包。检查版本无需 CDK。使用国内镜像下载前，在同一菜单打开 MirrorChyan CDK，填写自己的 CDK。Windows 按当前用户加密保存，留空保存即可清除。也可选择 GitHub Releases。工具会校验完整 ZIP、签名清单和文件，安装到新目录后打开该目录。双击里面的 Optimizer.exe 即可使用新版，原目录可继续使用。
 
 [正式版脚本 v1.1.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.1.0)
 

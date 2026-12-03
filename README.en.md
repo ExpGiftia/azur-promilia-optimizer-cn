@@ -29,7 +29,7 @@ Turning off compatibility mode shows a warning for players who launch through pl
 
 **[Archived CN GUI v2.0.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.0.0)** · [What changed](RELEASE-NOTES.en.md)
 
-In builds with MirrorChyan support, open **Settings → Check for updates**. The optimizer checks the release channel and language of the installed package. For a newer version, choose GitHub or enter a MirrorChyan CDK for this download. The optimizer verifies the full ZIP and signed file manifest, installs it in a new folder and opens that folder. Start the new Optimizer.exe from there. Your existing copy remains available.
+In builds with MirrorChyan support, open **Settings → Software updates → Check for updates**. The optimizer checks the release channel and language of the installed package. Version checks are free. For mirror downloads, enter your personal CDK under **MirrorChyan CDK** in the same menu. Windows encrypts it for your account. Save an empty field to clear it, or choose GitHub Releases to download directly. The optimizer verifies the full ZIP and signed file manifest, installs it in a new folder and opens that folder. Start the new Optimizer.exe from there. Your existing copy remains available.
 
 [Stable scripts v1.1.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.1.0)
 

@@ -96,3 +96,8 @@ performanceHint	CSV records the selected game and its installation drive. Unavai
 launcherCompatibility	Compatibility mode (official launcher)	互換モード（公式ランチャーを使用）	相容模式（使用官方啟動器）	兼容模式（使用官方启动器）
 saveLaunchSettingFailed	Could not save the launch setting.	起動設定を保存できませんでした。	無法儲存啟動設定。	无法保存启动设置。
 directLaunchHint	Starting the game directly. For updates or sign-in issues, enable Compatibility mode in Settings.	ゲームを直接起動します。更新が必要な場合やログインできない場合は、設定で互換モードを有効にしてください。	正在直接啟動遊戲。如需更新或無法登入，請在設定中開啟相容模式。	正在直接启动游戏。如需更新或无法登录，请在设置中开启兼容模式。
+currentRelease	You are using the latest version.	最新バージョンをご利用中です。	目前使用的是最新版本。	当前使用的是最新版本。
+softwareUpdates	Software updates	ソフトウェア更新	軟體更新	软件更新
+saveKey	Save	保存	儲存	保存
+mirrorKeyHelp	Enter your personal download CDK. Windows encrypts it for your account. Save an empty field to clear it.	個人用 CDK を入力してください。Windows が暗号化して保存します。空欄で保存すると削除できます。	請輸入個人下載 CDK，由 Windows 依帳戶加密保存。留白後儲存即可清除。	输入个人下载 CDK，Windows 将按账户加密保存。留空后保存可清除。
+installMirror	Download to a new folder	新しいフォルダーにダウンロード	下載到新資料夾	下载到新目录

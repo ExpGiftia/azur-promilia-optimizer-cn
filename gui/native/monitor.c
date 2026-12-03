@@ -190,8 +190,8 @@ BOOL monitor_action(const Job *j) {
 }
 /* Run the updater embedded in this executable. Keep its file locked against writes
    until PowerShell exits, including while a user is selecting a download. */
-static BOOL mirror_update(BOOL manual) {
-    wchar_t temp[MAX_PATH], folder[MAX_PATH], fileName[MAX_PATH], shell[MAX_PATH], guidText[40], cmd[2048];
+static BOOL mirror_update(MirrorRequest *job, DWORD *result) {
+    wchar_t temp[MAX_PATH], folder[MAX_PATH], fileName[MAX_PATH], shell[MAX_PATH], guidText[40], cmd[4096], offer[MAX_PATH];
     GUID id;
     HRSRC resource = FindResourceW(NULL, MAKEINTRESOURCEW(104), RT_RCDATA);
     DWORD length = resource ? SizeofResource(NULL, resource) : 0;
@@ -201,10 +201,13 @@ static BOOL mirror_update(BOOL manual) {
         !StringFromGUID2(&id, guidText, COUNT(guidText)) ||
         FAILED(StringCchPrintfW(folder, COUNT(folder), L"%sAzurUpdate-%s", temp, guidText)) ||
         FAILED(StringCchPrintfW(fileName, COUNT(fileName), L"%s\\Update.ps1", folder)) ||
+        FAILED(StringCchPrintfW(offer, COUNT(offer), L"%s\\offer.txt", folder)) ||
         !GetSystemDirectoryW(shell, COUNT(shell)) ||
         FAILED(StringCchCatW(shell, COUNT(shell), L"\\WindowsPowerShell\\v1.0\\powershell.exe")) ||
-        FAILED(StringCchPrintfW(cmd, COUNT(cmd), L"\"%s\" -NoProfile -ExecutionPolicy RemoteSigned -NonInteractive -STA -File \"%s\" -Current %s -Package %s -Manual %d -Ui %d",
-            shell, fileName, OPT_VER, DEFAULT_LANGUAGE == 0 ? L"en" : L"cn", manual, language)) ||
+        FAILED(StringCchPrintfW(cmd, COUNT(cmd), L"\"%s\" -NoProfile -ExecutionPolicy RemoteSigned -NonInteractive -STA -File \"%s\" -Current %s -Package %s -Manual %d",
+            shell, fileName, OPT_VER, DEFAULT_LANGUAGE == 0 ? L"en" : L"cn", job->manual)) ||
+        (job->destination[0] && FAILED(StringCchPrintfW(cmd + wcslen(cmd), COUNT(cmd) - wcslen(cmd),
+            L" -TargetVersion %s -Destination \"%s\\.\"", job->version, job->destination))) ||
         !CreateDirectoryW(folder, NULL))
         return FALSE;
     HANDLE f = CreateFileW(fileName, GENERIC_WRITE, 0, NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -228,26 +231,44 @@ static BOOL mirror_update(BOOL manual) {
         if (ok)
             ok = CreateProcessW(shell, cmd, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi);
         if (ok) {
-            DWORD code;
             /* 更新脚本卡死时终止它，而不是让更新流程永久等待。 */
             ok = wait_process(pi.hProcess, WAIT_UPDATE_MS, L"MirrorUpdate") &&
-                 GetExitCodeProcess(pi.hProcess, &code) && !code;
+                 GetExitCodeProcess(pi.hProcess, result) && (*result == 0 || *result == 3 || *result == 4 || *result == 5);
             CloseHandle(pi.hThread);
             CloseHandle(pi.hProcess);
         }
         if (f != INVALID_HANDLE_VALUE) CloseHandle(f);
     }
+    if (ok && *result == 5) {
+        wchar_t text[1800] = {0};
+        HANDLE receipt = CreateFileW(offer, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+        DWORD used = 0;
+        ok = receipt != INVALID_HANDLE_VALUE && ReadFile(receipt, text, sizeof(text) - sizeof(wchar_t), &used, NULL)
+             && used && used % sizeof(wchar_t) == 0;
+        if (receipt != INVALID_HANDLE_VALUE) CloseHandle(receipt);
+        wchar_t *notes = wcschr(text, L'\n');
+        if (ok && notes) {
+            *notes++ = 0;
+            ok = *text && wcsspn(text, L"0123456789v.alphbetrc-") == wcslen(text) &&
+                 SUCCEEDED(StringCchCopyW(job->version, COUNT(job->version), text)) &&
+                 SUCCEEDED(StringCchCopyW(job->notes, COUNT(job->notes), notes));
+        } else ok = FALSE;
+    }
+    DeleteFileW(offer);
     DeleteFileW(fileName);
     RemoveDirectoryW(folder);
     return ok;
 }
 
-unsigned __stdcall update_worker(void *manual) {
-    if (!mirror_update(manual != NULL) && manual) {
-        say(L"%s · MirrorChyan", tr(L"failed"));
-        PostMessageW(mainwin, WM_VERSION, 2, 0);
-    } else {
-        PostMessageW(mainwin, WM_VERSION, 0, 0);
+unsigned __stdcall update_worker(void *request) {
+    MirrorRequest *job = request;
+    DWORD result = 0;
+    if (!mirror_update(job, &result)) {
+        result = job->manual ? 2 : 0;
+        if (job->manual)
+            say(L"%s · MirrorChyan", tr(L"failed"));
     }
+    InterlockedExchange(&job->completion, (LONG)result + 1);
+    PostMessageW(mainwin, WM_VERSION, 0, 0);
     return 0;
 }
