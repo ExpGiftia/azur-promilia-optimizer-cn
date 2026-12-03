@@ -101,3 +101,7 @@ softwareUpdates	Software updates	ソフトウェア更新	軟體更新	软件更
 saveKey	Save	保存	儲存	保存
 mirrorKeyHelp	Enter your personal download CDK. Windows encrypts it for your account. Save an empty field to clear it.	個人用 CDK を入力してください。Windows が暗号化して保存します。空欄で保存すると削除できます。	請輸入個人下載 CDK，由 Windows 依帳戶加密保存。留白後儲存即可清除。	输入个人下载 CDK，Windows 将按账户加密保存。留空后保存可清除。
 installMirror	Download to a new folder	新しいフォルダーにダウンロード	下載到新資料夾	下载到新目录
+updateTimeout	The update request timed out. Please try again.	更新の確認がタイムアウトしました。もう一度お試しください。	更新逾時，請再試一次。	更新超时，请重试。
+updateCollision	A version folder already exists here. Choose another location?	同名のフォルダーがあります。別の保存先を選びますか？	已有同名的版本資料夾。要選擇其他位置嗎？	已有同名版本目录，要选择其他位置吗？
+cancelUpdateHint	Cancel the update and close the optimizer? Your current installation stays available.	更新を中止して終了しますか？ 現在のバージョンは引き続き利用できます。	要取消更新並關閉程式嗎？目前的版本仍可使用。	要取消更新并关闭优化器吗？当前版本仍可使用。
+cancelUpdateExit	Cancel update and close	更新を中止して終了	取消更新並關閉	取消更新并关闭

@@ -1,4 +1,4 @@
-﻿param([string]$Current,[ValidateSet('cn','en')]$Package,[int]$Manual,[int]$Ui,[string]$TargetVersion,[string]$Destination)
+﻿param([string]$Current,[ValidateSet('cn','en')]$Package,[int]$Manual,[int]$Ui,[string]$TargetVersion,[string]$Destination,[string]$Scratch)
 $ErrorActionPreference='Stop'
 [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
 $ProgressPreference='SilentlyContinue'
@@ -12,7 +12,18 @@ function VersionKey([string]$v){
 function Latest([string]$cdk){
     $uri="https://mirrorchyan.com/api/resources/azur-promilia-optimizer-$Package/latest?os=win&arch=x64&channel=$channel"
     if($cdk){$uri+='&cdk='+[Uri]::EscapeDataString($cdk)}
-    $reply=Invoke-RestMethod -Uri $uri -TimeoutSec 12 -MaximumRedirection 0
+    try {
+        $reply=Invoke-RestMethod -Uri $uri -TimeoutSec 12 -MaximumRedirection 0
+    } catch {
+        $problem=$_
+        if($problem.Exception.Status -eq [Net.WebExceptionStatus]::Timeout){throw 'request timeout'}
+        $reply=$null
+        if($problem.ErrorDetails.Message){
+            try {$reply=$problem.ErrorDetails.Message | ConvertFrom-Json} catch {}
+        }
+        if(!$reply){throw $problem}
+    }
+    if($cdk -and $reply.code -in 7001,7002,7005){throw 'invalid CDK'}
     if($reply.code -ne 0 -or !$reply.data.version_name -or $reply.data.channel -ne $channel -or
        $reply.data.os -notin 'win','windows' -or $reply.data.arch -notin 'x64','amd64'){throw 'metadata'}
     return $reply.data
@@ -43,6 +54,12 @@ function InstallFull($data,$parent){
     $dest=Join-Path $parent ("AzurPromilia-$Package-"+$data.version_name)
     if(Test-Path -LiteralPath $dest){throw 'destination exists'}
     $tmp=Join-Path $parent ('.azur-update-'+[guid]::NewGuid().ToString('N'))
+    if($Scratch){
+        $scratchDir=[IO.DirectoryInfo]::new($Scratch)
+        if(!$scratchDir.Exists -or $scratchDir.Parent.FullName.TrimEnd('\') -ne [IO.Path]::GetFullPath($parent).TrimEnd('\') -or
+            $scratchDir.Name -notmatch '^\.azur-update-\{[0-9a-fA-F-]{36}\}$'){throw 'invalid staging directory'}
+        $tmp=Join-Path $scratchDir.FullName 'package'
+    }
     $zip="$tmp.zip"
     try{
         Invoke-WebRequest -UseBasicParsing -Uri $data.url -OutFile $zip -TimeoutSec 180
@@ -61,10 +78,10 @@ function InstallFull($data,$parent){
         [IO.Compression.ZipFile]::ExtractToDirectory($zip,$tmp)
         VerifyPackage $tmp
         [IO.Directory]::Move($tmp,$dest)
-        Start-Process explorer.exe -ArgumentList ('"{0}"' -f $dest)
+        # The GUI opens the destination only after this operation has committed.
     }finally{
-        if([IO.File]::Exists($zip)){[IO.File]::Delete($zip)}
-        if([IO.Directory]::Exists($tmp)){
+        if(!$Scratch -and [IO.File]::Exists($zip)){[IO.File]::Delete($zip)}
+        if(!$Scratch -and [IO.Directory]::Exists($tmp)){
             $created=[IO.DirectoryInfo]::new($tmp)
             if($created.Parent.FullName.TrimEnd('\') -eq [IO.Path]::GetFullPath($parent).TrimEnd('\')){
                 $created.Delete($true)
@@ -84,8 +101,7 @@ function RunUpdate {
     $data=Latest ''
     if([string]::CompareOrdinal((VersionKey $data.version_name),(VersionKey $Current)) -le 0){
         if($TargetVersion){throw 'offer changed'}
-        if($Manual){return 3}
-        return 0
+        return 3
     }
     if (!$TargetVersion) {
         $notes=[string]$data.release_note
@@ -102,14 +118,22 @@ function RunUpdate {
     return 0
 }
 if($MyInvocation.InvocationName -ne '.'){
-    try {exit (RunUpdate)} catch {exit 1}
+    try {exit (RunUpdate)} catch {
+        switch ($_.Exception.Message) {
+            'invalid CDK' {exit 4}
+            'request timeout' {exit 6}
+            'destination exists' {exit 7}
+        }
+        if($_.Exception.Status -eq [Net.WebExceptionStatus]::Timeout){exit 6}
+        exit 1
+    }
 }
 
 # SIG # Begin signature block
 # MIId0wYJKoZIhvcNAQcCoIIdxDCCHcACAQExDzANBglghkgBZQMEAgEFADB5Bgor
 # BgEEAYI3AgEEoGswaTA0BgorBgEEAYI3AgEeMCYCAwEAAAQQH8w7YFlLCE63JNLG
-# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCCHrF6mJtAsbV9t
-# 9e/GeV3kfr4HYr+r4zyZBWb4tbFYNqCCF4AwggRCMIICqqADAgECAhAkrpYa0MrH
+# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCBfKfuaKvAUkNyA
+# AozITivqDdbVzU8BrX3hMqXfSvSwdaCCF4AwggRCMIICqqADAgECAhAkrpYa0MrH
 # uEf6P6t3S1+IMA0GCSqGSIb3DQEBCwUAMDkxNzA1BgNVBAMMLkV4cEdpZnRpYSBB
 # enVyIFByb21pbGlhIE9wdGltaXplciBDb2RlIFNpZ25pbmcwHhcNMjYxMTMwMjMz
 # ODEzWhcNMjkxMTMwMjM0ODEzWjA5MTcwNQYDVQQDDC5FeHBHaWZ0aWEgQXp1ciBQ
@@ -239,31 +263,31 @@ if($MyInvocation.InvocationName -ne '.'){
 # bWl6ZXIgQ29kZSBTaWduaW5nAhAkrpYa0MrHuEf6P6t3S1+IMA0GCWCGSAFlAwQC
 # AQUAoIGEMBgGCisGAQQBgjcCAQwxCjAIoAKAAKECgAAwGQYJKoZIhvcNAQkDMQwG
 # CisGAQQBgjcCAQQwHAYKKwYBBAGCNwIBCzEOMAwGCisGAQQBgjcCARUwLwYJKoZI
-# hvcNAQkEMSIEIBu1UBVn4g6nkq+sr8GmG/tj7Nasp9zZCiPIKqmKggFWMA0GCSqG
-# SIb3DQEBAQUABIIBgF8cD8cDR8cYs41rgCwx/XDuqE0lW8yvMWYl8tgpGou7E5bF
-# 720hGOtIIi9M2IAPWOvgKH8e4/l+9kVf3cddr1sZ/9U0Iw5EvvM+E8IBbhL9oIkF
-# OzaboAY6zBJUKEgT2U/o2VDBs20l6Acuz3Y+QbgcClRN9/IYmPN7VqDUrEmSChD3
-# 8S9hBZwp/uw/cyt1OH9SJnCZ/S9WTBq9Yt4snljCjRRgRwV3hlS7A5RrFsf2lpS0
-# eVY1JRk1j17+0eCS/PE7THK8aDjpL/NlskrO4NvEYFG8abPRdIhWQp9f2NliiAVT
-# VQzFYHdvqP0gaD9rDB5+aDRkEClv/2ZcLdj+m2F/q33Kr1ee56u/HYiibrStR21R
-# hrNJBStevGtckF1p2fTjF3TsntHFkc/G9tPZZf8+I/aA+GEQF1CDiMaPclSagW+l
-# sNck3d9k2aamy+cQ/J0K0/tLJW93y/P1jyPGL/X03gz7BkoefqVAAbORhubABNQb
-# 8dgBjvaCtrPLb/ajzaGCAyYwggMiBgkqhkiG9w0BCQYxggMTMIIDDwIBATB9MGkx
+# hvcNAQkEMSIEIBy3OOP99Idr/cqugXQPFrJ7QkPTVdQexlZhK+Ro8jT2MA0GCSqG
+# SIb3DQEBAQUABIIBgJgUnlYpxEv44hm4XNm1LP4bCnyG/sJuMCy2pomOGMA+4JMI
+# YPfh7h31Kx3nB0Lv6j8t+f4tvkaPA/eWRXEhTrpU2K2R627WYN8nceMNZQNAi4MQ
+# uVF//1zyoJjfYWJ9LsIGXptQ0/3sdH3hDXvxLU3fPWY955GoBF76DjUIsin7Yha2
+# x3/kc8G96N9bFBQoH9w5y2YEHtg3mhybSu04YyRxnP+HitUs6v/yEBOqa6pUpHW1
+# VqGuA72K5BR8bRXbmRhMPusw+zbUxHFf2p9Uk8THwDpLO5xn7vBKrJdlXZxh3IEe
+# 4k0RpJOEIO3AM3wLcV9jthdaqPtKLxoTTJydx6q98a5k42dDIoKl+GcaRLryhvTO
+# upym9ZUDYXesPaTJV+vHGpIudmhx7hop1Sv8DWioBwDib3KsSKmLrVqLQyLRkdYz
+# PCWCbaB7UnVBjtG0mtI5R8u3SMOw6/piXZbcZhcTbKqfxz20NRrLgJjeVkBIGL/h
+# YQGY1DQjpN6m6dYJuaGCAyYwggMiBgkqhkiG9w0BCQYxggMTMIIDDwIBATB9MGkx
 # CzAJBgNVBAYTAlVTMRcwFQYDVQQKEw5EaWdpQ2VydCwgSW5jLjFBMD8GA1UEAxM4
 # RGlnaUNlcnQgVHJ1c3RlZCBHNCBUaW1lU3RhbXBpbmcgUlNBNDA5NiBTSEEyNTYg
 # MjAyNSBDQTECEAhP3DNPfkVO28MPj/mSGDUwDQYJYIZIAWUDBAIBBQCgaTAYBgkq
-# hkiG9w0BCQMxCwYJKoZIhvcNAQcBMBwGCSqGSIb3DQEJBTEPFw0yNjEyMDMxNTQw
-# NDRaMC8GCSqGSIb3DQEJBDEiBCC9ikbdtw9jsWfLOhUGoVXp37EoVmKPB0e00i4V
-# BB3y8jANBgkqhkiG9w0BAQEFAASCAgCrD0P1bNKQ0CIQVzht172QrE559nrLY0+x
-# N7o5i6laLN+gn5sycxhk70AMFd3lN9H3r6+BzfrLdOWnUwl+IvaHS8PLi3NztPsW
-# fAQ0xVVR/O6mWiLN+Wg7s7dX55tLcwcn7/rN5qwNw+r6MdBsJJa8REuPhxkxYs+3
-# N23bGYelMcdR9GbiMT4Cczzgw1KcgzzqR+JumP+PVbTl3kSJqY8Z0cz08bjgxK9f
-# M4CLFiWr32hne84VPeRrdpt22O+tzB1qjHjb1f5+ezZuyeYZcYUUP5qkJs8ycbM0
-# v7OT05LrnijHyG89CWh1iUSyqHNFYkukVshblgxtgnlrcdNu+0h9GHA362kn1S9m
-# Lzoq0nP93Zdqxau2FGLaI9/CeI47jY9yJRVBaPfLW7pc8oX3KtwShxqKz5TbFOO7
-# AQiE7f8VJ2LrBInlCOgg/nuTGVzOh7A246w/i5JbyFciVbkIf+CQ1A3EcBrOVYTd
-# eXl9TxL3OKwi9XY1VwHb1tuy34sKRXNjm0r0MXl/Ep2rpXlkEFc0xSxdHmDyygzQ
-# vx89tDP5OLMponRnuR2QN2HrllZUOM/iW/eCV9CephmoZJMgRccKi7CYoO0OpVn3
-# q17SlWsxGnrxtSkhY+qC5ykZxu9viXlCkfq5xi7TNl4vqI4ClJp1BDQ2qw9/Ngze
-# g9fZvH1WQg==
+# hkiG9w0BCQMxCwYJKoZIhvcNAQcBMBwGCSqGSIb3DQEJBTEPFw0yNjEyMDMxNjQ1
+# MDJaMC8GCSqGSIb3DQEJBDEiBCB/EM+tY/P2op/ltj763jU+Br3f8Ep9pgZalg1T
+# tP5YYDANBgkqhkiG9w0BAQEFAASCAgBQObza3gVXkk2/rO9bYs+qi0eOdXS7OPih
+# e9on8b4EnAUdlnO3hH8J1fJlfdhbyiARuX8WVn2SX3n6R/zAzG41KouycpL8dIW1
+# SLCVgOn7hMsN9GoXA/nwOtgswGJrQLD3Ffou8FsqNRE6m2c4uUpKKnpRVJHiIo7o
+# x3t4inUKlhnqiswZhGQDFFCEEjFp2IwsqpVV0qaYfJ35Uevps3Bv/NvjjNJGi8bu
+# gktxTCJ93CMHJ7Yk3L2qw1C4uezWvmpfZoUZnMfG9K3ZhItBn/PcGBSONuW131Fr
+# WkjUh47wuC1ms/irnEYlQXMsM1Hanz2tIZB3cDGKoh136vMHIwoMIplRoYJ1JZtD
+# Px6sEGtBLsKvRAzuYw5vObvMGPI40WXdNHPiLSUcstO23YlYFuTqUrhY2zR76LSk
+# kZkhYPJah8Vg2Wj6aCL0Ks0eE1zGlyzOY+QJT5I0d7xSK2kWfOyxDkkIDmE4Har9
+# tri2qvBUb0trWQkZz91jfgJqlY+mPM5RieO5tnBIL+1zeA+l83PADtWyFqOyUioM
+# xvRKCXqyjFwCKqUJnQeqH2ziye+sUfY0rxwCnPhJ4heyT8EP6+tHq8S9IR/h9LvN
+# 3v8Xiq7u+vtRoTlUZwkgNIpiBTGh5mspiGYDNwZ7hNP87jsxP0IEPEpfokBgHFOU
+# 95GL4UUCQA==
 # SIG # End signature block

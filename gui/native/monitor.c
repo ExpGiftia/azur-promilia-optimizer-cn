@@ -190,7 +190,37 @@ BOOL monitor_action(const Job *j) {
 }
 /* Run the updater embedded in this executable. Keep its file locked against writes
    until PowerShell exits, including while a user is selecting a download. */
+/* The caller owns this freshly created staging tree. Never descend into links. */
+static BOOL remove_update_stage(const wchar_t *path) {
+    DWORD attrs = GetFileAttributesW(path);
+    if (attrs == INVALID_FILE_ATTRIBUTES)
+        return GetLastError() == ERROR_FILE_NOT_FOUND || GetLastError() == ERROR_PATH_NOT_FOUND;
+    if (!(attrs & FILE_ATTRIBUTE_DIRECTORY))
+        return DeleteFileW(path);
+    if (!(attrs & FILE_ATTRIBUTE_REPARSE_POINT)) {
+        Path pattern;
+        WIN32_FIND_DATAW item;
+        if (!pathjoin(pattern, path, L"*")) return FALSE;
+        HANDLE search = FindFirstFileW(pattern, &item);
+        if (search == INVALID_HANDLE_VALUE) {
+            if (GetLastError() != ERROR_FILE_NOT_FOUND) return FALSE;
+        } else {
+            BOOL ok = TRUE;
+            do {
+                if (!wcscmp(item.cFileName, L".") || !wcscmp(item.cFileName, L"..")) continue;
+                Path child;
+                if (!pathjoin(child, path, item.cFileName) || !remove_update_stage(child)) ok = FALSE;
+            } while (FindNextFileW(search, &item));
+            if (GetLastError() != ERROR_NO_MORE_FILES) ok = FALSE;
+            FindClose(search);
+            if (!ok) return FALSE;
+        }
+    }
+    return RemoveDirectoryW(path);
+}
 static BOOL mirror_update(MirrorRequest *job, DWORD *result) {
+    Path stage = {0};
+    BOOL ownsStage = FALSE;
     wchar_t temp[MAX_PATH], folder[MAX_PATH], fileName[MAX_PATH], shell[MAX_PATH], guidText[40], cmd[4096], offer[MAX_PATH];
     GUID id;
     HRSRC resource = FindResourceW(NULL, MAKEINTRESOURCEW(104), RT_RCDATA);
@@ -206,8 +236,9 @@ static BOOL mirror_update(MirrorRequest *job, DWORD *result) {
         FAILED(StringCchCatW(shell, COUNT(shell), L"\\WindowsPowerShell\\v1.0\\powershell.exe")) ||
         FAILED(StringCchPrintfW(cmd, COUNT(cmd), L"\"%s\" -NoProfile -ExecutionPolicy RemoteSigned -NonInteractive -STA -File \"%s\" -Current %s -Package %s -Manual %d",
             shell, fileName, OPT_VER, DEFAULT_LANGUAGE == 0 ? L"en" : L"cn", job->manual)) ||
-        (job->destination[0] && FAILED(StringCchPrintfW(cmd + wcslen(cmd), COUNT(cmd) - wcslen(cmd),
-            L" -TargetVersion %s -Destination \"%s\\.\"", job->version, job->destination))) ||
+        (job->destination[0] && (FAILED(StringCchPrintfW(stage, CAP, L"%s\\.azur-update-%s",
+            job->destination, guidText)) || FAILED(StringCchPrintfW(cmd + wcslen(cmd), COUNT(cmd) - wcslen(cmd),
+            L" -TargetVersion %s -Destination \"%s\\.\" -Scratch \"%s\"", job->version, job->destination, stage)))) ||
         !CreateDirectoryW(folder, NULL))
         return FALSE;
     HANDLE f = CreateFileW(fileName, GENERIC_WRITE, 0, NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -228,12 +259,28 @@ static BOOL mirror_update(MirrorRequest *job, DWORD *result) {
         ok = f != INVALID_HANDLE_VALUE && copy && GetFileSizeEx(f, &size) && size.QuadPart == length &&
              ReadFile(f, copy, length, &read, NULL) && read == length && !memcmp(copy, bytes, length);
         free(copy);
+        if (ok && *stage)
+            ok = ownsStage = CreateDirectoryW(stage, NULL);
         if (ok)
             ok = CreateProcessW(shell, cmd, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi);
         if (ok) {
             /* 更新脚本卡死时终止它，而不是让更新流程永久等待。 */
-            ok = wait_process(pi.hProcess, WAIT_UPDATE_MS, L"MirrorUpdate") &&
-                 GetExitCodeProcess(pi.hProcess, result) && (*result == 0 || *result == 3 || *result == 4 || *result == 5);
+            HANDLE waits[] = {pi.hProcess, job->cancelCheck};
+            DWORD wait = WaitForMultipleObjects(2, waits, FALSE, job->destination[0] ? WAIT_UPDATE_MS : 30000);
+            if (wait != WAIT_OBJECT_0) {
+                TerminateProcess(pi.hProcess, wait == WAIT_OBJECT_0 + 1 ? ERROR_CANCELLED : ERROR_TIMEOUT);
+                if (WaitForSingleObject(pi.hProcess, 5000) != WAIT_OBJECT_0 && ownsStage) {
+                    failure(stage, ERROR_BUSY);
+                    ownsStage = FALSE;  /* A still-running helper can own open files here. */
+                }
+            }
+            ok = wait == WAIT_OBJECT_0 &&
+                 GetExitCodeProcess(pi.hProcess, result) &&
+                 (*result == 0 || (*result >= 3 && *result <= 7));
+            if (wait == WAIT_TIMEOUT) {
+                *result = 6;
+                ok = TRUE;
+            }
             CloseHandle(pi.hThread);
             CloseHandle(pi.hProcess);
         }
@@ -254,6 +301,8 @@ static BOOL mirror_update(MirrorRequest *job, DWORD *result) {
                  SUCCEEDED(StringCchCopyW(job->notes, COUNT(job->notes), notes));
         } else ok = FALSE;
     }
+    if (ownsStage && !remove_update_stage(stage))
+        failure(stage, GetLastError());
     DeleteFileW(offer);
     DeleteFileW(fileName);
     RemoveDirectoryW(folder);
@@ -264,7 +313,7 @@ unsigned __stdcall update_worker(void *request) {
     MirrorRequest *job = request;
     DWORD result = 0;
     if (!mirror_update(job, &result)) {
-        result = job->manual ? 2 : 0;
+        result = 2;
         if (job->manual)
             say(L"%s · MirrorChyan", tr(L"failed"));
     }

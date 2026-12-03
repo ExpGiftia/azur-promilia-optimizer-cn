@@ -112,6 +112,7 @@ BOOL reset_tasks(void);
 typedef struct {
     BOOL manual;
     volatile LONG completion;
+    HANDLE cancelCheck;
     wchar_t version[64], notes[1700];
     Path destination;
 } MirrorRequest;

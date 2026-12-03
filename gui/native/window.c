@@ -671,6 +671,7 @@ static void begin_action(Action a) {
     }
 }
 static MirrorRequest *pendingUpdate;
+static BOOL showCheckResult, closeAfterUpdate;
 static void start_update(MirrorRequest *job) {
     pendingUpdate = job;
     updating = TRUE;
@@ -680,17 +681,30 @@ static void start_update(MirrorRequest *job) {
     } else {
         updating = FALSE;
         pendingUpdate = NULL;
+        showCheckResult = FALSE;
+        CloseHandle(job->cancelCheck);
         free(job);
         say(L"%s · MirrorChyan", tr(L"failed"));
     }
 }
 static void update(BOOL manual) {
+    showCheckResult |= manual;
     if (updating)
         return;
     MirrorRequest *job = calloc(1, sizeof(*job));
     if (job) {
+        job->cancelCheck = CreateEventW(NULL, TRUE, FALSE, NULL);
+        if (!job->cancelCheck) {
+            free(job);
+            showCheckResult = FALSE;
+            say(L"%s · MirrorChyan", tr(L"failed"));
+            return;
+        }
         job->manual = manual;
         start_update(job);
+    } else {
+        showCheckResult = FALSE;
+        if (manual) say(L"%s · MirrorChyan", tr(L"failed"));
     }
 }
 typedef struct MenuLabel {
@@ -1677,6 +1691,14 @@ static LRESULT CALLBACK proc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
         pendingUpdate = NULL;
         updating = FALSE;
         wp = (WPARAM)(completion - 1);
+        BOOL notify = showCheckResult || job->manual;
+        showCheckResult = FALSE;
+        if (closeAfterUpdate) {
+            CloseHandle(job->cancelCheck);
+            free(job);
+            PostMessageW(wnd, WM_CLOSE, 0, 0);
+            return 0;
+        }
         if (wp == 5 && job) {
             BOOL accept = prompt(tr(L"softwareUpdates"), *job->notes ? job->notes : tr(L"new"),
                                  tr(L"installMirror"), L"MirrorChyan", job->version, NULL, FALSE);
@@ -1694,16 +1716,33 @@ static LRESULT CALLBACK proc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
                 return 0;
             }
         }
-        free(job);
-        if (wp == 3)
-            prompt(tr(L"softwareUpdates"), tr(L"currentRelease"), NULL, L"MirrorChyan", OPT_VER, NULL, FALSE);
+        if (!wp && job->destination[0]) {
+            Path destination;
+            if (SUCCEEDED(StringCchPrintfW(destination, CAP, L"%s\\AzurPromilia-%s-%s", job->destination,
+                                           DEFAULT_LANGUAGE == 0 ? L"en" : L"cn", job->version)) &&
+                (INT_PTR)ShellExecuteW(wnd, L"open", destination, NULL, NULL, SW_SHOWNORMAL) <= 32)
+                show_error(tr(L"folderError"), tr(L"location"), destination, NULL, FALSE);
+        }
+        if (wp == 7 && job->destination[0] &&
+            prompt(tr(L"softwareUpdates"), tr(L"updateCollision"), tr(L"installMirror"), NULL, NULL, NULL, FALSE) &&
+            folder(job->destination, tr(L"installMirror"))) {
+            start_update(job);
+            return 0;
+        }
         if (wp == 4 && edit_mirror_cdk()) {
             DWORD bytes = 0;
             if (RegGetValueW(HKEY_CURRENT_USER, launchSettingsKey, L"MirrorCDK", RRF_RT_REG_BINARY,
-                             NULL, NULL, &bytes) == ERROR_SUCCESS && bytes)
-                update(TRUE);
+                             NULL, NULL, &bytes) == ERROR_SUCCESS && bytes) {
+                start_update(job);
+                return 0;
+            }
         }
-        if (wp == 2 && prompt(tr(L"update"), tr(L"failed"), tr(L"viewRelease"), NULL, NULL, NULL, FALSE)) {
+        CloseHandle(job->cancelCheck);
+        free(job);
+        if (wp == 3 && notify)
+            prompt(tr(L"softwareUpdates"), tr(L"currentRelease"), NULL, L"MirrorChyan", OPT_VER, NULL, FALSE);
+        if ((wp == 2 || wp == 6) && notify && prompt(tr(L"update"), tr(wp == 6 ? L"updateTimeout" : L"failed"),
+                          tr(L"viewRelease"), NULL, NULL, NULL, FALSE)) {
             const wchar_t *url = MAINLAND
                 ? L"https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases"
                 : L"https://github.com/ExpGiftia/azur-promilia-optimizer/releases/latest";
@@ -1715,6 +1754,16 @@ static LRESULT CALLBACK proc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_CLOSE:
         if (busy) {
             prompt(tr(L"working"), tr(L"busy"), NULL, NULL, NULL, NULL, FALSE);
+            return 0;
+        }
+        if (updating) {
+            if (pendingUpdate->destination[0] &&
+                !prompt(tr(L"softwareUpdates"), tr(L"cancelUpdateHint"), tr(L"cancelUpdateExit"),
+                        NULL, NULL, NULL, FALSE))
+                return 0;
+            closeAfterUpdate = TRUE;
+            SetEvent(pendingUpdate->cancelCheck);
+            ShowWindow(wnd, SW_HIDE);
             return 0;
         }
         DestroyWindow(wnd);
