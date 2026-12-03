@@ -319,6 +319,7 @@ static BOOL run_settings(const Job *j, BeforeSystem *before) {
         return FALSE;
     if (j->action == POWER_ONLY)
         return power_plan(FALSE);
+    BOOL launchOnly = FALSE;
     if (!power_plan(FALSE) || !dvr()) {
         /* 电源计划 / Game DVR 属于锦上添花：失败不应挡住游戏启动。 */
         if (!start)
@@ -327,6 +328,7 @@ static BOOL run_settings(const Job *j, BeforeSystem *before) {
         if (MessageBoxW(mainwin, tr(L"skipOptimizePrompt"), tr(L"title"),
                         MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON1) != IDYES)
             return FALSE;
+        launchOnly = TRUE;
     }
     if (j->action == TUNE)
         return !j->wsl || run_system(L"wsl.exe", L"--shutdown", NULL);
@@ -346,6 +348,8 @@ static BOOL run_settings(const Job *j, BeforeSystem *before) {
         if (!process_id(exe) && !launch(exe, args, cwd, FALSE))
             return FALSE;
     }
+    if (launchOnly)
+        return TRUE;
     ULONGLONG end = GetTickCount64() + (ULONGLONG)j->wait * 1000;
     DWORD pid;
     while (!(pid = process_id(c.exe)) && GetTickCount64() < end)

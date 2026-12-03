@@ -1,3 +1,7 @@
+## v2.1.0
+
+电源计划或 Game DVR 设置失败时，可以选择继续启动游戏。系统设置只请求一次管理员权限，外部程序的等待时间也有上限。
+
 > **Windows 默认可能显示发行者不受信任。** 这是自签名证书的信任限制，工具不会修改 Windows 信任设置。请先核对证书 SHA-256，再按需手动导入。 [自签名证书说明](docs/SIGNING.cn.md)
 
 [简体中文](RELEASE-NOTES.md) · [English](RELEASE-NOTES.en.md)

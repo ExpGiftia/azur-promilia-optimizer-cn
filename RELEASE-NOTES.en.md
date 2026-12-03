@@ -1,3 +1,7 @@
+## v2.1.0
+
+If the power plan or Game DVR cannot be changed, you can still launch the game. System setup requests elevation once. External helpers have bounded wait times.
+
 > **Windows may show an untrusted publisher by default.** This release uses a self-signed certificate and does not change Windows trust settings. Verify the certificate before importing it manually. [Certificate instructions](docs/SIGNING.en.md)
 
 [简体中文](RELEASE-NOTES.md) · [English](RELEASE-NOTES.en.md)

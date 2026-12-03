@@ -1,5 +1,7 @@
 # 蓝色星原：旅谣 国服优化工具（PC）
 
+[v2.1.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.1.0) · 电源计划或 Game DVR 设置失败时，可以选择继续启动游戏。系统设置只请求一次管理员权限，外部程序的等待时间也有上限。
+
 > GUI 的后续维护、下载和反馈已迁至独立仓库。本仓库继续提供 BAT 脚本工具。 [下载独立 GUI](https://github.com/ExpGiftia/azur-promilia-optimizer-gui/releases/latest)
 
 [![简体中文](https://img.shields.io/badge/Language-简体中文-b07219)](README.md) [![English](https://img.shields.io/badge/Language-English-2ea44f)](README.en.md)
