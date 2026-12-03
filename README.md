@@ -1,8 +1,8 @@
 # 蓝色星原：旅谣 国服优化工具（PC）
 
-[v2.1.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.1.0) · 电源计划或 Game DVR 设置失败时，可以选择继续启动游戏。系统设置只请求一次管理员权限，外部程序的等待时间也有上限。
+[v2.2.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.0) · 「设置 → 软件更新」现在集中提供版本检查、Mirror 酱 CDK 和 GitHub 下载入口。
 
-> GUI 的后续维护、下载和反馈已迁至独立仓库。本仓库继续提供 BAT 脚本工具。 [下载独立 GUI](https://github.com/ExpGiftia/azur-promilia-optimizer-gui/releases/latest)
+> 本仓库的正式版 ZIP 包含 GUI 和 BAT 工具。也可下载独立 GUI 版。 [下载独立 GUI](https://github.com/ExpGiftia/azur-promilia-optimizer-gui/releases/latest)
 
 [![简体中文](https://img.shields.io/badge/Language-简体中文-b07219)](README.md) [![English](https://img.shields.io/badge/Language-English-2ea44f)](README.en.md)
 [![License: CC BY-SA 4.0](https://img.shields.io/badge/License-CC%20BY--SA%204.0-lightgrey)](LICENSE) [![Code: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/Code-PolyForm%20Noncommercial%201.0.0-blue)](LICENSE-PolyForm-Noncommercial-1.0.0.md)
@@ -38,6 +38,8 @@
 
 | 版本 | 发布方式 |
 | --- | --- |
+| [v2.2.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.0) | GUI 正式版 |
+| [v2.1.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.1.0) | GUI 正式版 |
 | [v2.0.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.0.0) | GUI 正式版 |
 | [v2.0.0-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.0.0-beta.1) | GUI 预发布版 |
 | [v1.3.0-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.3.0-beta.1) | GUI 预发布版 |
@@ -64,10 +66,10 @@
 
 ## 用 Foxo 进行屏幕翻译
 
-主界面的「屏幕翻译」可独立打开 Foxo v0.2.0。此版将日文翻译成简体中文。
+主界面的「屏幕翻译」可独立打开 Foxo v0.4.0。此版将日文翻译成简体中文。
 
-1. 从 [Foxo v0.2.0 下载页](https://github.com/ExpGiftia/Foxo/releases/tag/v0.2.0) 下载完整客户端 `Foxo-OCR-JP-win-x64-v0.2.0.zip`，解压到可写入的目录。
-2. 可以跳过词库设置，再选择翻译服务。
+1. 从 [Foxo v0.4.0 下载页](https://github.com/ExpGiftia/Foxo/releases/tag/v0.4.0) 下载完整客户端 `Foxo-OCR-JP-win-x64-v0.4.0.zip`，解压到可写入的目录。
+2. 便携版已包含日中词库和两款日文 OCR 模型。
 3. 点击「屏幕翻译」。首次提示安装时，点「选择目录并启动」，选中包含 `Foxo.exe` 的目录。以后点击按钮即可直接启动。移动程序后，可在「设置」里的「Foxo 安装与位置」重新选择。
 
 在 Foxo 中点击「应用窗口翻译」，再选择游戏窗口。默认情况下，词库未命中的识别文字会发送给 MyMemory。

@@ -1,8 +1,8 @@
 # Azur Promilia CN-Server Optimizer (PC)
 
-[v2.1.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.1.0) · If the power plan or Game DVR cannot be changed, you can still launch the game. System setup requests elevation once. External helpers have bounded wait times.
+[v2.2.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.0) · Open **Options → Software updates** to check your version, manage your MirrorChyan CDK or open GitHub Releases.
 
-> The standalone GUI repository is now home to GUI development, downloads, and issue reports. This repository continues to provide the BAT tools. [Download the standalone GUI](https://github.com/ExpGiftia/azur-promilia-optimizer-gui/releases/latest)
+> The release ZIPs in this repository include the GUI and BAT tools. The standalone GUI is also available. [Download the standalone GUI](https://github.com/ExpGiftia/azur-promilia-optimizer-gui/releases/latest)
 
 [![简体中文](https://img.shields.io/badge/Language-简体中文-b07219)](README.md) [![English](https://img.shields.io/badge/Language-English-2ea44f)](README.en.md)
 [![License: CC BY-SA 4.0](https://img.shields.io/badge/License-CC%20BY--SA%204.0-lightgrey)](LICENSE) [![Code: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/Code-PolyForm%20Noncommercial%201.0.0-blue)](LICENSE-PolyForm-Noncommercial-1.0.0.md)
@@ -38,6 +38,8 @@ In builds with MirrorChyan support, open **Settings → Software updates → Che
 
 | Version | Distribution |
 | --- | --- |
+| [v2.2.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.0) | GUI stable release |
+| [v2.1.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.1.0) | GUI stable release |
 | [v2.0.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.0.0) | GUI stable release |
 | [v2.0.0-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.0.0-beta.1) | GUI prerelease |
 | [v1.3.0-beta.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.3.0-beta.1) | GUI prerelease |
@@ -64,10 +66,10 @@ The toolkit changes Windows settings and manages the shader cache. It does not i
 
 ## Screen translation with Foxo
 
-Use **Translate screen** to open Foxo v0.2.0 independently. This release translates Japanese into Simplified Chinese.
+Use **Translate screen** to open Foxo v0.4.0 independently. This release translates Japanese into Simplified Chinese.
 
-1. Download the full client, `Foxo-OCR-JP-win-x64-v0.2.0.zip`, from the [Foxo v0.2.0 release](https://github.com/ExpGiftia/Foxo/releases/tag/v0.2.0) and extract it to a writable folder.
-2. You can skip glossary setup and configure your translation provider.
+1. Download the full client, `Foxo-OCR-JP-win-x64-v0.4.0.zip`, from the [Foxo v0.4.0 release](https://github.com/ExpGiftia/Foxo/releases/tag/v0.4.0) and extract it to a writable folder.
+2. The portable ZIP includes the Japanese–Simplified Chinese glossary and both Japanese OCR models.
 3. Click **Translate screen**. If prompted, choose **Select folder and start** and select the folder containing `Foxo.exe`. The optimizer remembers it for the next launch. If you move Foxo, use **Foxo setup and location** in Options.
 
 In Foxo, choose application-window translation and select the game window. By default, MyMemory receives recognized text that the glossary cannot match.

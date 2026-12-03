@@ -1203,7 +1203,7 @@ static void screen_translation(BOOL setup) {
     for (;;) {
         INT_PTR choice = present_prompt(&view);
         if (choice == IDYES) {
-            const wchar_t *url = L"https://github.com/ExpGiftia/Foxo/releases/tag/v0.2.0";
+            const wchar_t *url = L"https://github.com/ExpGiftia/Foxo/releases/latest";
             if ((INT_PTR)ShellExecuteW(mainwin, L"open", url, NULL, NULL, SW_SHOWNORMAL) <= 32)
                 show_error(tr(L"browserError"), L"GitHub", url, NULL, FALSE);
             return;

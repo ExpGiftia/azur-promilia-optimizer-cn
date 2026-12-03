@@ -37,8 +37,8 @@ foxoSetup	Foxo setup and location	Foxo の導入と保存先	Foxo 安裝與位�
 foxoDownload	Download Foxo	ダウンロードページ	開啟下載頁	打开下载页
 foxoLocate	Select folder and start	フォルダーを選んで起動	選擇資料夾並啟動	选择目录并启动
 foxoFolder	Select the folder containing Foxo.exe	Foxo.exe があるフォルダーを選択してください	選擇存放 Foxo.exe 的資料夾	选择包含 Foxo.exe 的目录
-foxoStep1	Download Foxo-OCR-JP-win-x64-v0.2.0.zip and extract it to a writable folder.	Foxo-OCR-JP-win-x64-v0.2.0.zip をダウンロードし、書き込み可能なフォルダーに展開してください。	下載 Foxo-OCR-JP-win-x64-v0.2.0.zip，並解壓縮到可寫入的資料夾。	下载 Foxo-OCR-JP-win-x64-v0.2.0.zip，完整解压到可写入的目录。
-foxoStep2	Place Foxo-ja-zh-CN-v1.zip beside Foxo.exe, still zipped. Then select that folder below.	Foxo-ja-zh-CN-v1.zip は展開せずに Foxo.exe と同じフォルダーに置き、下のボタンでそのフォルダーを選んでください。	將 Foxo-ja-zh-CN-v1.zip 原樣放在 Foxo.exe 旁，再用下方按鈕選擇該資料夾。	将 Foxo-ja-zh-CN-v1.zip 原样放在 Foxo.exe 旁，再用下方按钮选择该目录。
+foxoStep1	Download the Foxo Windows x64 portable ZIP and extract it to a writable folder.	Foxo の Windows x64 用ポータブル版 ZIP をダウンロードし、書き込み可能なフォルダーに展開してください。	下載 Foxo 的 Windows x64 可攜版 ZIP，並解壓縮到可寫入的資料夾。	下载 Foxo 的 Windows x64 便携版 ZIP，完整解压到可写入的目录。
+foxoStep2	The portable ZIP includes the glossary. Select the folder containing Foxo.exe.	ポータブル版には辞書が含まれています。Foxo.exe があるフォルダーを選んでください。	可攜版已包含詞庫。請選擇存放 Foxo.exe 的資料夾。	便携版已包含词库。请选择包含 Foxo.exe 的目录。
 foxoUse	In Foxo, select the game window to translate Japanese into Simplified Chinese. By default, MyMemory receives recognized text missing from the glossary.	Foxo でゲームのウィンドウを選ぶと、日本語を簡体字中国語に翻訳できます。既定では、辞書にない認識結果が MyMemory に送信されます。	在 Foxo 中選擇遊戲視窗，即可將日文翻譯為簡體中文。預設會將詞庫未收錄的辨識文字傳送至 MyMemory。	在 Foxo 中选择游戏窗口，将日文翻译成简体中文。默认会把词库未命中的识别文字发送给 MyMemory。
 foxoNotFound	This folder does not contain Foxo.exe. Select its extracted folder.	Foxo.exe が見つかりません。展開したファイルがあるフォルダーを選んでください。	這個資料夾裡找不到 Foxo.exe，請選擇解壓縮後存放程式的資料夾。	所选目录里没有 Foxo.exe，请选择解压后存放该程序的目录。
 foxoAlready	Foxo is already running.	Foxo はすでに起動しています。	Foxo 已在執行中。	Foxo 已在运行。
