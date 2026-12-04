@@ -14,6 +14,8 @@ Apply performance settings to the Chinese PC client on Windows. Manage the shade
 
 </div>
 
+> **Mac:** Apple Silicon is not supported — ACE blocks the PC client on ARM. The only test path is an Intel Mac running Windows 10 via Boot Camp. [Status and test request](docs/MAC-SUPPORT.md) · **Intel x86 Mac testers wanted.**
+
 > [!CAUTION]
 > **All game launch options are temporarily disabled for mainland China.**
 >
