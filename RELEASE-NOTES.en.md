@@ -1,6 +1,6 @@
-## v2.2.2
+## v2.2.3
 
-Choose between the official launcher and direct game launch in Options.
+This release fixes CN launcher detection and unreadable Chinese update notes. MirrorChyan can now update the current installation and keep your saved CDK.
 
 > **Windows may show an untrusted publisher by default.** This release uses a self-signed certificate and does not change Windows trust settings. Verify the certificate before importing it manually. [Certificate instructions](docs/SIGNING.en.md)
 
@@ -8,9 +8,10 @@ Choose between the official launcher and direct game launch in Options.
 
 ## What changed
 
-- Compatibility mode is on by default and opens the official launcher. Turn it off to start the selected game executable directly with `-start=azurpromilia_launcher`.
-- Keep launcher open is unavailable during direct launch. Turn compatibility mode back on if you need to update or sign in through the launcher, or if direct launch fails.
-- Changing modes while the game is running does not restart it. The change takes effect the next time you start the game.
+- The optimizer now scans the Bilibili installation folder. When the game and launcher are in separate folders, it can locate the newest numbered launcher belonging to that installation.
+- Chinese update notes now display correctly on Windows 10. Long notes scroll while the action buttons stay visible.
+- MirrorChyan updates extract and verify the signed package in the installation folder, then replace only changed release files. The optimizer reports conflicting local edits and attempts recovery at the next start if installation was interrupted.
+- Your CDK stays encrypted for your Windows account. Saving a blank field or cancelling an edit keeps the existing key. Choose **Clear saved CDK** to remove it.
 
 ## Quick start
 

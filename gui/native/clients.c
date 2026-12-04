@@ -58,6 +58,45 @@ static BOOL find_file(const wchar_t *dir, const wchar_t *pattern, int depth, Pat
     FindClose(h);
     return ok;
 }
+// The official CN installer keeps the game and versioned launcher directories side by side.
+static BOOL cn_sibling_launcher(const wchar_t *gameDir, Path found) {
+    Path base, search, candidate, sub;
+    StringCchCopyW(base, CAP, gameDir);
+    if (!_wcsicmp(PathFindFileNameW(base), L"AzurPromilia_Game") && !PathRemoveFileSpecW(base))
+        return FALSE;
+    const wchar_t *folder = PathFindFileNameW(base);
+    if ((_wcsicmp(folder, L"AzurPromilia") && _wcsicmp(folder, L"AzurPromilia bilibili")) ||
+        !pathjoin(search, base, L"*"))
+        return FALSE;
+    unsigned one = 1;
+    if (find_file(base, L"launcher.exe", 0, found, &one, FALSE))
+        return TRUE;
+    WIN32_FIND_DATAW item;
+    HANDLE h = FindFirstFileW(search, &item);
+    if (h == INVALID_HANDLE_VALUE)
+        return FALSE;
+    wchar_t newest[MAX_PATH] = L"";
+    do {
+        const wchar_t *name = item.cFileName;
+        size_t len = wcslen(name);
+        unsigned dots = 0;
+        for (const wchar_t *ch = name; *ch; ++ch)
+            dots += *ch == L'.';
+        if (!(item.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ||
+            (item.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) ||
+            !len || name[0] == L'.' || name[len - 1] == L'.' || wcsstr(name, L"..") ||
+            wcsspn(name, L"0123456789.") != len || dots != 3 ||
+            (*newest && StrCmpLogicalW(name, newest) <= 0) || !pathjoin(sub, base, name))
+            continue;
+        one = 1;
+        if (find_file(sub, L"launcher.exe", 0, candidate, &one, FALSE)) {
+            StringCchCopyW(newest, COUNT(newest), name);
+            StringCchCopyW(found, CAP, candidate);
+        }
+    } while (FindNextFileW(h, &item));
+    FindClose(h);
+    return *newest != 0;
+}
 static BOOL resolve_client(Client *c, const wchar_t *key, const wchar_t *root, BOOL allowGeneric) {
     if (!root || !directory(root))
         return FALSE;
@@ -85,20 +124,23 @@ static BOOL resolve_client(Client *c, const wchar_t *key, const wchar_t *root, B
     const wchar_t *launch = jp                    ? L"AZUPRO_JP_Gamelauncher.exe"
                             : !wcscmp(key, L"KR") ? L"nexon*.exe"
                                                   : L"launcher.exe";
-    if (!find_file(gameDir, launch, 3, c->launcher, &budget, FALSE)) {
+    BOOL paired = !wcscmp(key, L"CN") && cn_sibling_launcher(gameDir, c->launcher);
+    if (!paired && !find_file(gameDir, launch, 3, c->launcher, &budget, FALSE)) {
         budget = 420;
         if (tw)
             find_file(gameDir, L"launcher*.exe", 3, c->launcher, &budget, FALSE);
         // JP uses a uniquely named sibling launcher. Generic launchers must belong to this game.
         if (jp) {
             budget = 420;
-            find_file(root, launch, 3, c->launcher, &budget, FALSE);
-            Path parent;
-            StringCchCopyW(parent, CAP, root);
-            PathRemoveFileSpecW(parent);
-            if (!c->launcher[0] && !PathIsRootW(parent)) {
+            Path siblingRoot, sibling;
+            StringCchCopyW(siblingRoot, CAP, gameDir);
+            if (!_wcsicmp(PathFindFileNameW(gameDir), L"AZUPRO_JP") && PathRemoveFileSpecW(siblingRoot) &&
+                pathjoin(sibling, siblingRoot, L"AZUPRO_JP_Gamelauncher") && directory(sibling))
+                find_file(sibling, launch, 0, c->launcher, &budget, FALSE);
+            if (!c->launcher[0] && _wcsicmp(root, gameDir)) {
+                // A selected container may have its own launcher; never search unrelated sibling installations.
                 budget = 420;
-                find_file(parent, launch, 2, c->launcher, &budget, FALSE);
+                find_file(root, launch, 3, c->launcher, &budget, FALSE);
             }
         } else if (!c->launcher[0] && allowGeneric && _wcsicmp(root, gameDir) && !game_folder(root) &&
                    (!kr || _wcsicmp(PathFindFileNameW(root), L"Nexon"))) {
@@ -110,8 +152,6 @@ static BOOL resolve_client(Client *c, const wchar_t *key, const wchar_t *root, B
             }
         }
     }
-    if (jp && !c->launcher[0])
-        return FALSE;
     StringCchCopyW(c->root, CAP, root);
     StringCchCopyW(c->key, 4, key);
     return TRUE;
@@ -136,8 +176,11 @@ static void add(Clients *v, const wchar_t *key, const wchar_t *dir, BOOL all, BO
     if (!resolve_client(&c, key, dir, allowGeneric))
         return;
     for (int i = 0; i < v->count; i++)
-        if (!_wcsicmp(c.exe, v->items[i].exe))
+        if (!_wcsicmp(c.exe, v->items[i].exe)) {
+            if (!wcscmp(c.key, v->items[i].key) && !v->items[i].launcher[0] && c.launcher[0])
+                v->items[i] = c;
             return;
+        }
     v->items[v->count++] = c;
 }
 static void scan_drive(Clients *v, const wchar_t *drive, BOOL all) {
@@ -148,6 +191,8 @@ static void scan_drive(Clients *v, const wchar_t *drive, BOOL all) {
         // A generic game EXE under this shared directory does not identify a TW installation.
         add(v, L"TW", dir, all, FALSE);
     }
+    if (MAINLAND && pathjoin(dir, drive, L"AzurPromilia bilibili"))
+        add(v, L"CN", dir, all, FALSE);
     if (MAINLAND && !all)
         return;
     if (pathjoin(dir, drive, L"YostarGames"))
@@ -156,6 +201,20 @@ static void scan_drive(Clients *v, const wchar_t *drive, BOOL all) {
         add(v, L"TW", dir, all, TRUE);
     if (pathjoin(dir, drive, L"Nexon"))
         add(v, L"KR", dir, all, TRUE);
+}
+static BOOL jp_icon_game_dir(HKEY base, const wchar_t *sub, Path gameDir) {
+    Path icon, parent;
+    DWORD size = sizeof(icon);
+    if (RegGetValueW(base, sub, L"DisplayIcon", RRF_RT_REG_SZ, NULL, icon, &size))
+        return FALSE;
+    PathParseIconLocationW(icon);
+    if (PathIsRelativeW(icon) || PathIsUNCW(icon) ||
+        _wcsicmp(PathFindFileNameW(icon), L"AZUPRO_JP_Gamelauncher.exe") || !file(icon))
+        return FALSE;
+    StringCchCopyW(parent, CAP, icon);
+    if (!PathRemoveFileSpecW(parent) || _wcsicmp(PathFindFileNameW(parent), L"AZUPRO_JP_Gamelauncher"))
+        return FALSE;
+    return PathRemoveFileSpecW(parent) && pathjoin(gameDir, parent, L"AZUPRO_JP") && directory(gameDir);
 }
 BOOL discover(Clients *v, BOOL all) {
     v->count = 0;
@@ -204,6 +263,8 @@ BOOL discover(Clients *v, BOOL all) {
                 if (key)
                     add(v, key, dir, TRUE, TRUE);
             }
+            if (key && !wcscmp(key, L"JP") && jp_icon_game_dir(base, sub, dir))
+                add(v, key, dir, TRUE, TRUE);
         }
         RegCloseKey(base);
     }

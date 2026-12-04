@@ -166,14 +166,29 @@ static BOOL with_rights(const Client *c, BOOL close, DWORD priority) {
         return failure(path, ERROR_FILENAME_EXCED_RANGE);
     return elevated(args);
 }
-static BOOL launch(const wchar_t *exe, const wchar_t *args, const wchar_t *cwd, BOOL wait) {
+typedef enum { START_TOOL, WAIT_TOOL, START_CLIENT } LaunchMode;
+static BOOL launch(const wchar_t *exe, const wchar_t *args, const wchar_t *cwd, LaunchMode mode) {
+    BOOL wait = mode == WAIT_TOOL;
     wchar_t cmd[2800];
     if (FAILED(StringCchPrintfW(cmd, COUNT(cmd), L"\"%s\"%s%s", exe, *args ? L" " : L"", args)))
         return FALSE;
     STARTUPINFOW si = {sizeof(si)};
     PROCESS_INFORMATION pi;
-    if (!CreateProcessW(exe, cmd, NULL, NULL, FALSE, wait ? CREATE_NO_WINDOW : 0, NULL, cwd, &si, &pi))
-        return failure(exe, GetLastError());
+    if (!CreateProcessW(exe, cmd, NULL, NULL, FALSE, wait ? CREATE_NO_WINDOW : 0, NULL, cwd, &si, &pi)) {
+        DWORD error = GetLastError();
+        if (mode != START_CLIENT || error != ERROR_ELEVATION_REQUIRED)
+            return failure(exe, error);
+        // Let Windows honor the selected EXE's manifest, just as when opened in Explorer.
+        SHELLEXECUTEINFOW shell = {sizeof(shell)};
+        shell.fMask = SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI;
+        shell.hwnd = mainwin;
+        shell.lpVerb = L"open";
+        shell.lpFile = exe;
+        shell.lpParameters = *args ? args : NULL;
+        shell.lpDirectory = cwd;
+        shell.nShow = SW_SHOWNORMAL;
+        return ShellExecuteExW(&shell) || failure(exe, GetLastError());
+    }
     DWORD result = 0;
     if (wait) {
         if (!wait_process(pi.hProcess, WAIT_LAUNCH_MS, exe)) {
@@ -227,7 +242,7 @@ BOOL start_foxo_exe(const wchar_t *exe) {
     Path root;
     if (FAILED(StringCchCopyW(root, CAP, exe)) || !PathRemoveFileSpecW(root))
         return failure(exe, ERROR_BAD_PATHNAME);
-    if (!launch(exe, L"", root, FALSE))
+    if (!launch(exe, L"", root, START_TOOL))
         return FALSE;
     say(L"%s", tr(L"foxoStarted"));
     return TRUE;
@@ -249,7 +264,7 @@ static BOOL foxo(Path root, Path pythonw) {
     return launch(python,
                   L"-c \"import sys,requests,mss,numpy,PIL; from PySide6 import QtWidgets; "
                   L"sys.exit(sys.version_info[:2] != (3,12))\"",
-                  root, TRUE);
+                  root, WAIT_TOOL);
 }
 typedef struct {
     Client client;
@@ -344,7 +359,7 @@ static BOOL run_settings(const Job *j, BeforeSystem *before) {
         StringCchCopyW(cwd, CAP, exe);
         PathRemoveFileSpecW(cwd);
         say(L"%s · %s %s", tr(L"launch"), exe, args);
-        if (!process_id(exe) && !launch(exe, args, cwd, FALSE))
+        if (!process_id(exe) && !launch(exe, args, cwd, START_CLIENT))
             return FALSE;
     }
     if (launchOnly)
@@ -359,7 +374,7 @@ static BOOL run_settings(const Job *j, BeforeSystem *before) {
     if (!remember_priority(before, &c, j->priority))
         return FALSE;
     if (j->action == FOXO) {
-        BOOL ok = *portable ? start_foxo_exe(portable) : process_id(pyw) || launch(pyw, L"-m foxo", root, FALSE);
+        BOOL ok = *portable ? start_foxo_exe(portable) : process_id(pyw) || launch(pyw, L"-m foxo", root, START_TOOL);
         if (!ok)
             return FALSE;
     }

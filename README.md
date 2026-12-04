@@ -14,7 +14,7 @@
 
 </div>
 
-[v2.2.2](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.2) · 可以在「设置」中切换官方启动器和游戏直启两种方式。 [本版变化](RELEASE-NOTES.md)
+[v2.2.3](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.3) · 修复了国服启动器漏检和更新说明乱码。从本版起，Mirror 酱可在当前安装目录内更新，已保存的 CDK 会保留。 [本版变化](RELEASE-NOTES.md)
 
 > 本仓库的正式版 ZIP 包含 GUI 和 BAT 工具。也可下载独立 GUI 版。 [下载独立 GUI](https://github.com/ExpGiftia/azur-promilia-optimizer-gui/releases/latest)
 
@@ -41,7 +41,7 @@
 
 **[国服历史 GUI · v2.0.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.0.0)** · [历史版使用说明](docs/GUI-v2.0.0.md)
 
-带有 Mirror酱更新功能的构建可在「设置 → 软件更新 → 检查更新」查看当前通道的新版本。下载语言跟随安装包。检查版本无需 CDK。使用国内镜像下载前，在同一菜单打开 MirrorChyan CDK，填写自己的 CDK。Windows 按当前用户加密保存，留空保存即可清除。也可选择 GitHub Releases。工具会校验完整 ZIP、签名清单和文件，安装到新目录后打开该目录。双击里面的 Optimizer.exe 即可使用新版，原目录可继续使用。
+带有 Mirror酱更新功能的构建可在「设置 → 软件更新 → 检查更新」查看当前通道的新版本。下载语言跟随安装包。检查版本无需 CDK。使用国内镜像下载前，在同一菜单打开 MirrorChyan CDK，填写自己的 CDK。Windows 按当前账户加密保存 CDK，安装新版后可以继续使用。留空保存会保留原值，需要删除时点「清除已保存的 CDK」。也可选择 GitHub Releases。镜像更新在当前安装目录内解压，校验完整 ZIP 和签名文件清单后，只替换有变化的发行文件。更新完成后可立即重启；遇到文件冲突时会提示并保留本地改动。
 
 [正式版脚本 v1.1.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.1.0)
 
@@ -50,6 +50,7 @@
 
 | 版本 | 发布方式 |
 | --- | --- |
+| [v2.2.3](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.3) | GUI 正式版 |
 | [v2.2.2](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.2) | GUI 正式版 |
 | [v2.2.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.1) | GUI 正式版 |
 | [v2.2.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.0) | GUI 正式版 |

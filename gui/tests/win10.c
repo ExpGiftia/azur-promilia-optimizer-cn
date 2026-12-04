@@ -27,7 +27,32 @@ static DWORD dup_plan(HKEY key, const GUID *id, GUID **out) {
     return SUCCEEDED(CoCreateGuid(*out)) ? 0 : 1;
 }
 static DWORD drop_plan(HKEY key, const GUID *id) { return 0; }
+static BOOL testClientManifest;
+static DWORD simulatedCreateError;
+static unsigned clientPrompts;
+static const wchar_t *expectedClientArgs;
+static BOOL WINAPI client_create(LPCWSTR exe, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta,
+                                BOOL inherit, DWORD flags, LPVOID env, LPCWSTR cwd,
+                                LPSTARTUPINFOW si, LPPROCESS_INFORMATION pi) {
+    if (testClientManifest) {
+        SetLastError(simulatedCreateError);
+        return FALSE;
+    }
+    return CreateProcessW(exe, cmd, pa, ta, inherit, flags, env, cwd, si, pi);
+}
 static BOOL elevation(SHELLEXECUTEINFOW *p) {
+    if (testClientManifest) {
+        ++clientPrompts;
+        if (wcscmp(p->lpVerb, L"open") || wcscmp(p->lpFile, fixture.launcher) ||
+            wcscmp(p->lpDirectory, fixture.root) ||
+            ((p->lpParameters || expectedClientArgs) &&
+             (!p->lpParameters || !expectedClientArgs || wcscmp(p->lpParameters, expectedClientArgs)))) {
+            SetLastError(ERROR_INVALID_PARAMETER);
+            return FALSE;
+        }
+        if (!deny)
+            return TRUE;
+    }
     if (deny) {
         SetLastError(ERROR_CANCELLED);
         return FALSE;
@@ -56,7 +81,9 @@ static BOOL fixture_busy(void) { return FALSE; }
 #define PowerDuplicateScheme dup_plan
 #define PowerDeleteScheme drop_plan
 #define ShellExecuteExW elevation
+#define CreateProcessW client_create
 #include "../native/performance.c"
+#undef CreateProcessW
 #include "../native/maintenance.c"
 #undef discover
 const wchar_t *tr(const wchar_t *id) { return id; }
@@ -238,6 +265,49 @@ static BOOL launched_by(const Client *c, DWORD parent) {
     CloseHandle(snapshot);
     return matched;
 }
+static int check_launcher_layouts(const wchar_t *root) {
+    Path cn, game, data, older, newer, expected, tmp;
+    Client found;
+    TEST(pathjoin(cn, root, L"AzurPromilia") && pathjoin(game, cn, L"AzurPromilia_Game"));
+    TEST(pathjoin(data, game, L"AzurPromilia_Data") && write_sample(data, L"fixture", tmp));
+    TEST(write_sample(game, L"AzurPromilia.exe", tmp));
+    TEST(pathjoin(older, cn, L"1.0.2.2") && write_sample(older, L"launcher.exe", tmp));
+    TEST(pathjoin(newer, cn, L"1.0.2.10") && write_sample(newer, L"launcher.exe", expected));
+    TEST(client_at(&found, L"CN", game) && !_wcsicmp(found.launcher, expected));
+    TEST(client_at(&found, L"CN", cn) && !_wcsicmp(found.launcher, expected));
+    Path channel;
+    TEST(pathjoin(channel, root, L"AzurPromilia bilibili") && MoveFileW(cn, channel));
+    TEST(pathjoin(newer, channel, L"1.0.2.10") && pathjoin(expected, newer, L"launcher.exe"));
+    TEST(pathjoin(game, channel, L"AzurPromilia_Game") && client_at(&found, L"CN", game) &&
+         !_wcsicmp(found.launcher, expected));
+    TEST(client_at(&found, L"CN", channel) && !_wcsicmp(found.launcher, expected));
+    Path jp;
+    TEST(pathjoin(jp, root, L"JP-game-only") && pathjoin(data, jp, L"AzurPromiliaJP_Data") &&
+         write_sample(data, L"fixture", tmp) && write_sample(jp, L"AzurPromiliaJP.exe", expected));
+    Path unrelated;
+    TEST(pathjoin(unrelated, root, L"another-install") && write_sample(unrelated, L"AZUPRO_JP_Gamelauncher.exe", tmp));
+    TEST(client_at(&found, L"JP", jp) && !_wcsicmp(found.exe, expected) && !*found.launcher);
+    return 0;
+}
+
+static int check_client_manifest(void) {
+    testClientManifest = TRUE;
+    simulatedCreateError = ERROR_ELEVATION_REQUIRED;
+    expectedClientArgs = NULL;
+    TEST(launch(fixture.launcher, L"", fixture.root, START_CLIENT) && clientPrompts == 1);
+    expectedClientArgs = L"source=2";
+    TEST(launch(fixture.launcher, expectedClientArgs, fixture.root, START_CLIENT) && clientPrompts == 2);
+    deny = TRUE;
+    TEST(!launch(fixture.launcher, expectedClientArgs, fixture.root, START_CLIENT) &&
+         GetLastError() == ERROR_CANCELLED && clientPrompts == 3);
+    deny = FALSE;
+    simulatedCreateError = ERROR_FILE_NOT_FOUND;
+    TEST(!launch(fixture.launcher, L"", fixture.root, START_CLIENT) &&
+         GetLastError() == ERROR_FILE_NOT_FOUND && clientPrompts == 3);
+    testClientManifest = FALSE;
+    wprintf(L"PASS split CN launcher, JP game-only discovery, manifest elevation, cancellation and missing EXE\n");
+    return 0;
+}
 static int check_launcher_options(const wchar_t *root) {
     const wchar_t *keys[] = {L"CN", L"JP", L"TW", L"KR"};
     Path base, src, target, marker;
@@ -314,9 +384,11 @@ static int exercise(const wchar_t *root) {
         StringCchPrintfW(taskIds[i], 96, L"Optimizer-Isolated-%08lX-%d", id.Data1, i);
         tasknames[i] = taskIds[i];
     }
+    TEST(!check_launcher_layouts(root));
     TEST(!check_ownership());
     plan = balanced;
     TEST(create_client(root, L"CN", FALSE));
+    TEST(!check_client_manifest());
     j.client = fixture;
     j.compatibilityMode = TRUE;
     j.keep = TRUE;

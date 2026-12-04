@@ -99,9 +99,20 @@ launcherMissing	Official launcher not found. Check the selected installation fol
 currentRelease	You are using the latest version.	最新バージョンをご利用中です。	目前使用的是最新版本。	当前使用的是最新版本。
 softwareUpdates	Software updates	ソフトウェア更新	軟體更新	软件更新
 saveKey	Save	保存	儲存	保存
-mirrorKeyHelp	Enter your personal download CDK. Windows encrypts it for your account. Save an empty field to clear it.	個人用 CDK を入力してください。Windows が暗号化して保存します。空欄で保存すると削除できます。	請輸入個人下載 CDK，由 Windows 依帳戶加密保存。留白後儲存即可清除。	输入个人下载 CDK，Windows 将按账户加密保存。留空后保存可清除。
-installMirror	Download to a new folder	新しいフォルダーにダウンロード	下載到新資料夾	下载到新目录
+mirrorKeyHelp	Enter your personal download CDK. Windows encrypts it for your account.	ダウンロード用の CDK を入力してください。現在の Windows アカウントで暗号化して保存します。	請輸入個人的下載 CDK，Windows 會為目前帳戶加密儲存。	输入个人下载 CDK，Windows 将按当前账户加密保存。
+mirrorKeySaved	A CDK is saved for this Windows account. Leave the field blank to keep it, or enter a replacement.	このアカウントには CDK が保存されています。空欄のままにすると現在の CDK が保持されます。変更する場合は新しい CDK を入力してください。	此帳戶已儲存 CDK。留白可保留原值，輸入新的 CDK 即可更換。	此账户已保存 CDK。留空保留原值，输入新的 CDK 即可更换。
+clearMirrorKey	Clear saved CDK	保存済みの CDK を削除	清除已儲存的 CDK	清除已保存的 CDK
+installMirror	Update this installation	このフォルダーに更新を適用	更新目前安裝的版本	更新当前安装
 updateTimeout	The update request timed out. Please try again.	更新の確認がタイムアウトしました。もう一度お試しください。	更新逾時，請再試一次。	更新超时，请重试。
-updateCollision	A version folder already exists here. Choose another location?	同名のフォルダーがあります。別の保存先を選びますか？	已有同名的版本資料夾。要選擇其他位置嗎？	已有同名版本目录，要选择其他位置吗？
+updateConflict	An existing file has local changes. Back it up and check the installation before retrying.	既存のファイルが変更されています。バックアップを取り、インストール先をご確認ください。	現有檔案已變更。請先備份並檢查安裝資料夾。	现有文件有本地改动。请先备份并检查安装目录。
+updateBusy	Another task is using this installation. Retry when it finishes.	別の処理が進行中です。完了後にもう一度お試しください。	其他工作正在使用此安裝資料夾，請稍後再試。	有其他任务正在使用当前安装，请稍后重试。
+updateRecovery	Recovery is pending. Close other copies, check folder permissions and reopen the optimizer.	復元が完了していません。他のインスタンスを閉じ、フォルダーの権限を確認してから再起動してください。	尚待復原。請關閉其他執行個體，確認資料夾權限後重新開啟。	尚待恢复。请关闭其他实例，检查目录权限后重新打开优化器。
+updateInstalled	The update is installed. Restart the optimizer to use it.	更新を適用しました。オプティマイザーを再起動してください。	已更新。請重新啟動最佳化工具以使用新版。	已更新。重新启动优化器即可使用新版。
+restartNow	Restart now	今すぐ再起動	立即重新啟動	立即重启
+keyExpired	Your MirrorChyan CDK has expired.	CDK の有効期限が切れています。	鏡像下載 CDK 已過期。	镜像下载 CDK 已过期。
+keyQuota	Your daily mirror download quota is exhausted. Try again tomorrow.	本日のダウンロード上限に達しました。明日もう一度お試しください。	今日下載次數已用完，請明天再試。	今日下载次数已用完，请明天再试。
+keyType	This CDK is for a different resource.	この CDK は別のリソース用です。	此 CDK 不適用於本資源。	此 CDK 不适用于当前资源。
+keyBlocked	This CDK is blocked. Contact MirrorChyan support.	この CDK は利用停止中です。MirrorChyan にお問い合わせください。	此 CDK 已停用，請聯絡 Mirror 酱 客服。	此 CDK 已停用，请联系 Mirror 酱客服。
+noMirrorRelease	No mirror release is available for this channel and platform.	このチャンネルとプラットフォームで利用可能な更新はありません。	鏡像站尚未提供此通道與平台的版本。	镜像暂未提供该通道和平台的版本。
 cancelUpdateHint	Cancel the update and close the optimizer? Your current installation stays available.	更新を中止して終了しますか？ 現在のバージョンは引き続き利用できます。	要取消更新並關閉程式嗎？目前的版本仍可使用。	要取消更新并关闭优化器吗？当前版本仍可使用。
 cancelUpdateExit	Cancel update and close	更新を中止して終了	取消更新並關閉	取消更新并关闭

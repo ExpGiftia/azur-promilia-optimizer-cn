@@ -115,6 +115,7 @@ static HWND btn[B_LAST - B_THEME], logview;
 static HFONT font, captionFont, bold, title, num, smallLaunch, logFont, icons, foxoIconFace, launchFace;
 static HBRUSH bgBrush, editBrush;
 static COLORREF bg, card, inner, fg, muted, accent;
+static MirrorRequest *pendingUpdate;
 static BOOL dark, admin, all = MAINLAND, wsl, autoscroll = TRUE, busy, updating;
 static int theme = 0, waitSec = 180, minutes = 5, selected = -1, dpi = 96, logTop = 510;
 enum { COLUMN_GAP = 9 };
@@ -606,6 +607,10 @@ static BOOL needs_client(Action a) { return a == PLAY || a == OPTIMIZE || a == F
 static BOOL prompt(const wchar_t *heading, const wchar_t *message, const wchar_t *action,
                    const wchar_t *pathLabel, const wchar_t *path, const wchar_t *folder, BOOL error);
 static void begin_action(Action a) {
+    if (updating && pendingUpdate && pendingUpdate->destination[0]) {
+        say(L"%s", tr(L"updateBusy"));
+        return;
+    }
     if (busy || (needs_client(a) && selected < 0))
         return;
     Job next = {0};
@@ -672,7 +677,7 @@ static void begin_action(Action a) {
         export_log(TRUE);
     }
 }
-static MirrorRequest *pendingUpdate;
+
 static BOOL showCheckResult, closeAfterUpdate;
 static void start_update(MirrorRequest *job) {
     pendingUpdate = job;
@@ -819,6 +824,7 @@ typedef struct {
     DWORD delayMs;
     ULONGLONG unlockAt;
     wchar_t *secret;
+    BOOL releaseNotes;
 } ErrorView;
 enum { PROMPT_COUNTDOWN_TIMER = 1, DIRECT_LAUNCH_DELAY_MS = 15000 };
 static void error_colors(HWND w) {
@@ -897,6 +903,16 @@ static void layout_prompt(HWND w, ErrorView *v) {
     SelectObject(dc, normal);
     int bodyHeight =
         max(lineHeight, measure_text(dc, v->message, width, DT_WORDBREAK | DT_EDITCONTROL).bottom + 2);
+    if (v->releaseNotes) {
+        // Reserve the title, version, footer and window frame before sizing the scrolling note.
+        int fixed = bar + 4 * pad + titleHeight + 2 * lineHeight + 3 * gap + btnHeight;
+        if (footer > width)
+            fixed += 2 * (btnHeight + gap);
+        int available = mon.rcWork.bottom - mon.rcWork.top - fixed;
+        int textWidth = max(1, width - GetSystemMetricsForDpi(SM_CXVSCROLL, dpiHere) - gap);
+        int wrapped = measure_text(dc, v->message, textWidth, DT_WORDBREAK | DT_EDITCONTROL).bottom + lineHeight;
+        bodyHeight = max(lineHeight, min(available, min(wrapped, MulDiv(300, dpiHere, 96))));
+    }
     SelectObject(dc, previous);
     ReleaseDC(w, dc);
     int y = pad + titleHeight + gap;
@@ -1005,6 +1021,16 @@ static INT_PTR CALLBACK error_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         errorWindow = w;
         SetWindowTextW(w, tr(L"desk"));
         SetDlgItemTextW(w, IDC_ERROR_TITLE, v->title);
+        if (v->releaseNotes) {
+            HWND label = GetDlgItem(w, IDC_ERROR_BODY);
+            HWND notes = CreateWindowExW(0, L"EDIT", v->message, WS_CHILD | WS_VISIBLE | WS_TABSTOP |
+                WS_VSCROLL | ES_READONLY | ES_MULTILINE | ES_AUTOVSCROLL, 0, 0, 0, 0, w,
+                (HMENU)(INT_PTR)IDC_ERROR_BODY, GetModuleHandleW(NULL), NULL);
+            if (notes)
+                DestroyWindow(label);
+            else
+                v->releaseNotes = FALSE;
+        }
         SetDlgItemTextW(w, IDC_ERROR_BODY, v->message);
         SetDlgItemTextW(w, IDC_ERROR_FOLDER, v->secondary ? v->secondary : tr(L"openLogs"));
         if (!v->secondary && (!v->error || !*v->folder))
@@ -1138,27 +1164,32 @@ static BOOL prompt(const wchar_t *heading, const wchar_t *message, const wchar_t
 }
 static BOOL edit_mirror_cdk(void) {
     wchar_t key[256] = {0};
-    ErrorView v = {.title = L"MirrorChyan CDK", .message = tr(L"mirrorKeyHelp"), .action = tr(L"saveKey"),
-                   .pathLabel = L"CDK", .path = L"", .secret = key};
-    if (present_prompt(&v) != IDYES)
-        return FALSE;
-    BOOL ok = TRUE;
-    if (ok && key[0]) {
+    DWORD bytes = 0;
+    BOOL saved = RegGetValueW(HKEY_CURRENT_USER, launchSettingsKey, L"MirrorCDK", RRF_RT_REG_BINARY,
+                              NULL, NULL, &bytes) == ERROR_SUCCESS && bytes;
+    ErrorView v = {.title = L"MirrorChyan CDK", .message = tr(saved ? L"mirrorKeySaved" : L"mirrorKeyHelp"),
+                   .action = tr(L"saveKey"), .pathLabel = L"CDK", .path = L"", .secret = key,
+                   .secondary = saved ? tr(L"clearMirrorKey") : NULL};
+    INT_PTR choice = present_prompt(&v);
+    StrTrimW(key, L" \t\r\n");
+    BOOL ok = TRUE, replaced = FALSE;
+    if (choice == IDYES && key[0]) {
         DATA_BLOB input = {(DWORD)(wcslen(key) * sizeof(wchar_t)), (BYTE *)key}, encrypted = {0};
         ok = CryptProtectData(&input, NULL, NULL, NULL, NULL, CRYPTPROTECT_UI_FORBIDDEN, &encrypted);
         if (ok) {
             ok = RegSetKeyValueW(HKEY_CURRENT_USER, launchSettingsKey, L"MirrorCDK", REG_BINARY,
                                  encrypted.pbData, encrypted.cbData) == ERROR_SUCCESS;
             LocalFree(encrypted.pbData);
+            replaced = ok;
         }
-    } else if (ok) {
+    } else if (saved && choice == IDC_ERROR_FOLDER) {
         LSTATUS rc = RegDeleteKeyValueW(HKEY_CURRENT_USER, launchSettingsKey, L"MirrorCDK");
         ok = rc == ERROR_SUCCESS || rc == ERROR_FILE_NOT_FOUND;
     }
     SecureZeroMemory(key, sizeof(key));
     if (!ok)
         show_error(tr(L"failed"), L"MirrorChyan CDK", NULL, NULL, FALSE);
-    return ok;
+    return replaced;
 }
 static BOOL confirm_disable_compatibility(void) {
     ErrorView view = {
@@ -1702,8 +1733,18 @@ static LRESULT CALLBACK proc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
         if (wp == 5 && job) {
-            BOOL accept = prompt(tr(L"softwareUpdates"), *job->notes ? job->notes : tr(L"new"),
-                                 tr(L"installMirror"), L"MirrorChyan", job->version, NULL, FALSE);
+            ErrorView view = {.title = tr(L"softwareUpdates"), .message = *job->notes ? job->notes : tr(L"new"),
+                              .action = tr(L"installMirror"), .pathLabel = L"MirrorChyan", .path = job->version,
+                              .secondary = tr(L"viewRelease"), .releaseNotes = TRUE};
+            INT_PTR choice = present_prompt(&view);
+            if (choice == IDC_ERROR_FOLDER) {
+                wchar_t url[256];
+                if (SUCCEEDED(StringCchPrintfW(url, COUNT(url),
+                        L"https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/%s", job->version)) &&
+                    (INT_PTR)ShellExecuteW(wnd, L"open", url, NULL, NULL, SW_SHOWNORMAL) <= 32)
+                    show_error(tr(L"browserError"), L"GitHub", url, NULL, FALSE);
+            }
+            BOOL accept = choice == IDYES;
             if (accept) {
                 DWORD bytes = 0;
                 if (RegGetValueW(HKEY_CURRENT_USER, launchSettingsKey, L"MirrorCDK", RRF_RT_REG_BINARY,
@@ -1712,24 +1753,22 @@ static LRESULT CALLBACK proc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
                         RegGetValueW(HKEY_CURRENT_USER, launchSettingsKey, L"MirrorCDK", RRF_RT_REG_BINARY,
                                      NULL, NULL, &bytes) == ERROR_SUCCESS && bytes;
             }
-            if (accept && folder(job->destination, tr(L"installMirror"))) {
+            if (accept && busy)
+                say(L"%s", tr(L"updateBusy"));
+            if (accept && !busy && SUCCEEDED(StringCchCopyW(job->destination, CAP, appdir))) {
                 job->manual = TRUE;
                 start_update(job);
                 return 0;
             }
         }
         if (!wp && job->destination[0]) {
-            Path destination;
-            if (SUCCEEDED(StringCchPrintfW(destination, CAP, L"%s\\AzurPromilia-%s-%s", job->destination,
-                                           DEFAULT_LANGUAGE == 0 ? L"en" : L"cn", job->version)) &&
-                (INT_PTR)ShellExecuteW(wnd, L"open", destination, NULL, NULL, SW_SHOWNORMAL) <= 32)
-                show_error(tr(L"folderError"), tr(L"location"), destination, NULL, FALSE);
-        }
-        if (wp == 7 && job->destination[0] &&
-            prompt(tr(L"softwareUpdates"), tr(L"updateCollision"), tr(L"installMirror"), NULL, NULL, NULL, FALSE) &&
-            folder(job->destination, tr(L"installMirror"))) {
-            start_update(job);
-            return 0;
+            say(L"%s", tr(L"updateInstalled"));
+            if (prompt(tr(L"softwareUpdates"), tr(L"updateInstalled"), tr(L"restartNow"), NULL, NULL, NULL, FALSE)) {
+                if ((INT_PTR)ShellExecuteW(wnd, L"open", self, NULL, appdir, SW_SHOWNORMAL) > 32)
+                    PostMessageW(wnd, WM_CLOSE, 0, 0);
+                else
+                    show_error(tr(L"failed"), tr(L"location"), self, NULL, FALSE);
+            }
         }
         if (wp == 4 && edit_mirror_cdk()) {
             DWORD bytes = 0;
@@ -1743,7 +1782,11 @@ static LRESULT CALLBACK proc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
         free(job);
         if (wp == 3 && notify)
             prompt(tr(L"softwareUpdates"), tr(L"currentRelease"), NULL, L"MirrorChyan", OPT_VER, NULL, FALSE);
-        if ((wp == 2 || wp == 6) && notify && prompt(tr(L"update"), tr(wp == 6 ? L"updateTimeout" : L"failed"),
+        const wchar_t *issue = wp == 2 ? L"failed" : wp == 6 ? L"updateTimeout" : wp == 7 ? L"updateConflict" :
+            wp == 8 ? L"updateBusy" : wp == 9 ? L"updateRecovery" : wp == 10 ? L"keyExpired" :
+            wp == 11 ? L"keyQuota" : wp == 12 ? L"keyType" : wp == 13 ? L"keyBlocked" :
+            wp == 14 ? L"noMirrorRelease" : NULL;
+        if (issue && (notify || wp == 9) && prompt(tr(L"update"), tr(issue),
                           tr(L"viewRelease"), NULL, NULL, NULL, FALSE)) {
             const wchar_t *url = MAINLAND
                 ? L"https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases"

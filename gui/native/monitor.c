@@ -234,8 +234,8 @@ static BOOL mirror_update(MirrorRequest *job, DWORD *result) {
         FAILED(StringCchPrintfW(offer, COUNT(offer), L"%s\\offer.txt", folder)) ||
         !GetSystemDirectoryW(shell, COUNT(shell)) ||
         FAILED(StringCchCatW(shell, COUNT(shell), L"\\WindowsPowerShell\\v1.0\\powershell.exe")) ||
-        FAILED(StringCchPrintfW(cmd, COUNT(cmd), L"\"%s\" -NoProfile -ExecutionPolicy RemoteSigned -NonInteractive -STA -File \"%s\" -Current %s -Package %s -Manual %d",
-            shell, fileName, OPT_VER, DEFAULT_LANGUAGE == 0 ? L"en" : L"cn", job->manual)) ||
+        FAILED(StringCchPrintfW(cmd, COUNT(cmd), L"\"%s\" -NoProfile -ExecutionPolicy RemoteSigned -NonInteractive -STA -File \"%s\" -Current %s -Package %s -Manual %d -InstallRoot \"%s\\.\"",
+            shell, fileName, OPT_VER, DEFAULT_LANGUAGE == 0 ? L"en" : L"cn", job->manual, appdir)) ||
         (job->destination[0] && (FAILED(StringCchPrintfW(stage, CAP, L"%s\\.azur-update-%s",
             job->destination, guidText)) || FAILED(StringCchPrintfW(cmd + wcslen(cmd), COUNT(cmd) - wcslen(cmd),
             L" -TargetVersion %s -Destination \"%s\\.\" -Scratch \"%s\"", job->version, job->destination, stage)))) ||
@@ -276,9 +276,24 @@ static BOOL mirror_update(MirrorRequest *job, DWORD *result) {
             }
             ok = wait == WAIT_OBJECT_0 &&
                  GetExitCodeProcess(pi.hProcess, result) &&
-                 (*result == 0 || (*result >= 3 && *result <= 7));
-            if (wait == WAIT_TIMEOUT) {
-                *result = 6;
+                 (*result == 0 || (*result >= 3 && *result <= 14));
+            if (wait != WAIT_OBJECT_0 && job->destination[0] && ownsStage) {
+                // The stage is disposable. The durable undo log lives beside the installed EXE.
+                wchar_t recover[4096];
+                PROCESS_INFORMATION recovery = {0};
+                if (SUCCEEDED(StringCchPrintfW(recover, COUNT(recover),
+                        L"\"%s\" -NoProfile -ExecutionPolicy RemoteSigned -NonInteractive -File \"%s\" -RecoverOnly -InstallRoot \"%s\\.\"",
+                        shell, fileName, appdir)) && CreateProcessW(shell, recover, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL, &si, &recovery)) {
+                    DWORD recovered = 1;
+                    if (WaitForSingleObject(recovery.hProcess, 60000) == WAIT_OBJECT_0)
+                        GetExitCodeProcess(recovery.hProcess, &recovered);
+                    if (recovered) { *result = 9; ok = TRUE; }
+                    CloseHandle(recovery.hThread);
+                    CloseHandle(recovery.hProcess);
+                }
+            }
+            if (!ok && (wait == WAIT_TIMEOUT || wait == WAIT_OBJECT_0 + 1)) {
+                *result = wait == WAIT_TIMEOUT ? 6 : ERROR_CANCELLED;
                 ok = TRUE;
             }
             CloseHandle(pi.hThread);

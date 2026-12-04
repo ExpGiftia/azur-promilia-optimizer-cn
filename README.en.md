@@ -14,7 +14,7 @@ Apply performance settings and launch the Chinese PC client in one click. Manage
 
 </div>
 
-[v2.2.2](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.2) · Choose between the official launcher and direct game launch in Options. [What changed](RELEASE-NOTES.en.md)
+[v2.2.3](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.3) · This release fixes CN launcher detection and unreadable Chinese update notes. MirrorChyan can now update the current installation and keep your saved CDK. [What changed](RELEASE-NOTES.en.md)
 
 > The release ZIPs in this repository include the GUI and BAT tools. The standalone GUI is also available. [Download the standalone GUI](https://github.com/ExpGiftia/azur-promilia-optimizer-gui/releases/latest)
 
@@ -41,7 +41,7 @@ When turning off compatibility mode, wait 15 seconds in the confirmation dialog,
 
 **[Archived CN GUI v2.0.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.0.0)** · [Archived user guide](docs/GUI-v2.0.0.en.md)
 
-In builds with MirrorChyan support, open **Settings → Software updates → Check for updates**. The optimizer checks the release channel and language of the installed package. Version checks are free. For mirror downloads, enter your personal CDK under **MirrorChyan CDK** in the same menu. Windows encrypts it for your account. Save an empty field to clear it, or choose GitHub Releases to download directly. The optimizer verifies the full ZIP and signed file manifest, installs it in a new folder and opens that folder. Start the new Optimizer.exe from there. Your existing copy remains available.
+In builds with MirrorChyan support, open **Settings → Software updates → Check for updates**. The optimizer checks the release channel and language of the installed package. Version checks are free. For mirror downloads, enter your personal CDK under **MirrorChyan CDK** in the same menu. Windows encrypts the CDK for your account and retains it across updates. Saving a blank field keeps the existing key. Use **Clear saved CDK** to remove it. GitHub Releases is also available. The updater stages the ZIP inside the installation folder, verifies its hash and signed manifest, and replaces changed release files. Restart to use the new version. Conflicting local edits are preserved and reported.
 
 [Stable scripts v1.1.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.1.0)
 
@@ -50,6 +50,7 @@ In builds with MirrorChyan support, open **Settings → Software updates → Che
 
 | Version | Distribution |
 | --- | --- |
+| [v2.2.3](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.3) | Stable GUI release |
 | [v2.2.2](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.2) | Stable GUI release |
 | [v2.2.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.1) | Stable GUI release |
 | [v2.2.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.0) | GUI stable release |
