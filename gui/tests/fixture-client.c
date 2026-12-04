@@ -22,10 +22,15 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE prev, PWSTR args, int show) {
         wchar_t cwd[MAX_PATH];
         if (!GetCurrentDirectoryW(MAX_PATH, cwd) || _wcsicmp(cwd, dir))
             return 6;
-        PathCombineW(p, dir, L"plain-launcher");
-        BOOL cnCompatibility = launcher && !_wcsicmp(name, L"launcher.exe") &&
-                               GetFileAttributesW(p) == INVALID_FILE_ATTRIBUTES;
-        if (wcscmp(args, cnCompatibility ? L"source=2" : L""))
+        const wchar_t *expected = L"";
+        if (launcher && !_wcsicmp(name, L"launcher.exe"))
+            expected = L"source=2";
+        if (!launcher) {
+            PathCombineW(p, dir, L"direct-game");
+            if (GetFileAttributesW(p) != INVALID_FILE_ATTRIBUTES)
+                expected = L"-start=azurpromilia_launcher";
+        }
+        if (wcscmp(args, expected))
             return 3;
     }
     if (launcher) {

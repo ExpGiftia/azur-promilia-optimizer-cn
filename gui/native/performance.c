@@ -313,8 +313,7 @@ static BOOL run_settings(const Job *j, BeforeSystem *before) {
     BOOL start = j->action == PLAY || j->action == FOXO;
     if ((start || j->action == OPTIMIZE) && !file(c.exe))
         return failure(tr(L"none"), ERROR_FILE_NOT_FOUND);
-    BOOL needsLauncher = start && !process_id(c.exe);
-    if (needsLauncher && (!file(c.launcher) || !_wcsicmp(c.launcher, c.exe)))
+    if (start && j->compatibilityMode && !process_id(c.exe) && (!file(c.launcher) || !_wcsicmp(c.launcher, c.exe)))
         return failure(tr(L"launcherMissing"), ERROR_FILE_NOT_FOUND);
     Path root, pyw, portable = L"";
     if (j->action == FOXO && (!MAINLAND || wcscmp(c.key, L"JP") || (!find_foxo_exe(portable) && !foxo(root, pyw))))
@@ -334,14 +333,17 @@ static BOOL run_settings(const Job *j, BeforeSystem *before) {
     }
     if (j->action == TUNE)
         return !j->wsl || run_system(L"wsl.exe", L"--shutdown", NULL);
-    if (needsLauncher && !process_id(c.exe)) {
-        const wchar_t *exe = c.launcher;
-        const wchar_t *args = j->compatibilityMode && !wcscmp(c.key, L"CN") &&
-                              !_wcsicmp(PathFindFileNameW(exe), L"launcher.exe") ? L"source=2" : L"";
+    if (start && !process_id(c.exe)) {
+        const wchar_t *exe = j->compatibilityMode ? c.launcher : c.exe;
+        const wchar_t *args = L"";
+        if (!j->compatibilityMode)
+            args = L"-start=azurpromilia_launcher";
+        else if (!wcscmp(c.key, L"CN") && !_wcsicmp(PathFindFileNameW(exe), L"launcher.exe"))
+            args = L"source=2";
         Path cwd;
         StringCchCopyW(cwd, CAP, exe);
         PathRemoveFileSpecW(cwd);
-        say(L"%s · %s", tr(L"launch"), exe);
+        say(L"%s · %s %s", tr(L"launch"), exe, args);
         if (!process_id(exe) && !launch(exe, args, cwd, FALSE))
             return FALSE;
     }

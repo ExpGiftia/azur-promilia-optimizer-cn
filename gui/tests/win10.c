@@ -216,9 +216,9 @@ static int check_portable_foxo(const wchar_t *root) {
     wprintf(L"PASS portable Foxo discovery, remembered selection, working directory, duplicate launch and moved folder\n");
     return 0;
 }
-static BOOL launched_by_launcher(const Client *c) {
-    DWORD game = process_id(c->exe), launcher = process_id(c->launcher);
-    if (!game || !launcher)
+static BOOL launched_by(const Client *c, DWORD parent) {
+    DWORD game = process_id(c->exe);
+    if (!game || !parent)
         return FALSE;
     for (int i = 0; i < 40 && !ready(game); ++i)
         Sleep(50);
@@ -231,7 +231,7 @@ static BOOL launched_by_launcher(const Client *c) {
     BOOL matched = FALSE;
     for (BOOL ok = Process32FirstW(snapshot, &pe); ok; ok = Process32NextW(snapshot, &pe)) {
         if (pe.th32ProcessID == game) {
-            matched = pe.th32ParentProcessID == launcher;
+            matched = pe.th32ParentProcessID == parent;
             break;
         }
     }
@@ -256,7 +256,7 @@ static int check_launcher_options(const wchar_t *root) {
         TEST(execute_job(&j));
         DWORD game = process_id(fixture.exe);
         DWORD launcher = process_id(fixture.launcher);
-        TEST(launched_by_launcher(&fixture));
+        TEST(launched_by(&fixture, process_id(fixture.launcher)));
         j.compatibilityMode = FALSE;
         j.keep = FALSE;
         TEST(execute_job(&j) && process_id(fixture.exe) == game && process_id(fixture.launcher) == launcher);
@@ -269,17 +269,20 @@ static int check_launcher_options(const wchar_t *root) {
             stop_fixture(fixture.launcher);
         stop_fixture(fixture.exe);
 
-        // With compatibility off, the launcher and its game child must both receive zero arguments.
-        TEST(write_sample(fixture.root, L"plain-launcher", marker));
+        TEST(write_sample(fixture.root, L"direct-game", marker));
         j.compatibilityMode = FALSE;
         j.action = PLAY;
-        TEST(execute_job(&j) && launched_by_launcher(&fixture));
+        j.client.launcher[0] = 0;
+        TEST(execute_job(&j) && launched_by(&fixture, GetCurrentProcessId()) && !process_id(fixture.launcher));
+        game = process_id(fixture.exe);
+        j.compatibilityMode = TRUE;
+        TEST(execute_job(&j) && process_id(fixture.exe) == game && !process_id(fixture.launcher));
         stop_fixture(fixture.exe);
-        stop_fixture(fixture.launcher);
         TEST(DeleteFileW(marker));
+        j.client = fixture;
         j.action = RESTORE_POWER;
         TEST(execute_job(&j));
-        wprintf(L"PASS %s launcher %s and verified launcher parent with no added game arguments\n", keys[i],
+        wprintf(L"PASS %s launcher %s and verified both launch parents and exact arguments\n", keys[i],
                 jp ? L"always kept in compatibility mode" : L"keep and close");
     }
     return 0;
@@ -315,7 +318,8 @@ static int exercise(const wchar_t *root) {
     plan = balanced;
     TEST(create_client(root, L"CN", FALSE));
     j.client = fixture;
-    TEST(write_sample(fixture.root, L"plain-launcher", extra));
+    j.compatibilityMode = TRUE;
+    j.keep = TRUE;
     j.action = PLAY;
     StringCchCopyW(j.client.launcher, CAP, L"missing-launcher.exe");
     TEST(!execute_job(&j) && !process_id(fixture.exe));
@@ -324,12 +328,13 @@ static int exercise(const wchar_t *root) {
     j.client = fixture;
     Path spawn;
     TEST(write_sample(fixture.root, L"spawn-game", spawn));
-    TEST(execute_job(&j) && launched_by_launcher(&fixture));
+    TEST(execute_job(&j) && launched_by(&fixture, process_id(fixture.launcher)));
     DWORD firstGame = process_id(fixture.exe), firstLauncher = process_id(fixture.launcher);
     TEST(execute_job(&j) && process_id(fixture.exe) == firstGame && process_id(fixture.launcher) == firstLauncher);
     stop_fixture(fixture.launcher);
     stop_fixture(fixture.exe);
-    TEST(DeleteFileW(spawn) && DeleteFileW(extra));
+    TEST(DeleteFileW(spawn));
+    j.keep = FALSE;
     j.action = RESTORE_POWER;
     TEST(execute_job(&j));
     wprintf(L"PASS official launcher, exact arguments and working directory, missing launcher and repeat launch\n");
@@ -402,8 +407,8 @@ static int exercise(const wchar_t *root) {
     j.client = fixture;
     j.action = PLAY;
     j.compatibilityMode = FALSE;
-    TEST(write_sample(fixture.root, L"plain-launcher", extra) && execute_job(&j));
-    TEST(launched_by_launcher(&fixture));
+    TEST(write_sample(fixture.root, L"direct-game", extra) && execute_job(&j));
+    TEST(launched_by(&fixture, GetCurrentProcessId()) && !process_id(fixture.launcher));
     stop_fixture(fixture.exe);
     stop_fixture(fixture.launcher);
     TEST(DeleteFileW(extra));

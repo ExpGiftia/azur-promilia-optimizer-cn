@@ -19,7 +19,12 @@ function Select-AzurLaunchClient {
     $launcherOnly = $null
     foreach ($client in $candidates) {
         $hasGame = $client.ExePath -and (Test-Path -LiteralPath $client.ExePath -PathType Leaf)
+        if (!$CompatibilityMode) {
+            if ($hasGame) { return $client }
+            continue
+        }
         $hasLauncher = $client.LauncherPath -and (Test-Path -LiteralPath $client.LauncherPath -PathType Leaf)
+        $hasLauncher = $hasLauncher -and $client.LauncherPath -ine $client.ExePath
         if ($hasGame -and $hasLauncher) { return $client }
         if ($hasGame -and !$gameOnly) { $gameOnly = $client }
         if ($hasLauncher -and !$launcherOnly) { $launcherOnly = $client }
@@ -29,14 +34,16 @@ function Select-AzurLaunchClient {
 }
 
 function Get-AzurGameStartInfo($Client, [bool]$CompatibilityMode) {
-    $path = $Client.LauncherPath
-    if (!$path -or $path -ieq $Client.ExePath) { return }
+    $path = if ($CompatibilityMode) { $Client.LauncherPath } else { $Client.ExePath }
+    if (!$path -or ($CompatibilityMode -and $path -ieq $Client.ExePath)) { return }
     # Windows PowerShell 5.1 Start-Process adds a trailing space to the raw argument string.
     $launch = New-Object System.Diagnostics.ProcessStartInfo
     $launch.FileName = $path
     $launch.WorkingDirectory = [IO.Path]::GetDirectoryName($path)
     $launch.UseShellExecute = $true
-    if ($CompatibilityMode -and $Client.Key -eq 'CN' -and [IO.Path]::GetFileName($path) -ieq 'launcher.exe') {
+    if (!$CompatibilityMode) {
+        $launch.Arguments = '-start=azurpromilia_launcher'
+    } elseif ($Client.Key -eq 'CN' -and [IO.Path]::GetFileName($path) -ieq 'launcher.exe') {
         $launch.Arguments = 'source=2'
     }
     return $launch
@@ -45,8 +52,8 @@ function Get-AzurGameStartInfo($Client, [bool]$CompatibilityMode) {
 # SIG # Begin signature block
 # MIIHbwYJKoZIhvcNAQcCoIIHYDCCB1wCAQExDzANBglghkgBZQMEAgEFADB5Bgor
 # BgEEAYI3AgEEoGswaTA0BgorBgEEAYI3AgEeMCYCAwEAAAQQH8w7YFlLCE63JNLG
-# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCAc281ahuj3PDu2
-# //Qg78CKPIF9DU561mddV2c6Z0XA3aCCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
+# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCDeR6mFviiGEMD4
+# NyYp1XsmHgWmAG+TmM6Sug2ZHHv9v6CCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
 # uEf6P6t3S1+IMA0GCSqGSIb3DQEBCwUAMDkxNzA1BgNVBAMMLkV4cEdpZnRpYSBB
 # enVyIFByb21pbGlhIE9wdGltaXplciBDb2RlIFNpZ25pbmcwHhcNMjYxMTMwMjMz
 # ODEzWhcNMjkxMTMwMjM0ODEzWjA5MTcwNQYDVQQDDC5FeHBHaWZ0aWEgQXp1ciBQ
@@ -73,14 +80,14 @@ function Get-AzurGameStartInfo($Client, [bool]$CompatibilityMode) {
 # dGlhIEF6dXIgUHJvbWlsaWEgT3B0aW1pemVyIENvZGUgU2lnbmluZwIQJK6WGtDK
 # x7hH+j+rd0tfiDANBglghkgBZQMEAgEFAKCBhDAYBgorBgEEAYI3AgEMMQowCKAC
 # gAChAoAAMBkGCSqGSIb3DQEJAzEMBgorBgEEAYI3AgEEMBwGCisGAQQBgjcCAQsx
-# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCCU2HxnC2MnU+VsRqJKdF8W
-# WyY3JiyRdyOkgd1CsxDWRTANBgkqhkiG9w0BAQEFAASCAYCNHq6ynH1gVi9WzdKu
-# 7iNSvX6rnGN4qfvVF6OS0PrCHaMd6XLnpMgiOpxuDZDkhPp24F/KXyfP0r6e51Mq
-# Nef/0EOc5ZQMTrAW8985HwgTyq5zl/lj+c1lyuYIgCi7LHbDAmS6Ppjtf7JkB874
-# fK4DmCsOWGPFyoufssYtKvyHqEUJS+FHXEIb7llY9W1/wKWFBqXvt4HFklUOoqkt
-# v3AfyDG53speI/Gw52prDj6fSVm5Dpqgq2yAsA1QMM8Z6QlxomOO0e/e317cKraN
-# lLYeQdNto4HcKlI6LknvdjnI+iYVar/wBkOb/sNmCRRAkkZt2UoJbmh6XKhE4OfR
-# 91/VIotPihE9iZ2WsWM9bcwSJmRLR2HlNB9mbDIme1/Jrs3c3re8ACwHFccybp1V
-# fuQfvv2veyZa0dISt+aL93gBPkUy6GV4GcHZeZMgpqyvyQwTqFNEe8UUKgxFZXpc
-# z99IksbQ6XQ63MJF0Ivsipmy0bzbN37m0592n9Z2FC/1ZJg=
+# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCAKP8KEOemirRL9p8pGczIq
+# qO15NHl3TuG6eff1WosrJjANBgkqhkiG9w0BAQEFAASCAYALbLHthm3MoiIXuQHj
+# sBx/84I94b/JjtKGJaMfFRgkoUKGeuRZQSY393BL0CsRh59iWOV/oeaKofBpzF08
+# 3ysymkDiaA8afjUZ5EdPvrPDtjim0aY8/K7NDkw03bgsIomXI2XqlRhgi80tqPyF
+# A3w13Sfgsko6h/+eQYDdwAFeNeN30DDjPcR+l9OxbTfpIfmRw8d/P90zsX/OaKSR
+# mUNjjQ8jnftHPHieIiw7mHJY9cI4GFmKmsjm3W6w7iQnn6VsWIbkfsnVNxPOMKiz
+# 3mNw0aBHWGZz86QdsdjMHMFczWd6umRxK8j+LpcmomdKb3IP7TjvC82rhW0Hh80T
+# /Xcy8/zpfkTgMlWKzYSj0Y+6LzFUxpGMKsrBy0WkGHUzCxLTbegJR6+8znwtX406
+# D63Q6u1e92IvMpRbxodlYs53B9QVjK1PUXIfwPXXeR6bNwDyueVE5KroVdO5RYoP
+# 3FRxq4c9j5ZRHguuaeZvN0OzWFBXVV+xjRErF3j4Z/x/Egk=
 # SIG # End signature block

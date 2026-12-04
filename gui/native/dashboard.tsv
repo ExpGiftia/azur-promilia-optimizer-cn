@@ -20,10 +20,10 @@ pickClient	Select installation	インストール先を選択	選擇用戶端	�
 admin	Administrator	管理者	系統管理員	管理员
 standard	Standard user	一般ユーザー	一般使用者	普通用户
 keep	Keep launcher open	ランチャーを保持	保留啟動器	保留启动器
-keepCompatibilityOnly	Keep launcher open (always on)	ランチャーを保持（常にオン）	保留啟動器（固定開啟）	保留启动器（固定开启）
+keepCompatibilityOnly	Keep launcher (not used)	ランチャーを保持（対象外）	保留啟動器（不適用）	保留启动器（不适用）
 keepLockedJP	Keep launcher open (locked for JP)	ランチャーを保持（日本版は変更不可）	保留啟動器（日服鎖定）	保留启动器（日服锁定）
 directLaunchWarningTitle	Turn off compatibility mode?	互換モードを無効にしますか？	要關閉相容模式嗎？	要关闭兼容模式吗？
-directLaunchWarning	The official launcher will still start the game. The optimizer will open the launcher without arguments and leave it running.	無効にした場合も、ゲームは公式ランチャーから起動します。最適化ツールは引数を付けずにランチャーを開き、ゲーム起動後もそのままにします。	關閉後仍會透過官方啟動器啟動遊戲。最佳化工具會以無參數方式開啟啟動器，並讓它保持執行。	关闭后，游戏仍由官方启动器启动。优化器会不带参数打开启动器，并在游戏启动后保留它。
+directLaunchWarning	The optimizer will start the game directly. If your client needs the launcher for updates or sign-in, turn compatibility mode back on.	ゲームを直接起動します。更新やログインに公式ランチャーが必要な場合は、互換モードを再度有効にしてください。	將直接啟動遊戲。若更新或登入需要官方啟動器，請重新開啟相容模式。	将直接启动游戏。如果更新或登录需要官方启动器，请重新开启兼容模式。
 directLaunchCountdown	Buttons unlock in %u s.	あと %u 秒で操作できます。	還有 %u 秒可操作。	请等待 %u 秒后操作。
 disableCompatibility	Turn off compatibility mode	互換モードを無効にする	關閉相容模式	关闭兼容模式
 wsl	Shut down WSL2	WSL2 を終了	關閉 WSL2	关闭 WSL2

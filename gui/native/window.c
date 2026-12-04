@@ -151,7 +151,9 @@ static int selected_server(void) {
 }
 static BOOL keep_selected_launcher(void) {
     int server = selected_server();
-    if (server >= 0 && (!compatibilityMode || server == SERVER_JP))
+    if (!compatibilityMode)
+        return FALSE;
+    if (server == SERVER_JP)
         return TRUE;
     return server >= 0 && keepLauncher[server];
 }

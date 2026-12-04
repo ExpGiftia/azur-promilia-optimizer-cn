@@ -1,6 +1,6 @@
-## v2.2.1
+## v2.2.2
 
-The official launcher starts the game even when compatibility mode is off. The optimizer leaves the launcher open and passes no arguments to the game.
+Choose between the official launcher and direct game launch in Options.
 
 > **Windows may show an untrusted publisher by default.** This release uses a self-signed certificate and does not change Windows trust settings. Verify the certificate before importing it manually. [Certificate instructions](docs/SIGNING.en.md)
 
@@ -8,9 +8,9 @@ The official launcher starts the game even when compatibility mode is off. The o
 
 ## What changed
 
-- With compatibility mode off, the optimizer opens the official launcher without arguments.
-- If the official launcher cannot be found, the optimizer asks you to check the installation folder. Clicking launch while the game is running does not start a second copy.
-- File Explorer and the optimizer window now show the same project icon.
+- Compatibility mode is on by default and opens the official launcher. Turn it off to start the selected game executable directly with `-start=azurpromilia_launcher`.
+- Keep launcher open is unavailable during direct launch. Turn compatibility mode back on if you need to update or sign in through the launcher, or if direct launch fails.
+- Changing modes while the game is running does not restart it. The change takes effect the next time you start the game.
 
 ## Quick start
 
