@@ -1,10 +1,21 @@
+<div align="center">
+
+<img src="docs/assets/project-logo.png" width="144" height="144" alt="Azur Promilia Optimizer" />
+
 # Azur Promilia CN-Server Optimizer (PC)
+
+Apply performance settings and launch the Chinese PC client in one click. Manage the shader cache and record CPU, memory, and GPU usage to investigate stuttering on Windows.
+
+<a href="https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/latest">Download</a> · <a href="#quick-start">Quick start</a>
+
+<a href="README.md">简体中文</a> · <a href="README.en.md">English</a>
+
+</div>
 
 [v2.2.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.0) · Open **Options → Software updates** to check your version, manage your MirrorChyan CDK or open GitHub Releases.
 
 > The release ZIPs in this repository include the GUI and BAT tools. The standalone GUI is also available. [Download the standalone GUI](https://github.com/ExpGiftia/azur-promilia-optimizer-gui/releases/latest)
 
-[![简体中文](https://img.shields.io/badge/Language-简体中文-b07219)](README.md) [![English](https://img.shields.io/badge/Language-English-2ea44f)](README.en.md)
 [![License: CC BY-SA 4.0](https://img.shields.io/badge/License-CC%20BY--SA%204.0-lightgrey)](LICENSE) [![Code: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/Code-PolyForm%20Noncommercial%201.0.0-blue)](LICENSE-PolyForm-Noncommercial-1.0.0.md)
 
 **Project overview videos (YouTube)** · [中文](https://youtube.com/watch?v=0kyk1XeCL9o&feature=youtu.be) · [English](https://www.youtube.com/watch?v=WTBhEeQLDuM) · [日本語](https://www.youtube.com/watch?v=DDmrg0ne4tQ)
