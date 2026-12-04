@@ -68,7 +68,7 @@ function Select-AzurClient {
     $Clients = @($Clients)
     if ($Clients.Count -eq 0) { return $null }
     if ($Key) {
-        $m = $Clients | Where-Object { $_.Key -ieq $Key } | Select-Object -First 1
+        $m = Select-AzurLaunchClient $Clients $Key $CompatibilityMode
         if ($m) { return $m }
         Write-Host "未找到客户端 '$Key'，改用交互选择。" -ForegroundColor DarkYellow
     }
@@ -160,7 +160,7 @@ function Invoke-SelectedMode {
         $launch = Get-AzurGameStartInfo $client $CompatibilityMode
         $startPath = $launch.FileName
         if (!$startPath -or !(Test-Path -LiteralPath $startPath -PathType Leaf)) {
-            throw '找不到启动文件，请检查安装目录。如需安装或更新，请开启兼容模式。'
+            throw '找不到官方启动器，请检查所选安装目录。'
         }
         $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
         $principal = [Security.Principal.WindowsPrincipal]::new($identity)
@@ -227,10 +227,11 @@ function Invoke-SelectedMode {
     if (-not $doLaunch) { return }
 
     Write-Host ("启动游戏：{0} ({1})" -f $client.Label, $client.InstallDir) -ForegroundColor Yellow
-    if (!$CompatibilityMode -and @(Get-AzurProcessAtPath -Path $client.ExePath).Count) {
+    if (@(Get-AzurProcessAtPath -Path $client.ExePath).Count) {
         Write-Host '游戏已在运行。' -ForegroundColor DarkGray
+    } elseif (@(Get-AzurProcessAtPath -Path $startPath).Count) {
+        Write-Host '官方启动器已在运行。' -ForegroundColor DarkGray
     } else {
-        if (!$CompatibilityMode) { Write-Host '正在直接启动游戏。如需更新或无法登录，请开启兼容模式。' -ForegroundColor DarkGray }
         $started = [System.Diagnostics.Process]::Start($launch)
         if ($started) { $started.Dispose() }
         Write-Host ("  已启动: {0}" -f $startPath) -ForegroundColor Green
@@ -332,8 +333,8 @@ while ($true) {
 # SIG # Begin signature block
 # MIIHbwYJKoZIhvcNAQcCoIIHYDCCB1wCAQExDzANBglghkgBZQMEAgEFADB5Bgor
 # BgEEAYI3AgEEoGswaTA0BgorBgEEAYI3AgEeMCYCAwEAAAQQH8w7YFlLCE63JNLG
-# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCCEXaYnYYq0I7cB
-# HoAx2K3fGjLr8yHGO5l9y3lL5BencaCCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
+# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCByeNtGeYQpto9w
+# 81OhTf16IshZ2IUkT98GVNpMIpOyn6CCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
 # uEf6P6t3S1+IMA0GCSqGSIb3DQEBCwUAMDkxNzA1BgNVBAMMLkV4cEdpZnRpYSBB
 # enVyIFByb21pbGlhIE9wdGltaXplciBDb2RlIFNpZ25pbmcwHhcNMjYxMTMwMjMz
 # ODEzWhcNMjkxMTMwMjM0ODEzWjA5MTcwNQYDVQQDDC5FeHBHaWZ0aWEgQXp1ciBQ
@@ -360,14 +361,14 @@ while ($true) {
 # dGlhIEF6dXIgUHJvbWlsaWEgT3B0aW1pemVyIENvZGUgU2lnbmluZwIQJK6WGtDK
 # x7hH+j+rd0tfiDANBglghkgBZQMEAgEFAKCBhDAYBgorBgEEAYI3AgEMMQowCKAC
 # gAChAoAAMBkGCSqGSIb3DQEJAzEMBgorBgEEAYI3AgEEMBwGCisGAQQBgjcCAQsx
-# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCC4vLgEduaI4N3A3mY96Sux
-# ptHjNh4cREyXtBgDyDvQFjANBgkqhkiG9w0BAQEFAASCAYDmfTcQttejj0EnBaA1
-# 4dBx92TmtOTX8ts+HLSx1pfFGNkRkdTDdiuD1qz++Wop/Hj/48HbHvN/ROTtrm4x
-# p1jXoq9LQpsqkFjyll04cpW5FE2nTogf7eTVQeEnke504G60h+cV7ptFjIUjI9Sb
-# DgbnTRym/OMmVbhr8SEYmUOITwI9+6/6XID78+zWnuH7i1aogw7ozBhNtEvMmjEI
-# guH6dESmtvEwQETqPkA55nshEA9UGiM5lY6k0u3dkU3Q5szANB1lEqBhMWafhV3N
-# StiO0In5slVh2WLmiPcQ7iQvKouSaWlz/JBqC0n43qNYtp7AEdK4Ob/trnfWpz2h
-# up2eT9CgS2yAPZwOjDsWuhSjR9D9oA5qWMrCbB+udnDkWW1pF4+on+q1Gk2jnYR7
-# o1x+sEtzvNWlMev69opu7ptHyqS+F6/EJMOetqhGgOuuVWzbiiCLJTGqDMOmsaBJ
-# NyONU4Cjn+OZ4An8DeUXwczOM8dWyTl3SRsIUYwXRR/oCzw=
+# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCCdMddBy3lO0FN9JNnYTHCF
+# ux63htSXJp6zSZLiUvRJtTANBgkqhkiG9w0BAQEFAASCAYAqgNd9nkZ5ptwH9F9Z
+# BtxrieRh5PmAFvOznSwYy3gSpp1HmvuGwcCBMLYQUU0MHU9oUg0+uoXLxBkj308j
+# nib0F+rskEfSTtLfmShIWlnd5oFSE/y9xLsBexb/zba/NwjdpmTTetoA7cSl9UjI
+# 0RHBYGq1ksK4XV9xP9XhaTeZSTpVFyvsKg+uMfKcyQHEHh7rXAYyv4rrUWHaA1as
+# B/ID0S/TlI6VIfHj/DwFg3i/pSMdBEyIxT2tljbn7suwOVvO5OnqXS8dpyr8vlLr
+# eQOOf4dD3aUQOdaBe0LlI4RqWTvvhU2YL27YjZNTtlWL7+Qrh3np0ONojKWpQ1w5
+# HDJ0AJi/x8ib+KmGp1DHy94nSOChpVnee18wBuJOtNkAx3wXiZ0gWGkHqXFtSCnG
+# x3r/cY1xcOuhuUIAMvg3D4WjEmqUqK/HdlD3PfbBtqA1xkNizo4s7GObL2Ef2O19
+# IhoOTu3kNnTzp3vG9Vc+keglo/aewqM6eiUyttW2Y4f9j4c=
 # SIG # End signature block

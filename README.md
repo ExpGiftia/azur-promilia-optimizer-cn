@@ -14,7 +14,7 @@
 
 </div>
 
-[v2.2.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.0) · 「设置 → 软件更新」现在集中提供版本检查、Mirror 酱 CDK 和 GitHub 下载入口。
+[v2.2.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/tree/v2.2.1) · 关闭兼容模式后，仍由官方启动器启动游戏。优化器会保留启动器，且不会向游戏传入参数。 [本版变化](RELEASE-NOTES.md)
 
 > 本仓库的正式版 ZIP 包含 GUI 和 BAT 工具。也可下载独立 GUI 版。 [下载独立 GUI](https://github.com/ExpGiftia/azur-promilia-optimizer-gui/releases/latest)
 
@@ -35,11 +35,11 @@
 
 在「运行日志」右上角点击小箭头，选择「导出日志」。资源管理器会打开保存目录。操作失败时也会自动保存日志。提交 GitHub Issue 时，请写明服务器、复现步骤、预期和实际结果，检查日志里的个人路径后再附上文件。
 
-默认开启「兼容模式（使用官方启动器）」。在「设置」中手动关闭兼容模式后，工具才会附加直启参数启动游戏。兼容模式下，国服、台服和韩服可分别切换「保留启动器」，本次运行期间会记住各区服的选择。日服固定保留启动器，开关显示为开启且锁定，避免游戏随启动器退出。
+默认开启「兼容模式（使用官方启动器）」。关闭后，优化器不带参数打开官方启动器并保留它。两种模式都由启动器启动游戏。兼容模式下，国服、台服和韩服可分别切换「保留启动器」，本次运行期间会记住各区服的选择。日服固定保留启动器，开关显示为开启且锁定，避免游戏随启动器退出。
 
-关闭兼容模式时会提示 TapTap、WeGame 等渠道服优先使用官方启动器。等待 15 秒后，可确认切换为直启或取消。
+关闭兼容模式时会显示确认提示。等待 15 秒后可以确认或取消。
 
-**[国服历史 GUI · v2.0.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.0.0)** · [本版变化](RELEASE-NOTES.md)
+**[国服历史 GUI · v2.0.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.0.0)** · [历史版使用说明](docs/GUI-v2.0.0.md)
 
 带有 Mirror酱更新功能的构建可在「设置 → 软件更新 → 检查更新」查看当前通道的新版本。下载语言跟随安装包。检查版本无需 CDK。使用国内镜像下载前，在同一菜单打开 MirrorChyan CDK，填写自己的 CDK。Windows 按当前用户加密保存，留空保存即可清除。也可选择 GitHub Releases。工具会校验完整 ZIP、签名清单和文件，安装到新目录后打开该目录。双击里面的 Optimizer.exe 即可使用新版，原目录可继续使用。
 
@@ -50,6 +50,7 @@
 
 | 版本 | 发布方式 |
 | --- | --- |
+| [v2.2.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/tree/v2.2.1) | GUI 版本标签 |
 | [v2.2.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.0) | GUI 正式版 |
 | [v2.1.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.1.0) | GUI 正式版 |
 | [v2.0.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.0.0) | GUI 正式版 |
@@ -142,7 +143,7 @@ docs/
 [0] 退出
 ```
 
-模式 3 会应用性能设置并启动选中的国服客户端。开启兼容模式后，请在官方启动器里点击「开始游戏」。游戏窗口就绪后，工具会按设置保留或关闭国服启动器。
+模式 3 会应用性能设置并启动选中的国服客户端。请在官方启动器里点击「开始游戏」。游戏窗口就绪后，工具会按设置保留或关闭国服启动器。
 
 工具写入后会读回当前用户的 Game DVR 捕获设置，确认其值为 0。检查结果不会确认正在进行的录制是否已停止。
 

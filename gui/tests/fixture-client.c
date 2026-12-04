@@ -17,16 +17,18 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE prev, PWSTR args, int show) {
         if (*args || !GetCurrentDirectoryW(MAX_PATH, cwd) || _wcsicmp(cwd, dir))
             return 5;
     }
-    PathCombineW(p, dir, L"require-direct");
-    if (!_wcsnicmp(name, L"AzurPromilia", 11) && GetFileAttributesW(p) != INVALID_FILE_ATTRIBUTES) {
-        wchar_t cwd[MAX_PATH];
-        if (wcscmp(args, L"-start=azurpromilia_launcher") || !GetCurrentDirectoryW(MAX_PATH, cwd) || _wcsicmp(cwd, dir))
-            return 6;
-    }
     BOOL launcher = StrStrIW(name, L"launcher") != NULL;
-    if (launcher) {
-        if (!_wcsicmp(name, L"launcher.exe") && !wcsstr(args, L"source=2"))
+    if (launcher || !_wcsnicmp(name, L"AzurPromilia", 11)) {
+        wchar_t cwd[MAX_PATH];
+        if (!GetCurrentDirectoryW(MAX_PATH, cwd) || _wcsicmp(cwd, dir))
+            return 6;
+        PathCombineW(p, dir, L"plain-launcher");
+        BOOL cnCompatibility = launcher && !_wcsicmp(name, L"launcher.exe") &&
+                               GetFileAttributesW(p) == INVALID_FILE_ATTRIBUTES;
+        if (wcscmp(args, cnCompatibility ? L"source=2" : L""))
             return 3;
+    }
+    if (launcher) {
         PathCombineW(p, dir, L"spawn-game");
         if (GetFileAttributesW(p) != INVALID_FILE_ATTRIBUTES) {
             const wchar_t *game = StrStrIW(name, L"JP") ? L"AzurPromiliaJP.exe"
@@ -36,7 +38,10 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE prev, PWSTR args, int show) {
             PathCombineW(other, dir, game);
             STARTUPINFOW si = {sizeof(si)};
             PROCESS_INFORMATION pi;
-            if (!CreateProcessW(other, NULL, NULL, NULL, FALSE, 0, NULL, dir, &si, &pi))
+            wchar_t cmd[MAX_PATH + 3];
+            if (FAILED(StringCchPrintfW(cmd, ARRAYSIZE(cmd), L"\"%s\"", other)))
+                return 4;
+            if (!CreateProcessW(other, cmd, NULL, NULL, FALSE, 0, NULL, dir, &si, &pi))
                 return 4;
             CloseHandle(pi.hThread);
             CloseHandle(pi.hProcess);

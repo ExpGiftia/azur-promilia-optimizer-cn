@@ -14,7 +14,7 @@ Apply performance settings and launch the Chinese PC client in one click. Manage
 
 </div>
 
-[v2.2.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.0) · Open **Options → Software updates** to check your version, manage your MirrorChyan CDK or open GitHub Releases.
+[v2.2.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/tree/v2.2.1) · The official launcher starts the game even when compatibility mode is off. The optimizer leaves the launcher open and passes no arguments to the game. [What changed](RELEASE-NOTES.en.md)
 
 > The release ZIPs in this repository include the GUI and BAT tools. The standalone GUI is also available. [Download the standalone GUI](https://github.com/ExpGiftia/azur-promilia-optimizer-gui/releases/latest)
 
@@ -35,11 +35,11 @@ This branch uses the GPU to draw the dashboard. If hardware rendering is unavail
 
 Click the arrow in the upper-right corner of **Activity log** and choose **Export log**. File Explorer opens the folder containing the file. A failed operation also saves a log. When reporting it on GitHub, include your server, the steps you took, and the expected and actual results. Check the log for personal paths before attaching it.
 
-Compatibility mode (official launcher) is on by default. To start the game directly with the launch argument, turn compatibility mode off in Settings. In compatibility mode, CN, TW, and KR each have a Keep launcher open setting for the current session. The switch is locked on for JP to prevent the game from closing with the launcher.
+Compatibility mode (official launcher) is on by default. With compatibility mode off, the optimizer opens the official launcher without arguments and leaves it running. The launcher starts the game in both modes. In compatibility mode, CN, TW, and KR each have a Keep launcher open setting for the current session. The switch is locked on for JP to prevent the game from closing with the launcher.
 
-Turning off compatibility mode shows a warning for players who launch through platforms such as TapTap or WeGame. After 15 seconds, you can confirm direct launch or cancel.
+When turning off compatibility mode, wait 15 seconds in the confirmation dialog, then confirm or cancel.
 
-**[Archived CN GUI v2.0.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.0.0)** · [What changed](RELEASE-NOTES.en.md)
+**[Archived CN GUI v2.0.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.0.0)** · [Archived user guide](docs/GUI-v2.0.0.en.md)
 
 In builds with MirrorChyan support, open **Settings → Software updates → Check for updates**. The optimizer checks the release channel and language of the installed package. Version checks are free. For mirror downloads, enter your personal CDK under **MirrorChyan CDK** in the same menu. Windows encrypts it for your account. Save an empty field to clear it, or choose GitHub Releases to download directly. The optimizer verifies the full ZIP and signed file manifest, installs it in a new folder and opens that folder. Start the new Optimizer.exe from there. Your existing copy remains available.
 
@@ -50,6 +50,7 @@ In builds with MirrorChyan support, open **Settings → Software updates → Che
 
 | Version | Distribution |
 | --- | --- |
+| [v2.2.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/tree/v2.2.1) | GUI version tag |
 | [v2.2.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.0) | GUI stable release |
 | [v2.1.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.1.0) | GUI stable release |
 | [v2.0.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.0.0) | GUI stable release |

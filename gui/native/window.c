@@ -151,8 +151,8 @@ static int selected_server(void) {
 }
 static BOOL keep_selected_launcher(void) {
     int server = selected_server();
-    if (server == SERVER_JP)
-        return compatibilityMode;
+    if (server >= 0 && (!compatibilityMode || server == SERVER_JP))
+        return TRUE;
     return server >= 0 && keepLauncher[server];
 }
 static const wchar_t *keep_label(void) {
@@ -491,7 +491,7 @@ static void draw_button(DRAWITEMSTRUCT *d) {
             BOOL checked = id == B_KEEP ? keep_selected_launcher() : id == B_WSL ? wsl : autoscroll;
             int right = r.right - px(4), cy = r.bottom / 2;
             RECT rail = {right - px(31), cy - px(8), right, cy + px(8)};
-            BOOL locked = id == B_KEEP && compatibilityMode && selected_server() == SERVER_JP;
+            BOOL locked = id == B_KEEP && (!compatibilityMode || selected_server() == SERVER_JP);
             if (locked) {
                 fill(dc, rail, muted, 16);
                 InflateRect(&rail, -px(1), -px(1));
@@ -521,7 +521,7 @@ static void refresh_buttons(void) {
         EnableWindow(btn[i - B_THEME], !busy);
     EnableWindow(btn[B_PLAY - B_THEME], !busy && selected >= 0);
     int server = selected_server();
-    EnableWindow(btn[B_KEEP - B_THEME], !busy && server >= 0 && server != SERVER_JP);
+    EnableWindow(btn[B_KEEP - B_THEME], !busy && compatibilityMode && server >= 0 && server != SERVER_JP);
     SetWindowTextW(btn[B_KEEP - B_THEME], keep_label());
     InvalidateRect(btn[B_KEEP - B_THEME], NULL, FALSE);
     EnableWindow(btn[B_SCAN - B_THEME], !busy);
@@ -1158,7 +1158,7 @@ static BOOL edit_mirror_cdk(void) {
         show_error(tr(L"failed"), L"MirrorChyan CDK", NULL, NULL, FALSE);
     return ok;
 }
-static BOOL confirm_direct_launch(void) {
+static BOOL confirm_disable_compatibility(void) {
     ErrorView view = {
         .title = tr(L"directLaunchWarningTitle"),
         .message = tr(L"directLaunchWarning"),
@@ -1357,7 +1357,7 @@ static void command(int id) {
             SendMessageW(logview, EM_SETSEL, 0, -1);
             SendMessageW(logview, WM_COPY, 0, 0);
         } else if (k == 76) {
-            if (compatibilityMode && !confirm_direct_launch())
+            if (compatibilityMode && !confirm_disable_compatibility())
                 break;
             DWORD value = !compatibilityMode;
             LONG rc = RegSetKeyValueW(HKEY_CURRENT_USER, launchSettingsKey, L"LauncherCompatibility", REG_DWORD,
@@ -1475,7 +1475,7 @@ static void command(int id) {
     }
     case B_KEEP: {
         int server = selected_server();
-        if (!busy && server >= 0 && server != SERVER_JP)
+        if (!busy && compatibilityMode && server >= 0 && server != SERVER_JP)
             keepLauncher[server] = !keepLauncher[server];
         break;
     }
@@ -1800,13 +1800,16 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE previous, PWSTR cmd, int show) {
     load_ui_fonts(h);
     LoadLibraryExW(L"Msftedit.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    WNDCLASSW wc = {0};
+    WNDCLASSEXW wc = {sizeof(wc)};
     wc.hInstance = h;
     wc.lpfnWndProc = proc;
     wc.hCursor = LoadCursorW(NULL, IDC_ARROW);
-    wc.hIcon = LoadIconW(NULL, IDI_APPLICATION);
+    wc.hIcon = (HICON)LoadImageW(h, MAKEINTRESOURCEW(IDI_OPTIMIZER), IMAGE_ICON,
+                                GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON), LR_SHARED);
+    wc.hIconSm = (HICON)LoadImageW(h, MAKEINTRESOURCEW(IDI_OPTIMIZER), IMAGE_ICON,
+                                  GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_SHARED);
     wc.lpszClassName = L"ExpGiftia.Optimizer.Dashboard";
-    RegisterClassW(&wc);
+    RegisterClassExW(&wc);
     int sysdpi = GetDpiForSystem();
     RECT area;
     SystemParametersInfoW(SPI_GETWORKAREA, 0, &area, 0);

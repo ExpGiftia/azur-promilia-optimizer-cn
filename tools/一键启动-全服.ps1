@@ -257,8 +257,8 @@ function Invoke-SelectedMode {
         }
         $launch = Get-AzurGameStartInfo $client $CompatibilityMode
         $startPath = $launch.FileName
-        if (-not $startPath -or -not (Test-Path -LiteralPath $startPath -PathType Leaf)) {
-            throw '启动文件不存在，请检查安装目录后重试。'
+        if ((!$startPath -or !(Test-Path -LiteralPath $startPath -PathType Leaf)) -and !(Get-AzurProcessAtPath -Path $client.ExePath)) {
+            throw '找不到官方启动器，请检查所选安装目录。'
         }
         $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
         $principal = [Security.Principal.WindowsPrincipal]::new($identity)
@@ -270,15 +270,6 @@ function Invoke-SelectedMode {
             if (-not $foxoRoot) {
                 throw 'Foxo 环境缺失，日服启动已取消。'
             }
-        }
-        $startPath = $client.LauncherPath
-        if (-not $startPath -or -not (Test-Path -LiteralPath $startPath -PathType Leaf)) {
-            $startPath = $client.ExePath
-        }
-        $gamePath = $client.ExePath
-        if ($gamePath -and -not (Test-Path -LiteralPath $gamePath -PathType Leaf)) { $gamePath = $null }
-        if (-not $startPath -or -not (Test-Path -LiteralPath $startPath -PathType Leaf)) {
-            throw '启动文件不存在，请检查安装目录后重试。'
         }
         if (!$principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
             if ($ElevatedWorker) { throw '未取得管理员权限。' }
@@ -339,11 +330,12 @@ function Invoke-SelectedMode {
 
     Write-Host ("`n[启动] 目标客户端: {0} ({1})" -f $client.Label, $client.InstallDir) -ForegroundColor Yellow
 
-    $programLabel = if ($CompatibilityMode -and $client.LauncherPath) { '官方启动器' } else { '游戏程序' }
-    if (!$CompatibilityMode -and @(Get-AzurProcessAtPath -Path $client.ExePath).Count) {
+    $programLabel = '官方启动器'
+    if (@(Get-AzurProcessAtPath -Path $client.ExePath).Count) {
         Write-Host '游戏已在运行。' -ForegroundColor DarkGray
+    } elseif (@(Get-AzurProcessAtPath -Path $startPath).Count) {
+        Write-Host '官方启动器已在运行。' -ForegroundColor DarkGray
     } else {
-        if (!$CompatibilityMode) { Write-Host '正在直接启动游戏。如需更新或无法登录，请开启兼容模式。' -ForegroundColor DarkGray }
         $started = [System.Diagnostics.Process]::Start($launch)
         if ($started) { $started.Dispose() }
         Write-Host ("  已启动{0}进程：{1}" -f $programLabel, $startPath) -ForegroundColor Green
@@ -458,8 +450,8 @@ while ($true) {
 # SIG # Begin signature block
 # MIIHbwYJKoZIhvcNAQcCoIIHYDCCB1wCAQExDzANBglghkgBZQMEAgEFADB5Bgor
 # BgEEAYI3AgEEoGswaTA0BgorBgEEAYI3AgEeMCYCAwEAAAQQH8w7YFlLCE63JNLG
-# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCCSCVOrVivUOgk+
-# V/Efyif4eVnAmfk2SpeIrHPeVObjyaCCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
+# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCAgIvHyTGeUHi+W
+# ndWuM3FreF/5rMjoLLPFU5MyCQ4oGaCCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
 # uEf6P6t3S1+IMA0GCSqGSIb3DQEBCwUAMDkxNzA1BgNVBAMMLkV4cEdpZnRpYSBB
 # enVyIFByb21pbGlhIE9wdGltaXplciBDb2RlIFNpZ25pbmcwHhcNMjYxMTMwMjMz
 # ODEzWhcNMjkxMTMwMjM0ODEzWjA5MTcwNQYDVQQDDC5FeHBHaWZ0aWEgQXp1ciBQ
@@ -486,14 +478,14 @@ while ($true) {
 # dGlhIEF6dXIgUHJvbWlsaWEgT3B0aW1pemVyIENvZGUgU2lnbmluZwIQJK6WGtDK
 # x7hH+j+rd0tfiDANBglghkgBZQMEAgEFAKCBhDAYBgorBgEEAYI3AgEMMQowCKAC
 # gAChAoAAMBkGCSqGSIb3DQEJAzEMBgorBgEEAYI3AgEEMBwGCisGAQQBgjcCAQsx
-# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCByDTS9NtDv+LV3JqNOliPf
-# rtpu+p+WR075vBrAVsg5TjANBgkqhkiG9w0BAQEFAASCAYBhQwAffaU94GnIj5QQ
-# 3AUPmkeinI/oU6INQbbG7I80TqU1ZJ+uhbJxmjvmn1kj4INhVHrUEwVIr+4XMln+
-# qJ0ICSPgpwd3LsEl5DxX3nMBBTpOp+7HATg3LS0g9gFZA2UNGwquVIPH0qwvYjxu
-# /PK2MGbDaotBlIJ5RTBQto9uv5FctHShnCIJqovcmbRqvgNWk8G3lGxeNiyAHTzh
-# 0NUdC3bsWXd+YJ6RMjTBKC2A8+WStQLWw17vBxUN4BQhZaefJpqzK7OVwxFFXsog
-# gNohlYNoWnk8REf9bFH9aNcXbCKvdKOjSFL7JXLG9/KocfGEfpU3mypLJ6kuvCHT
-# FGQXoyG20YfZZj9BcQUGubPq+sUKMc71jtDB5fF5pZ2zUl4D6FHJ7tGqfyefZphb
-# 14Xml08MKeHZH/6SeBUqalIkaaumVwTdBqVYWq6Wg3UIYGG2Zky409DQXCNjTfAl
-# EEXPv9Lrq6PDOpduHgldYkjQQfpTrmnh94By/rydGdY8ayE=
+# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCC6qICRymhs9w5jAKuNb9pc
+# 3pkA2HY+M/PcbaA7KyFopDANBgkqhkiG9w0BAQEFAASCAYBm1K/3Kb9RE++jMgdr
+# MWDjmtgclLDm6JzzhJy5gQyqfqRQbjZc7WT5jpMvaGXJXhMlDvLAKGcoKxW2HGOl
+# nx6B6TfJRsAMskkNGc2fDV1vKSduM/uud5sOZkhNZtOPnawf8BJJicH9yXwpDBtE
+# EPbIpuJwO5rmTV21nvzwhRghK91ZFEY72akzZWtCdrMm/z34uKWVFlQkHFVEglyV
+# NPZP1pzHwCWwpq0xAVl225HKGUVwjyimfSdVjvTsF4r9TdRrdEBOoDTCe/arjQuh
+# csF2cAhGS8Zde8URZhH0hT+KeHmm9HRsY0iEw6C8Qd8fMsZnI0cyvZq7zzQRlTzc
+# 2KjqhNhLZfqCYQ+MN/wwKNKPAs3qMjVSHdqCXujivLBqSdXF8n3V5+7w27neqeE5
+# eX/Itq+hVYWX9tOByemiLUZBgxa+wugXa/eTDgl/KG7C2vQXtBwS6ynEr2bTiAUz
+# zvDlB3y99vkSjwqg3VMG62IOBz9YHDAmufCqJ+bF9o5zsns=
 # SIG # End signature block

@@ -1,4 +1,5 @@
 #pragma once
+#define IDI_OPTIMIZER 100
 #define IDD_ERROR 200
 #define IDC_ERROR_MARK 201
 #define IDC_ERROR_TITLE 202

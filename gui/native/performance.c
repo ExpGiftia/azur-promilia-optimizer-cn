@@ -168,7 +168,7 @@ static BOOL with_rights(const Client *c, BOOL close, DWORD priority) {
 }
 static BOOL launch(const wchar_t *exe, const wchar_t *args, const wchar_t *cwd, BOOL wait) {
     wchar_t cmd[2800];
-    if (FAILED(StringCchPrintfW(cmd, COUNT(cmd), L"\"%s\" %s", exe, args)))
+    if (FAILED(StringCchPrintfW(cmd, COUNT(cmd), L"\"%s\"%s%s", exe, *args ? L" " : L"", args)))
         return FALSE;
     STARTUPINFOW si = {sizeof(si)};
     PROCESS_INFORMATION pi;
@@ -311,9 +311,11 @@ static BOOL run_settings(const Job *j, BeforeSystem *before) {
     }
     Client c = j->client;
     BOOL start = j->action == PLAY || j->action == FOXO;
-    BOOL useLauncher = j->compatibilityMode && c.launcher[0];
-    if ((start || j->action == OPTIMIZE) && (!file(c.exe) || (useLauncher && !file(c.launcher))))
+    if ((start || j->action == OPTIMIZE) && !file(c.exe))
         return failure(tr(L"none"), ERROR_FILE_NOT_FOUND);
+    BOOL needsLauncher = start && !process_id(c.exe);
+    if (needsLauncher && (!file(c.launcher) || !_wcsicmp(c.launcher, c.exe)))
+        return failure(tr(L"launcherMissing"), ERROR_FILE_NOT_FOUND);
     Path root, pyw, portable = L"";
     if (j->action == FOXO && (!MAINLAND || wcscmp(c.key, L"JP") || (!find_foxo_exe(portable) && !foxo(root, pyw))))
         return FALSE;
@@ -332,15 +334,10 @@ static BOOL run_settings(const Job *j, BeforeSystem *before) {
     }
     if (j->action == TUNE)
         return !j->wsl || run_system(L"wsl.exe", L"--shutdown", NULL);
-    if (start && !process_id(c.exe)) {
-        const wchar_t *exe = useLauncher ? c.launcher : c.exe;
-        const wchar_t *args = L"";
-        if (!j->compatibilityMode) {
-            args = L"-start=azurpromilia_launcher";
-            say(L"%s", tr(L"directLaunchHint"));
-        } else if (useLauncher && !wcscmp(c.key, L"CN")) {
-            args = L"source=2";
-        }
+    if (needsLauncher && !process_id(c.exe)) {
+        const wchar_t *exe = c.launcher;
+        const wchar_t *args = j->compatibilityMode && !wcscmp(c.key, L"CN") &&
+                              !_wcsicmp(PathFindFileNameW(exe), L"launcher.exe") ? L"source=2" : L"";
         Path cwd;
         StringCchCopyW(cwd, CAP, exe);
         PathRemoveFileSpecW(cwd);

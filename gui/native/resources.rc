@@ -2,6 +2,7 @@
 #include "error_dialog.h"
 #include "version.h"
 
+IDI_OPTIMIZER ICON "../icons/optimizer.ico"
 101 RCDATA "../Strings.tsv"
 102 RCDATA "dashboard.tsv"
 103 RCDATA "canvas.hlsl"

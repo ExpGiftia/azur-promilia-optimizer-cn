@@ -1,6 +1,6 @@
-## v2.2.0
+## v2.2.1
 
-Open **Options → Software updates** to check your version, manage your MirrorChyan CDK or open GitHub Releases.
+The official launcher starts the game even when compatibility mode is off. The optimizer leaves the launcher open and passes no arguments to the game.
 
 > **Windows may show an untrusted publisher by default.** This release uses a self-signed certificate and does not change Windows trust settings. Verify the certificate before importing it manually. [Certificate instructions](docs/SIGNING.en.md)
 
@@ -8,9 +8,9 @@ Open **Options → Software updates** to check your version, manage your MirrorC
 
 ## What changed
 
-- Version checks are free. To download from MirrorChyan, enter your own CDK. Windows encrypts it for your user account. Save an empty field to remove it.
-- Review the release notes before downloading. The optimizer verifies the ZIP, signed manifest and files before installing to a new folder. If the folder already exists, choose another location. If a request times out, retry or open GitHub Releases.
-- The screen translation guide now points to the current Foxo release. The full optimizer package includes Foxo v0.4.0, the Japanese–Simplified Chinese glossary and both Japanese OCR models.
+- With compatibility mode off, the optimizer opens the official launcher without arguments.
+- If the official launcher cannot be found, the optimizer asks you to check the installation folder. Clicking launch while the game is running does not start a second copy.
+- File Explorer and the optimizer window now show the same project icon.
 
 ## Quick start
 
