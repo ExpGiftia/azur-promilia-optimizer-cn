@@ -1,0 +1,44 @@
+name: 故障报告 / Bug report
+description: 反馈优化、缓存、还原、性能监控、界面或软件更新异常。
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        可以先[搜索已有问题](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/issues?q=is%3Aissue)。如果涉及国服渠道识别或游戏启动，请用[渠道与启动反馈](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/issues/new?template=01-channel.yml)。
+
+        Search existing reports above. For mainland China launcher or distribution detection issues, use the linked launcher form.
+  - type: input
+    id: version
+    attributes:
+      label: 优化器版本 / Optimizer version
+      description: 填主窗口或下载的 ZIP 文件名中显示的版本。 / Check the main window or the ZIP filename.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Windows 版本和使用入口 / Windows version and entry point
+      placeholder: Windows 10 22H2 (19045)，国服 GUI / Windows 11 24H2，性能监控.bat
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 操作步骤 / Steps to reproduce
+      description: 从打开工具开始写，列出选择的客户端、按钮或 BAT 选项。 / Start from opening the tool and list the client and options you selected.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: 预期和实际结果 / Expected and actual results
+      description: 请保留弹窗原文、错误码及出错的大致时间。遇到还原问题时，请写明哪些设置仍未恢复。 / Include the exact error, approximate time and, for restore failures, which settings are still affected.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 日志、CSV 或截图 / Logs, CSV or screenshots
+      description: GUI 可在「运行日志」右上角展开菜单，点击「导出日志」打开保存目录。BAT 可贴控制台输出，卡顿问题可附对应时段的性能 CSV。请先遮盖个人路径、账号和 Mirror 酱 CDK。 / Use Activity log → Export log, paste BAT output or attach a performance CSV for the relevant period. Remove personal paths, account details and CDKs.

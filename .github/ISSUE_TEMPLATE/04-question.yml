@@ -1,0 +1,16 @@
+name: 使用咨询与其他问题 / Questions and other topics
+description: 询问工具用法，或提出其他模板未覆盖的问题。
+title: "[咨询] "
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        [中文使用说明](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/blob/main/README.md) · [English guide](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/blob/main/README.en.md)
+  - type: textarea
+    id: question
+    attributes:
+      label: 你想了解什么？ / What would you like to know?
+      description: 如与具体操作有关，请写明你使用的版本、入口和已经尝试的步骤。 / For usage questions, include your version, entry point and what you have already tried.
+    validations:
+      required: true

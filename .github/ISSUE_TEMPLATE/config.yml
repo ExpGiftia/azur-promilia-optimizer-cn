@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 国服使用说明 / User guide
+    url: https://github.com/ExpGiftia/azur-promilia-optimizer-cn#readme
+    about: 查看快速开始、日志导出及还原步骤。 / Find setup, log export and restore instructions.
+  - name: 最新正式版与更新说明 / Latest release
+    url: https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/latest
+    about: 查看当前版本的改动及注意事项。 / Check the current release notes and known restrictions.

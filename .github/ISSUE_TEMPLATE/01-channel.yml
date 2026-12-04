@@ -1,0 +1,59 @@
+name: 国服渠道与启动反馈 / CN launcher feedback
+description: 反馈官服、B 服或其他国服渠道的客户端识别、手动启动和仅优化结果。
+title: "[渠道反馈] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **v2.2.4 已暂时停用优化器内的全部国服游戏启动方式。** 请从所属渠道的官方启动器手动进入游戏，再回到优化器点击「仅优化」。欢迎反馈成功和失败的情况。反馈旧版经历时，填写当时的版本和结果即可，无需降级重试。
+
+        In v2.2.4, start the mainland China game manually with your distribution's official launcher, then select **Optimize only**. Both success and failure reports help. You can report an earlier experience without reinstalling an older version.
+  - type: input
+    id: distribution
+    attributes:
+      label: 游戏渠道 / Distribution
+      description: 填实际下载游戏的渠道名称。 / Name the distributor you downloaded the game from.
+      placeholder: 例如 Manjuu 官服、哔哩哔哩 B 服
+    validations:
+      required: true
+  - type: input
+    id: optimizer-version
+    attributes:
+      label: 优化器版本 / Optimizer version
+      description: 填这次反馈对应的版本；仅测试了官方启动器时可填“未使用”。 / Enter the version used, or “not used” for a launcher-only report.
+    validations:
+      required: true
+  - type: input
+    id: launcher-version
+    attributes:
+      label: 官方启动器版本 / Official launcher version
+      description: 可从启动器「关于」或 EXE 的「属性 → 详细信息」查看。找不到可填“不详”。 / Check About or the EXE file properties. “Unknown” is fine.
+    validations:
+      required: true
+  - type: dropdown
+    id: outcome
+    attributes:
+      label: 实际结果 / Outcome
+      options:
+        - 手动进入游戏，「仅优化」成功 / Manual launch and optimization succeeded
+        - 手动进入游戏，「仅优化」失败 / Manual launch succeeded but optimization failed
+        - 仅验证了手动启动成功 / Verified manual launch only
+        - 官方启动器无法进入游戏 / Could not enter the game from the official launcher
+        - 优化器漏检或认错客户端 / Optimizer missed or misidentified the client
+        - 反馈旧版优化器的启动行为 / Reporting an earlier optimizer launch
+        - 其他 / Other
+    validations:
+      required: true
+  - type: textarea
+    id: observation
+    attributes:
+      label: 操作和观察结果 / What did you do and see?
+      description: 写明用的是 GUI 还是 BAT、在哪一步出现了什么。涉及识别错误时，可写实际和被识别的渠道及 EXE 文件名。 / Include the entry point, the step and the result. For misidentification, include both distributions and executable names if known.
+      placeholder: 我用 B 服官方启动器进入游戏，然后打开国服 GUI，选择……，点击「仅优化」后……
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 补充信息、日志或截图 / Additional evidence
+      description: 可附 Windows 版本、发生时间及相关日志。「运行日志 → 右上角箭头 → 导出日志」会打开保存目录。上传前请遮盖个人路径、账号和 Mirror 酱 CDK。 / Add the Windows version, time or a redacted log. Use Activity log → arrow → Export log to open its folder. Remove personal paths, account details and CDKs.

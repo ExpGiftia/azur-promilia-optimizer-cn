@@ -1,0 +1,23 @@
+name: 功能建议 / Feature request
+description: 说明使用场景，以及希望优化器怎样改进。
+title: "[建议] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        可以先[查看已有建议](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/issues?q=is%3Aissue%20label%3Aenhancement)。如果已有相同建议，可以直接补充你的使用场景。 / Check existing requests above and add your use case to a matching issue.
+  - type: textarea
+    id: use-case
+    attributes:
+      label: 你想完成什么？ / What are you trying to do?
+      description: 描述你使用的功能、现在的做法，以及哪一步不方便。 / Describe your current workflow and the step that causes difficulty.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 希望怎样改进？ / What would you like to change?
+      description: 描述希望看到的操作和结果。如有替代做法或界面示意，也可以附在这里。 / Describe the desired behavior and result. Alternatives and mockups are welcome.
+    validations:
+      required: true
