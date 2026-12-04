@@ -40,12 +40,18 @@ function ActionCode($file, $first, $last) {
 
 foreach ($region in 'CN','JP','KR','TW') {
     $client = [pscustomobject]@{ Key=$region; ExePath="Q:\test game\$region.exe"; LauncherPath='Q:\official\launcher.exe' }
+    if ($region -eq 'CN') {
+        foreach ($compat in $false,$true) {
+            try { $null = Get-AzurGameStartInfo $client $compat; throw 'CN launch unexpectedly allowed' }
+            catch [NotSupportedException] { Check ($_.Exception.Message -match '暂时禁用') 'CN policy notice' }
+        }
+        continue
+    }
     $plain = Get-AzurGameStartInfo $client $false
     Check ($plain.FileName -eq $client.ExePath -and $plain.WorkingDirectory -eq 'Q:\test game' -and $plain.Arguments -ceq '-start=azurpromilia_launcher') "$region direct game"
     $official = Get-AzurGameStartInfo $client $true
     Check ($official.FileName -eq $client.LauncherPath -and $official.WorkingDirectory -eq 'Q:\official') "$region official launcher"
-    if ($region -eq 'CN') { Check ($official.Arguments -ceq 'source=2') 'CN launcher arguments' }
-    else { Check (!$official.Arguments) "$region launcher arguments" }
+    Check (!$official.Arguments) "$region launcher arguments"
     $client.ExePath = $null
     Check ($null -eq (Get-AzurGameStartInfo $client $false)) 'direct launch requires the game'
     Check ((Get-AzurGameStartInfo $client $true).FileName -eq $client.LauncherPath) 'launcher-only installation'
@@ -56,12 +62,12 @@ foreach ($region in 'CN','JP','KR','TW') {
     Check ($null -eq (Get-AzurGameStartInfo $client $true)) 'no direct fallback in compatibility mode'
     Check ((Get-AzurGameStartInfo $client $false).FileName -eq $client.ExePath) 'direct launch without launcher'
 }
-$starts = if ($international) { @('Start-Optimized.ps1') } else { @('一键启动.ps1','一键启动-全服.ps1') }
+$starts = if ($international) { @('Start-Optimized.ps1') } else { @('一键启动-全服.ps1') }
 $WaitSeconds = 1; $Priority = 'High'; $Mode = 3; $KeepLauncher = $false
 foreach ($file in $starts) {
     $code = ActionCode $file '    if (!$client.ExePath)' '    Write-Host ""'
     foreach ($scenario in 'foreign','selected','exited','hidden-path','keep','jp','unchecked') {
-        $client = [pscustomobject]@{Key='CN'; ExePath='Q:\A\AzurPromilia.exe'; LauncherPath='Q:\A\launcher.exe'}
+        $client = [pscustomobject]@{Key='TW'; ExePath='Q:\A\AzurPromilia.exe'; LauncherPath='Q:\A\launcher.exe'}
         if ($scenario -eq 'jp' -and $file -eq '一键启动.ps1') { continue }
         if ($scenario -eq 'jp') { $client.Key = 'JP' }
         $KeepLauncher = $scenario -eq 'keep'
@@ -114,8 +120,8 @@ if (!$international) {
 # SIG # Begin signature block
 # MIIHbwYJKoZIhvcNAQcCoIIHYDCCB1wCAQExDzANBglghkgBZQMEAgEFADB5Bgor
 # BgEEAYI3AgEEoGswaTA0BgorBgEEAYI3AgEeMCYCAwEAAAQQH8w7YFlLCE63JNLG
-# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCBdTo+GYX21CnDP
-# CoW+AdIl1SOrDlIWrUqKjPYA5cIuoKCCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
+# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCB91Y3GmEMsNTXB
+# GGE8I8ItE0fuTfF2ktW+JPRp1VgyQKCCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
 # uEf6P6t3S1+IMA0GCSqGSIb3DQEBCwUAMDkxNzA1BgNVBAMMLkV4cEdpZnRpYSBB
 # enVyIFByb21pbGlhIE9wdGltaXplciBDb2RlIFNpZ25pbmcwHhcNMjYxMTMwMjMz
 # ODEzWhcNMjkxMTMwMjM0ODEzWjA5MTcwNQYDVQQDDC5FeHBHaWZ0aWEgQXp1ciBQ
@@ -142,14 +148,14 @@ if (!$international) {
 # dGlhIEF6dXIgUHJvbWlsaWEgT3B0aW1pemVyIENvZGUgU2lnbmluZwIQJK6WGtDK
 # x7hH+j+rd0tfiDANBglghkgBZQMEAgEFAKCBhDAYBgorBgEEAYI3AgEMMQowCKAC
 # gAChAoAAMBkGCSqGSIb3DQEJAzEMBgorBgEEAYI3AgEEMBwGCisGAQQBgjcCAQsx
-# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCA3V2dwRnYMFE20hHHu2Q2m
-# FmCUzQIGvG3xLgNLRBKCZjANBgkqhkiG9w0BAQEFAASCAYDqTBJVMAbXjDJ5Q10A
-# rixbOtxygeBfrzEiufizTl+yatQB3FIdW/4R+Wnd/f1+GXyIDUgodn+DLVuRa3g+
-# lcSBjaosR0sdpxdlXOpD2aAfIWx4ZqxBY7UZOrlD0b4EJuZ0EYdoxrHDa+pa7nYp
-# 8+OH2JJAbjOX/tiGz6GImKWyPbOHv8skGx48+JkIcPyxvMY91NcJHoz+k2b8Qzot
-# rdSV2KV/Colh8lAk9B/NKTp5fEsTphlCuoGC963N/eyIZBIVSjqPzG4mhtcS6HTc
-# sHF0K4OOMLEVc9cWo3P4TmOaIdLzILfymQ+glVkpGWnPqZaS8xlYsxDDqpfTEezp
-# lKDWxOOsqeHS5fxUZr0RWttu2dhsMrSEBPc6Ivj7vdqSd+8vCsiSeIqv2lNmrA5E
-# OUYgJ6JsQ2uxeWXmoe5j29m1fFdvMkPe6HgQzHfPp2lBIARQmC+GBc656vaZvD5H
-# gsYZFLL5PYRbQoChqyIW9uqVIJFGt+5UhQL9RE60oY2ByF8=
+# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCATKjPkryI9gHxjkyWGQgCG
+# FN9TrMFuFQjXWLmpjWtVgjANBgkqhkiG9w0BAQEFAASCAYDQxZdSyf+UwHFEKnnq
+# Igg97zgXWc9lcX/hUXHN3KY2VDjYckJnM8NdFm50D5MDoP3/U7m2YSqbjtF1/Tb4
+# DFt3zXjjvxonBn7PnzWd4F792UF+3ymcMVVswSeFffm6ZGj902NGfY/UnBsZQ9Yp
+# OtR+4bgcJpmOaiSRrpQrcXujFVE0hBw4TAq1RwToyMY2AJXP+NBrY5f60S9JCLto
+# exj601wje4tJYb9vm6O/u2k/KdiE/V1RfrhPy88avSwdNMBxV5CPQpYmXW1/Zhoa
+# 92RQrwaD1C0P5hILh4KD9KQHPMd3PgpeUN8KigcJCEPrXWnZAB3/EhRBkePXzIGD
+# +u6rs+Yi0q1LJefq33KyG07JCXf5PNyQeAfr2xpMhL2cuG4FjKMmMdtuROsnBTcb
+# yfogLUQ9BuSvWktq6EY6zQ4bK9VZ3b3x8/q9o/UGc6RErC9hsELKnwC/S1exg3zW
+# i7Kn2bx0uEjn8xj6FhqQg2Z2ni+P2L5HpokldMglDT8RMhk=
 # SIG # End signature block

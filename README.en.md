@@ -4,7 +4,7 @@
 
 # Azur Promilia CN-Server Optimizer (PC)
 
-Apply performance settings and launch the Chinese PC client in one click. Manage the shader cache and record CPU, memory, and GPU usage to investigate stuttering on Windows.
+Apply performance settings to the Chinese PC client on Windows. Manage the shader cache and record CPU, memory, and GPU usage to investigate stuttering on Windows.
 
 <a href="https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/latest">Download</a> · <a href="#quick-start">Quick start</a>
 
@@ -14,7 +14,12 @@ Apply performance settings and launch the Chinese PC client in one click. Manage
 
 </div>
 
-[v2.2.3](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.3) · This release fixes CN launcher detection and unreadable Chinese update notes. MirrorChyan can now update the current installation and keep your saved CDK. [What changed](RELEASE-NOTES.en.md)
+> [!CAUTION]
+> **All game launch options are temporarily disabled for mainland China.**
+>
+> This applies to the official mainland China client and its channel distributions, including Bilibili. Launch options will return once enough reports have been collected and startup is verified for the affected distributions.
+
+[v2.2.4](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.4) · Open the official launcher for your distribution and start the game manually. Set texture quality to High or higher, turn off DLSS and VSync, then return to the optimizer and select **Optimize only**. [What changed](RELEASE-NOTES.en.md)
 
 > The release ZIPs in this repository include the GUI and BAT tools. The standalone GUI is also available. [Download the standalone GUI](https://github.com/ExpGiftia/azur-promilia-optimizer-gui/releases/latest)
 
@@ -35,7 +40,7 @@ This branch uses the GPU to draw the dashboard. If hardware rendering is unavail
 
 Click the arrow in the upper-right corner of **Activity log** and choose **Export log**. File Explorer opens the folder containing the file. A failed operation also saves a log. When reporting it on GitHub, include your server, the steps you took, and the expected and actual results. Check the log for personal paths before attaching it.
 
-Compatibility mode is on by default and opens the official launcher. Turn it off to start the selected game executable directly with `-start=azurpromilia_launcher`. Keep launcher open is unavailable during direct launch. Turn compatibility mode back on if you need to update or sign in through the launcher, or if direct launch fails. In compatibility mode, CN, TW, and KR each have a Keep launcher open setting for the current session. The switch is locked on for JP to prevent the game from closing with the launcher.
+For JP, KR and TW, compatibility mode uses the official launcher. Turning it off selects direct launch. For CN, launch options are suspended and the optimizer leaves the official launcher open.
 
 When turning off compatibility mode, wait 15 seconds in the confirmation dialog, then confirm or cancel.
 
@@ -50,6 +55,7 @@ In builds with MirrorChyan support, open **Settings → Software updates → Che
 
 | Version | Distribution |
 | --- | --- |
+| [v2.2.4](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.4) | Stable GUI release |
 | [v2.2.3](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.3) | Stable GUI release |
 | [v2.2.2](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.2) | Stable GUI release |
 | [v2.2.1](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.1) | Stable GUI release |
@@ -97,9 +103,9 @@ This project is **CN-first** (Manjuu, client `AzurPromilia.exe` / `launcher.exe`
 
 Double-click `性能监控.bat` while playing to capture CPU, memory, and GPU metrics for five minutes. The CSV is saved in the project folder.
 
-- **一键启动 (Start menu script)** — one-click menu: clean only / optimize + launch / optimize only
+- **一键启动 (Start menu script)** — one-click menu: clean only / optimize only
 - **清理缓存** — standalone cache cleaner with full auto-detection (no hardcoded paths)
-- **性能优化 / 性能恢复** — High performance power plan, optional CN launcher closure in compatibility mode after the game window is ready, high game priority, and one-command restore
+- **性能优化 / 性能恢复** — High performance power plan, high game priority, and one-command restore
 - **系统设置** — one-time admin setup: Defender exclusions + an attempt to disable the current user Game DVR capture setting
 - **迁移缓存到其他盘** — move the cache off the system drive with junctions (idempotent)
 - **登录自愈** — logon scheduled task that auto-repairs the junctions
@@ -109,7 +115,7 @@ Double-click `性能监控.bat` while playing to capture CPU, memory, and GPU me
 
 Extract the entire ZIP, double-click `一键启动.bat`, then choose **1** in the tools list. After an operation, the mode menu reopens. Enter **0** to return to the tools list.
 
-In compatibility mode, follow the official launcher prompts. The console reports when the game process starts. The tool reads back the current user Game DVR capture setting to verify the value is 0. This check does not confirm that an active recording has stopped.
+For CN, open the official launcher yourself and select **4** in the mode menu to apply performance settings. The tool reads back the current user Game DVR capture setting to verify the value is 0. This check does not confirm that an active recording has stopped.
 
 ```powershell
 .\一键启动.bat 迁移缓存到其他盘   # optional: move cache off C:
@@ -141,7 +147,7 @@ The PowerShell scripts and modules carry a self-signed Authenticode signature. W
 
 ## Playing both CN and international servers
 
-The CN GUI (`Optimizer.exe`) scans for CN, JP, TW, and KR installations on startup. If it finds more than one client, open **Game client** and select the one you want to launch. You can also choose a custom installation folder here. In compatibility mode, selecting JP locks **Keep launcher** on so the game stays open.
+The CN GUI (`Optimizer.exe`) scans for CN, JP, TW, and KR installations on startup. If it finds more than one client, open **Game client** and select the client you want to optimize. You can also choose a custom installation folder here. In compatibility mode, selecting JP locks **Keep launcher** on so the game stays open.
 
 Cache previews, cleanup, and migration cover all servers by default. Select **CN only** in the client menu to narrow the scope. If CN and TW share a cache directory, clearing it affects both clients. Restoring the original cache location checks for migrated directories across all regions.
 

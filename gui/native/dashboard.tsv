@@ -116,3 +116,6 @@ keyBlocked	This CDK is blocked. Contact MirrorChyan support.	この CDK は利�
 noMirrorRelease	No mirror release is available for this channel and platform.	このチャンネルとプラットフォームで利用可能な更新はありません。	鏡像站尚未提供此通道與平台的版本。	镜像暂未提供该通道和平台的版本。
 cancelUpdateHint	Cancel the update and close the optimizer? Your current installation stays available.	更新を中止して終了しますか？ 現在のバージョンは引き続き利用できます。	要取消更新並關閉程式嗎？目前的版本仍可使用。	要取消更新并关闭优化器吗？当前版本仍可使用。
 cancelUpdateExit	Cancel update and close	更新を中止して終了	取消更新並關閉	取消更新并关闭
+cnOptimizeOnly	Optimize only	最適化のみ	僅最佳化	仅优化
+cnLaunchPaused	All CN game launch options are temporarily disabled	中国本土版のゲーム起動機能を一時停止しています	陸服的所有遊戲啟動功能已暫停	国服所有游戏启动功能已暂时禁用
+cnLaunchAdvice	Open the official launcher for your CN distribution and start the game manually. In the graphics settings, set texture quality to High or higher and turn off DLSS and VSync. Then return here and select Optimize only. Launch options will return once we have enough reports to verify the affected distributions.	ご利用の中国本土版の公式ランチャーから、ご自身でゲームを起動してください。ゲーム内の画質設定でテクスチャ品質を「高」以上に設定し、DLSS と垂直同期をオフにしてから、この画面に戻り「最適化のみ」を選んでください。十分なご報告が集まり、各配信版で正常に起動できることを確認した後、起動機能を再開します。	請透過所用陸服版本的官方啟動器手動啟動遊戲。在遊戲的畫面設定中，將材質品質設為「高」以上，關閉 DLSS 和垂直同步，再回到工具按「僅最佳化」。待收到足夠回報並確認各通路版本可正常啟動後，才會恢復啟動選項。	请手动打开对应渠道的官方启动器，进入游戏，在画面设置中将材质质量调至「高」或以上，关闭 DLSS 和垂直同步，然后回到优化器点击「仅优化」。收到足够反馈并验证渠道服启动正常后，再恢复启动选项。

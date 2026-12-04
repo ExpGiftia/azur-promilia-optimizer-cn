@@ -1,6 +1,11 @@
-## v2.2.3
+## v2.2.4
 
-This release fixes CN launcher detection and unreadable Chinese update notes. MirrorChyan can now update the current installation and keep your saved CDK.
+> [!CAUTION]
+> **All game launch options are temporarily disabled for mainland China.**
+>
+> This applies to the official mainland China client and its channel distributions, including Bilibili. Launch options will return once enough reports have been collected and startup is verified for the affected distributions.
+
+Open the official launcher for your distribution and start the game manually. Set texture quality to High or higher, turn off DLSS and VSync, then return to the optimizer and select **Optimize only**.
 
 > **Windows may show an untrusted publisher by default.** This release uses a self-signed certificate and does not change Windows trust settings. Verify the certificate before importing it manually. [Certificate instructions](docs/SIGNING.en.md)
 
@@ -8,10 +13,8 @@ This release fixes CN launcher detection and unreadable Chinese update notes. Mi
 
 ## What changed
 
-- The optimizer now scans the Bilibili installation folder. When the game and launcher are in separate folders, it can locate the newest numbered launcher belonging to that installation.
-- Chinese update notes now display correctly on Windows 10. Long notes scroll while the action buttons stay visible.
-- MirrorChyan updates extract and verify the signed package in the installation folder, then replace only changed release files. The optimizer reports conflicting local edits and attempts recovery at the next start if installation was interrupted.
-- Your CDK stays encrypted for your Windows account. Saving a blank field or cancelling an edit keeps the existing key. Choose **Clear saved CDK** to remove it.
+- Selecting a CN client replaces the main launch button with **Optimize only**. Both BAT entry points also block CN launches. JP, KR and TW retain their existing launch options.
+- When reporting a problem, include your distribution, launcher version, steps and what happened. You can export a log from the activity log menu. [GitHub Issues](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/issues)
 
 ## Quick start
 

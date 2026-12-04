@@ -353,8 +353,6 @@ static BOOL run_settings(const Job *j, BeforeSystem *before) {
         const wchar_t *args = L"";
         if (!j->compatibilityMode)
             args = L"-start=azurpromilia_launcher";
-        else if (!wcscmp(c.key, L"CN") && !_wcsicmp(PathFindFileNameW(exe), L"launcher.exe"))
-            args = L"source=2";
         Path cwd;
         StringCchCopyW(cwd, CAP, exe);
         PathRemoveFileSpecW(cwd);
@@ -380,7 +378,7 @@ static BOOL run_settings(const Job *j, BeforeSystem *before) {
     }
     if (j->wsl && !run_system(L"wsl.exe", L"--shutdown", NULL))
         return FALSE;
-    if (!j->compatibilityMode)
+    if (!j->compatibilityMode || !_wcsicmp(c.key, L"CN"))
         return TRUE;
     if (!wcscmp(c.key, L"JP"))
         say(L"%s", tr(L"jpHint"));
@@ -399,6 +397,8 @@ static BOOL run_settings(const Job *j, BeforeSystem *before) {
     return TRUE;
 }
 BOOL system_action(const Job *j) {
+    if ((j->action == PLAY || j->action == FOXO) && !_wcsicmp(j->client.key, L"CN"))
+        return failure(tr(L"cnLaunchPaused"), ERROR_ACCESS_DISABLED_BY_POLICY);
     BeforeSystem *s = calloc(1, sizeof(*s));
     if (!s)
         return failure(tr(L"failed"), ERROR_OUTOFMEMORY);
@@ -534,7 +534,7 @@ int worker_entry(int argc, wchar_t **v) {
             const wchar_t *p = close ? c->launcher : c->exe;
             if (_wcsicmp(p, v[5]) || pid != process_id(p))
                 continue;
-            if (close && (!wcscmp(c->key, L"JP") || !ready(process_id(c->exe))))
+            if (close && (!_wcsicmp(c->key, L"CN") || !wcscmp(c->key, L"JP") || !ready(process_id(c->exe))))
                 continue;
             ok = adjust(p, pid, close, priority);
             break;

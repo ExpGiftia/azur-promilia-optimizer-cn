@@ -166,7 +166,7 @@ static int check_game_recording(const Client *client, const wchar_t *root, DWORD
             column[count++] = s + 1;
         }
     }
-    TEST(count == COUNT(column) && !strcmp(column[5], "CN") && !*column[10] && !*column[11]);
+    TEST(count == COUNT(column) && !strcmp(column[5], "TW") && !*column[10] && !*column[11]);
     if (expectedPid) {
         TEST(strtoul(column[6], NULL, 10) == expectedPid && *column[7]);
         TEST(atof(column[8]) > 0 && atof(column[9]) > 0);
@@ -281,6 +281,14 @@ static int check_launcher_layouts(const wchar_t *root) {
     TEST(pathjoin(game, channel, L"AzurPromilia_Game") && client_at(&found, L"CN", game) &&
          !_wcsicmp(found.launcher, expected));
     TEST(client_at(&found, L"CN", channel) && !_wcsicmp(found.launcher, expected));
+    TEST(!client_at(&found, L"TW", channel) && !client_at(&found, L"KR", channel));
+    Job blocked = {0};
+    TEST(client_at(&blocked.client, L"CN", channel));
+    for (int mode = 0; mode <= 1; ++mode) {
+        blocked.compatibilityMode = mode;
+        blocked.action = PLAY;
+        TEST(!execute_job(&blocked) && GetLastError() == ERROR_ACCESS_DISABLED_BY_POLICY);
+    }
     Path jp;
     TEST(pathjoin(jp, root, L"JP-game-only") && pathjoin(data, jp, L"AzurPromiliaJP_Data") &&
          write_sample(data, L"fixture", tmp) && write_sample(jp, L"AzurPromiliaJP.exe", expected));
@@ -323,6 +331,34 @@ static int check_launcher_options(const wchar_t *root) {
         j.action = PLAY;
         j.compatibilityMode = TRUE;
         j.keep = TRUE;
+        if (!wcscmp(keys[i], L"CN")) {
+            DWORD previousCapture = capture();
+            GUID previousPlan = plan;
+            for (int compatibility = 0; compatibility <= 1; ++compatibility) {
+                j.compatibilityMode = compatibility;
+                j.action = PLAY;
+                TEST(!execute_job(&j) && GetLastError() == ERROR_ACCESS_DISABLED_BY_POLICY);
+                j.action = FOXO;
+                TEST(!execute_job(&j) && GetLastError() == ERROR_ACCESS_DISABLED_BY_POLICY);
+            }
+            TEST(!process_id(fixture.exe) && !process_id(fixture.launcher));
+            TEST(capture() == previousCapture && IsEqualGUID(&plan, &previousPlan));
+            j.action = TUNE;
+            TEST(execute_job(&j) && !process_id(fixture.exe) && !process_id(fixture.launcher));
+            /* Simulate the player opening the official launcher outside the optimizer. */
+            TEST(launch(fixture.launcher, L"source=2", fixture.root, START_TOOL));
+            j.action = OPTIMIZE;
+            j.keep = FALSE;
+            TEST(execute_job(&j) && process_id(fixture.exe) && process_id(fixture.launcher));
+            j.action = PLAY;
+            TEST(!execute_job(&j) && GetLastError() == ERROR_ACCESS_DISABLED_BY_POLICY);
+            j.action = RESTORE_POWER;
+            TEST(execute_job(&j));
+            stop_fixture(fixture.launcher);
+            stop_fixture(fixture.exe);
+            wprintf(L"PASS CN launch policy, manual launch, optimization and launcher retention\n");
+            continue;
+        }
         TEST(execute_job(&j));
         DWORD game = process_id(fixture.exe);
         DWORD launcher = process_id(fixture.launcher);
@@ -387,7 +423,7 @@ static int exercise(const wchar_t *root) {
     TEST(!check_launcher_layouts(root));
     TEST(!check_ownership());
     plan = balanced;
-    TEST(create_client(root, L"CN", FALSE));
+    TEST(create_client(root, L"TW", FALSE));
     TEST(!check_client_manifest());
     j.client = fixture;
     j.compatibilityMode = TRUE;

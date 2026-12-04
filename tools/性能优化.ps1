@@ -6,7 +6,7 @@
 .DESCRIPTION
   只做与反作弊(ACE)无关的系统级操作，不注入、不改游戏文件/内存：
     1) 电源计划切「高性能」，避免 CPU 降频造成帧时间抖动；
-    2) 等待游戏进程启动后关闭启动器（启动器会抢 CPU/内存）；
+    2) 等待玩家手动启动游戏，保留官方启动器；
     3) 游戏进程优先级设为 High（可选）；
     4) 可选：关闭 WSL2 释放 vmmem 内存。
 
@@ -109,27 +109,7 @@ if ($game.Count -eq 0) {
 }
 Write-Host ("检测到游戏进程: {0} (PID {1})" -f $game[0].ProcessName, $game[0].Id) -ForegroundColor Green
 
-# 4) 关闭启动器（路径自动检测，不写死）
-if ($CompatibilityMode -and -not $KeepLauncher) {
-    $ready = @(Wait-AzurGameWindow -Processes $game -Deadline $deadline)
-    if (!$ready.Count) {
-        Write-Warning '游戏主窗口尚未就绪，保留启动器。'
-        return
-    }
-
-    $clients = @($clients | Where-Object { $_.LauncherPath -and $_.ExePath -in $ready.Path })
-    $launcherPaths = @($clients | ForEach-Object { $_.LauncherPath })
-    $launchers = @(Get-AzurProcessAtPath -Path $launcherPaths)
-    foreach ($l in $launchers) {
-        try {
-            Stop-Process -InputObject $l -Force -ErrorAction Stop
-            if ($l.WaitForExit(5000)) {
-                Write-Host ("已关闭启动器: {0} (PID {1})" -f $l.ProcessName, $l.Id) -ForegroundColor Green
-            } else { Write-Warning ("PID {0}: timeout" -f $l.Id) }
-        } catch { Write-Warning $_.Exception.Message }
-    }
-    if ($launchers.Count -eq 0) { Write-Host "未匹配到可确认身份的启动器，请检查启动器是否仍在运行。" -ForegroundColor DarkGray }
-}
+# 国服游戏由玩家手动启动，保留其启动器。
 
 # 5) 游戏进程优先级
 $pc = [System.Diagnostics.ProcessPriorityClass]::High
@@ -146,8 +126,8 @@ Write-Host "（越玩越卡多半是游戏内存泄漏——大退重进即可�
 # SIG # Begin signature block
 # MIIHbwYJKoZIhvcNAQcCoIIHYDCCB1wCAQExDzANBglghkgBZQMEAgEFADB5Bgor
 # BgEEAYI3AgEEoGswaTA0BgorBgEEAYI3AgEeMCYCAwEAAAQQH8w7YFlLCE63JNLG
-# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCDSYIuCic1q8hzj
-# hGN3kNHFee9vISBhTHAm8MJKQ6vMWKCCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
+# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCCsZK3e29hgL1uu
+# E5VwiCVs1q5sR0hgLq+WWCzbv/S1nKCCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
 # uEf6P6t3S1+IMA0GCSqGSIb3DQEBCwUAMDkxNzA1BgNVBAMMLkV4cEdpZnRpYSBB
 # enVyIFByb21pbGlhIE9wdGltaXplciBDb2RlIFNpZ25pbmcwHhcNMjYxMTMwMjMz
 # ODEzWhcNMjkxMTMwMjM0ODEzWjA5MTcwNQYDVQQDDC5FeHBHaWZ0aWEgQXp1ciBQ
@@ -174,14 +154,14 @@ Write-Host "（越玩越卡多半是游戏内存泄漏——大退重进即可�
 # dGlhIEF6dXIgUHJvbWlsaWEgT3B0aW1pemVyIENvZGUgU2lnbmluZwIQJK6WGtDK
 # x7hH+j+rd0tfiDANBglghkgBZQMEAgEFAKCBhDAYBgorBgEEAYI3AgEMMQowCKAC
 # gAChAoAAMBkGCSqGSIb3DQEJAzEMBgorBgEEAYI3AgEEMBwGCisGAQQBgjcCAQsx
-# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCCW2Js1Q/EMx05upvnKxH4n
-# IonshZ/epEd2LIBRBPPftTANBgkqhkiG9w0BAQEFAASCAYB/SN072hIacjrLwGFp
-# uq74zeUmP0rubE5ZcxIpUtw51l3uJuQNjpo5vmfud3qABSbV68dG2EmEAsArWeeH
-# 2nd0ClGmRoCDYcw35nPqpf8VFQalrrXL7qdp16DcVYKS3hqnHvc8LGQOoHlDYL+a
-# GFIkbzz3A1QBS/DCxj1jkJQ/A8YPZwineuYvQEjCRFXapPT4VEvlObNR0ZxF5MLf
-# gfIg+Pp7NkL8fEnmiENDf+fCXHpjrp62TpelGe2fecgLA90/G/hwK24JshfD3Z8u
-# OyECu/TLJShVGIJmcmGqDzWFgmQuQ5ErqIr9aXc3LXKAlXDZ18Hlrdj/lMB1y6vb
-# BXrPMBcf9NhIwsA0lDQx27Sp0WGIF+pZCdBY6MoyPHzI/7PHShQwAHYQ8gQgkciU
-# te41SJ0BmBpWXz7PxtGXD4oxGQQ2qbyZK4UFNS/YjGDy1dCiuT50lJCGYrtZ5c7T
-# WNWi+ZN4OIFq6Ac6ifjBS8kVa+Uacex591O+dw9LznZqg9c=
+# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCBD5Ni4box6HHDRuKFg7XQR
+# JMIB8PZ0nxtsdtB4c+pcJjANBgkqhkiG9w0BAQEFAASCAYBUPdvGLA+8p0T8yso/
+# E7J+Hcf7VoAAld2ylWOMJ2RH719vT51uF8Er3pwS0b3FajOgBFPLVPAzQfwOmMVG
+# HzdfkIy0+p1Duji0Lz8pJqSOJd1d/dYIh8Znv7ekQ+3vE7C7JM5KpkNAF5NOg44p
+# 6yllv2F+EdOTqg41P5OYCFsHBcGQoEtlDOnIIF6tDbtw9PwBwwLwVYlFMiedo1P6
+# bDAuG2CSexf/se9w5Elo6pM0c8fl+9HNa6Q5AGXFV0q9bHj5NfH9r68DOjZ+Hjf2
+# awgE6jl7kV7Qs2nm/nD0ONTrl1/1o4xyzImuyuY9k7nmvPZOyspfLY9zW8r0A/aZ
+# Wu6ExdYmo1sAO9z5j6PWRWDjGXSVf+oRlIIWU9otl3gRYiSGjVzl/fbTaTFUGP3R
+# AMUEkaeriWcDxYLa7rDJukDpZzMq8tRe3lKFkFUPC5o9ItuFpiXeYr5inI8cSini
+# LaE3KSHO/OW29TfZ98WblM8Or07aNihebc6AdHVMRXf6z+c=
 # SIG # End signature block

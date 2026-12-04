@@ -11,13 +11,13 @@
 
   交互流程：先选模式，启动游戏时按需选择服务器。
     [1] 仅清理缓存（不优化、不启动游戏）
-    [3] 性能优化 + 启动游戏（不清理）
+    [3] 性能优化 + 启动国际服游戏（日／韩／台）
     [4] 仅应用性能优化（切电源计划，不启动游戏）
     [5] 性能优化 + 启动日服与 Foxo 翻译
     [0] 退出
 
   非交互示例：
-    powershell -ExecutionPolicy Bypass -File .\一键启动-全服.ps1 -ServerKey CN -Mode 3
+    powershell -ExecutionPolicy Bypass -File .\一键启动-全服.ps1 -ServerKey JP -Mode 3
     powershell -ExecutionPolicy Bypass -File .\一键启动-全服.ps1 -DetectOnly
     powershell -ExecutionPolicy Bypass -File .\一键启动-全服.ps1 -Mode 1 -DryRun
 
@@ -50,6 +50,7 @@ param(
 )
 
 . (Join-Path $PSScriptRoot 'lib\Azur-Launch.ps1')
+if ($ServerKey -eq 'CN' -and $Mode -in 3,5) { throw [NotSupportedException]::new($script:AzurCnLaunchNotice) }
 if (!$ElevatedWorker -and !$PSBoundParameters.ContainsKey('CompatibilityMode')) {
     $CompatibilityMode = Get-AzurLauncherCompatibility
 }
@@ -255,6 +256,10 @@ function Invoke-SelectedMode {
         if (-not $client) {
             throw '已返回模式选择菜单。'
         }
+        if ($client.Key -ne 'CN' -and @($clients | Where-Object {
+            $_.Key -eq 'CN' -and (($client.ExePath -and $_.ExePath -eq $client.ExePath) -or
+                ($client.LauncherPath -and $_.LauncherPath -eq $client.LauncherPath))
+        }).Count) { throw [NotSupportedException]::new($script:AzurCnLaunchNotice) }
         $launch = Get-AzurGameStartInfo $client $CompatibilityMode
         $startPath = $launch.FileName
         if ((!$startPath -or !(Test-Path -LiteralPath $startPath -PathType Leaf)) -and !(Get-AzurProcessAtPath -Path $client.ExePath)) {
@@ -407,7 +412,7 @@ if ($Mode -ne -1) {
         Invoke-SelectedMode -Mode $Mode
         return
     } catch {
-        if ($global:AzurGuiWorker) { throw }
+        if ($global:AzurGuiWorker -or $_.Exception -is [NotSupportedException]) { throw }
         Write-Warning $_.Exception.Message
         if ($ElevatedWorker) {
             # 在临时管理员窗口保留具体错误，确认后返回原窗口。
@@ -421,7 +426,8 @@ if ($Mode -ne -1) {
 while ($true) {
     Write-Host "`n请选择模式:" -ForegroundColor Yellow
     Write-Host "  [1] 仅清理缓存（不优化、不启动游戏）"
-    Write-Host "  [3] 性能优化 + 启动游戏（不清理）"
+    Write-Warning $script:AzurCnLaunchNotice
+    Write-Host "  [3] 性能优化 + 启动国际服游戏（日／韩／台）"
     Write-Host "  [4] 仅应用性能优化（切电源计划，不启动游戏）"
     Write-Host "  [5] 性能优化 + 启动日服与 Foxo 翻译"
     $stateLabel = if ($CompatibilityMode) { '开' } else { '关' }
@@ -451,8 +457,8 @@ while ($true) {
 # SIG # Begin signature block
 # MIIHbwYJKoZIhvcNAQcCoIIHYDCCB1wCAQExDzANBglghkgBZQMEAgEFADB5Bgor
 # BgEEAYI3AgEEoGswaTA0BgorBgEEAYI3AgEeMCYCAwEAAAQQH8w7YFlLCE63JNLG
-# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCDXGuthLfJY//1j
-# uS5EHcvHY+A7S7UYexLhaDVfWuhf9KCCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
+# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCCK34J/0OPlGljp
+# tgY9dlh7bffZlGUvfG4wEdu/P9h5CqCCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
 # uEf6P6t3S1+IMA0GCSqGSIb3DQEBCwUAMDkxNzA1BgNVBAMMLkV4cEdpZnRpYSBB
 # enVyIFByb21pbGlhIE9wdGltaXplciBDb2RlIFNpZ25pbmcwHhcNMjYxMTMwMjMz
 # ODEzWhcNMjkxMTMwMjM0ODEzWjA5MTcwNQYDVQQDDC5FeHBHaWZ0aWEgQXp1ciBQ
@@ -479,14 +485,14 @@ while ($true) {
 # dGlhIEF6dXIgUHJvbWlsaWEgT3B0aW1pemVyIENvZGUgU2lnbmluZwIQJK6WGtDK
 # x7hH+j+rd0tfiDANBglghkgBZQMEAgEFAKCBhDAYBgorBgEEAYI3AgEMMQowCKAC
 # gAChAoAAMBkGCSqGSIb3DQEJAzEMBgorBgEEAYI3AgEEMBwGCisGAQQBgjcCAQsx
-# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCD70B6KXw4pnUduGzb3RPtl
-# H6aw9Ruy3hSKmcLAdLaiODANBgkqhkiG9w0BAQEFAASCAYAGXcwh6DYwMXSwnvV6
-# euMq3jac8dB5U1otgyvT9tveiPaYeq6nILIDoToecPPo0GGsxN4gUWfRRAAHMC/p
-# U32yfM+5kt9fSIvcZPKlKABQdsikXiEzyZBuNgNcREZaayveUWWrPHzNhYbRRo9z
-# kUxXH/UfwOi6QFkw3IqmWREnVE15wO8v657bK/wKfrUEiAWaxadPxH/ZMSZu4NrN
-# gZV7195vz+kESxHor1vdfoer1xDHMlPU8OaYXXCfTxQHiWLtG1Rscm8KOVjlFfbC
-# hW/M0bYGJNtLq+qzg91wDA6uKRHUhpSM7xSxVUGlc63A7WOZzWn6/N+SdsaIcxPG
-# /noaDwqV7Tfj+8ZqeXyWU9MfH+qOKrU6fHZ2VT3y0APPwq8tWBL57d3uD+u8B0MQ
-# FWs67p3HtzVRiBceOh00eALAXWjaNqTIATXOU8CrOebKLvOyZ9x7QXvcADRPsZap
-# ssXGAFQfrXxMyaSvPTMjC8a1UGZ07XtWinRhcmA7tRU/iBs=
+# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCA1WLAdTcUytHvUJAX60DEn
+# Cp5A+zxiJUbb55g2uU28mzANBgkqhkiG9w0BAQEFAASCAYBQfimIeeqvFmqY0NEg
+# uyRqm+xKQZoA4ADbPaunGbvlsS5mTIQvWPkop+qojd2LrGjKMgTi4yPA1n0+x14E
+# TmauaOJZ2QID1g+cqfZRrnqeOcJeujswDhcaEGHDqBYMuO9IoGqQzPN85ulwgw5z
+# dAkYMrGh+7US0YPFysP1xov47+0/J7c1yVkPlN71ygw7qXwzB9O10GirdjaKYNmv
+# SBP/Ufl2vKQIBbwdPjCNEr4vjh1GxYhR2RM0y3PCpF48YMbuwzmJ80MenHUmivrl
+# IEL5k+/fv83zG0l5xt7/iDL/OqWoENtxPneye0t+JCS7kEBzvbM4atxSYbp0R+Lx
+# kN3y7LaABs8tHgDRhr8v/K7tMXi0kG24KptvUGKX1kwEBQgF2IrBYh6U6T9W6zJz
+# qaseBoKv9oQeSGQVzCRT/dDWkSfEnYU4lHgZnDP/iTfoUrzJYXmZgTvPz3vLvJFu
+# le3Y0jSOKNK2yVjXeL3lTjBkziS8Cjk+Jpn97ybbn1ffnl4=
 # SIG # End signature block

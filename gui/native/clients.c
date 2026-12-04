@@ -156,7 +156,30 @@ static BOOL resolve_client(Client *c, const wchar_t *key, const wchar_t *root, B
     StringCchCopyW(c->key, 4, key);
     return TRUE;
 }
-BOOL client_at(Client *c, const wchar_t *key, const wchar_t *root) { return resolve_client(c, key, root, TRUE); }
+BOOL client_at(Client *c, const wchar_t *key, const wchar_t *root) {
+    if (!resolve_client(c, key, root, TRUE))
+        return FALSE;
+    if (!wcscmp(key, L"CN") || _wcsicmp(PathFindFileNameW(c->exe), L"AzurPromilia.exe"))
+        return TRUE;
+    /* A manual region label alone cannot identify a generic CN/TW/KR executable. */
+    Clients *known = calloc(1, sizeof(*known));
+    if (!known)
+        return FALSE;
+    BOOL matched = FALSE, registered = FALSE;
+    if (discover(known, TRUE))
+        for (int i = 0; i < known->count; ++i)
+            if (!_wcsicmp(c->exe, known->items[i].exe)) {
+                registered = TRUE;
+                matched = !wcscmp(key, known->items[i].key);
+                break;
+            }
+    free(known);
+    if (registered)
+        return matched;
+    const wchar_t *name = PathFindFileNameW(c->launcher);
+    return (!wcscmp(key, L"TW") && PathMatchSpecW(name, L"launcherTW*.exe")) ||
+           (!wcscmp(key, L"KR") && PathMatchSpecW(name, L"Nexon*.exe"));
+}
 void retain_selected_client(Clients *v, const Client *previous, BOOL all) {
     if (!previous->exe[0] || v->count >= COUNT(v->items) ||
         (MAINLAND && !all && wcscmp(previous->key, L"CN")) || (!MAINLAND && !wcscmp(previous->key, L"CN")))

@@ -1,33 +1,6 @@
 ﻿<#
-.SYNOPSIS
-  《蓝色星原：旅谣》一键优化启动器：可选择单独清理缓存、性能优化或优化并启动游戏。
-
-.DESCRIPTION
-  整合三大功能（全部系统级、可逆，与反作弊 ACE 无关，详见 README.md）：
-    1) 清理：清除 %TEMP% 下每次启动重复写入的着色器缓存（约 450 MB/次）；
-    2) 优化：切「高性能」电源计划、关闭后台启动器、游戏进程高优先级、关 Game DVR；
-    3) 启动：自动检测日服/国服客户端路径（注册表 + 磁盘扫描，不写死路径），拉起游戏。
-
-  交互菜单：
-    [1] 仅清理缓存（不优化、不启动游戏）
-    [3] 性能优化 + 启动游戏（不清理）
-    [4] 仅应用性能优化（切电源计划，不启动游戏）
-    [0] 退出
-
-  非交互参数（示例）：
-    powershell -ExecutionPolicy Bypass -File .\一键启动.ps1 -Mode 3 -ClientKey CN
-    powershell -ExecutionPolicy Bypass -File .\一键启动.ps1 -Mode 1 -DryRun
-    powershell -ExecutionPolicy Bypass -File .\一键启动.ps1 -DetectOnly
-
-  -Mode        1/3/4/0，缺省 -1 进入交互菜单
-  -ClientKey   CN=国服；多个客户端时指定，缺省交互选择
-  -DetectOnly  只打印检测结果（客户端/缓存/电源状态）后退出
-  -DryRun      模式 1 中的清理只预览不删除
-  -WaitSeconds 等待游戏进程出现的秒数（默认 180）
-  -Priority    游戏进程优先级 Normal/AboveNormal/High（默认 High）
-  -CompatibilityMode  此次使用官方启动器
-  -KeepLauncher 游戏启动后不关闭启动器
-  -ShutdownWsl 优化时同时关闭 WSL2 释放内存（默认不关）
+  国服模式 1 清理缓存，模式 4 仅优化，模式 0 退出。
+  国服所有游戏启动功能已暂时禁用。旧参数 -Mode 3 会提示后退出。
 #>
 [CmdletBinding()]
 param(
@@ -48,10 +21,7 @@ param(
 )
 
 . (Join-Path $PSScriptRoot 'lib\Azur-Launch.ps1')
-if (!$ElevatedWorker -and !$PSBoundParameters.ContainsKey('CompatibilityMode')) {
-    $CompatibilityMode = Get-AzurLauncherCompatibility
-}
-$script:OptimizerEntryPath = $PSCommandPath
+if ($Mode -eq 3) { throw [NotSupportedException]::new($script:AzurCnLaunchNotice) }
 $ErrorActionPreference = 'Continue'
 Import-Module (Join-Path $PSScriptRoot 'lib\Azur-Tools.psm1') -Force
 $StateFile = Join-Path (Split-Path -Parent $PSScriptRoot) '状态-电源方案.txt'
@@ -63,32 +33,9 @@ function Write-Banner {
     Write-Host "==================================================" -ForegroundColor Cyan
 }
 
-function Select-AzurClient {
-    param($Clients, [string]$Key)
-    $Clients = @($Clients)
-    if ($Clients.Count -eq 0) { return $null }
-    if ($Key) {
-        $m = Select-AzurLaunchClient $Clients $Key $CompatibilityMode
-        if ($m) { return $m }
-        Write-Host "未找到客户端 '$Key'，改用交互选择。" -ForegroundColor DarkYellow
-    }
-    if ($Clients.Count -eq 1) { return $Clients[0] }
-    Write-Host "检测到多个客户端:" -ForegroundColor Cyan
-    for ($i = 0; $i -lt $Clients.Count; $i++) {
-        Write-Host ("  [{0}] {1}  ({2})" -f ($i + 1), $Clients[$i].Label, $Clients[$i].InstallDir)
-    }
-    $pick = Read-Host "请选择编号"
-    $idx = 0
-    if ([int]::TryParse([string]$pick, [ref]$idx) -and $idx -ge 1 -and $idx -le $Clients.Count) {
-        return $Clients[$idx - 1]
-    }
-    return $Clients[0]
-}
-
 # ---------- 检测 ----------
-$clients = @(Get-AzurClients)
-
 if ($DetectOnly) {
+    $clients = @(Get-AzurClients)
     Write-Banner
     Write-Host "`n[1] 游戏客户端检测:" -ForegroundColor Cyan
     if ($clients.Count -eq 0) {
@@ -147,57 +94,6 @@ function Invoke-SelectedMode {
         return
     }
 
-    # ---------- 模式 3/4 ----------
-    if ($Mode -eq 3) {
-        if ($SelectedClientPath) {
-            $client = $clients | Where-Object {
-                $(if ($_.ExePath) { $_.ExePath } else { $_.LauncherPath }) -ieq $SelectedClientPath
-            } | Select-Object -First 1
-        } else {
-            $client = Select-AzurClient $clients $ClientKey
-        }
-        if (!$client) { throw '未检测到所选国服客户端，请检查安装目录。' }
-        $launch = Get-AzurGameStartInfo $client $CompatibilityMode
-        $startPath = $launch.FileName
-        if ((!$startPath -or !(Test-Path -LiteralPath $startPath -PathType Leaf)) -and !(Get-AzurProcessAtPath -Path $client.ExePath)) {
-            if (!$CompatibilityMode) { throw '找不到游戏主程序，请检查所选安装目录。' }
-            throw '找不到官方启动器，请检查所选安装目录。'
-        }
-        $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
-        $principal = [Security.Principal.WindowsPrincipal]::new($identity)
-        if (!$principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-            if ($ElevatedWorker) { throw '未取得管理员权限。' }
-            Write-Host '启动优化需要管理员权限，请在 UAC 窗口确认。' -ForegroundColor Yellow
-            $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"{0}"' -f $script:OptimizerEntryPath),
-                '-Mode', $Mode, '-WaitSeconds', $WaitSeconds, '-Priority', $Priority)
-            $identityPath = if ($client.ExePath) { $client.ExePath } else { $client.LauncherPath }
-            $arguments += @('-SelectedClientPath', ('"{0}"' -f $identityPath))
-            if ($ClientKey) { $arguments += @('-ClientKey', $ClientKey) }
-            if ($DryRun) { $arguments += '-DryRun' }
-            $arguments += '-ElevatedWorker'
-            if ($CompatibilityMode) { $arguments += '-CompatibilityMode' }
-            if ($KeepLauncher) { $arguments += '-KeepLauncher' }
-            if ($ShutdownWsl) { $arguments += '-ShutdownWsl' }
-            $processOptions = @{
-                FilePath = Join-Path $PSHOME 'powershell.exe'
-                Verb = 'RunAs'
-                ArgumentList = $arguments
-                PassThru = $true
-                ErrorAction = 'Stop'
-            }
-            try {
-                $child = Start-Process @processOptions
-                $child.WaitForExit()
-                if ($child.ExitCode -ne 0) { throw "PowerShell exit code: $($child.ExitCode)" }
-            } catch {
-                throw ('管理员启动失败或已取消: {0}' -f $_.Exception.Message)
-            }
-            return
-        }
-    }
-
-    $doLaunch = $Mode -eq 3
-
     # 性能优化
     Write-Host "`n应用性能优化……" -ForegroundColor Yellow
 
@@ -219,81 +115,7 @@ function Invoke-SelectedMode {
         }
     }
 
-    if ($Mode -eq 4) {
-        Write-Host "`n性能优化已应用（未启动游戏）。玩完运行 .\性能恢复.ps1 恢复电源计划。" -ForegroundColor Cyan
-        return
-    }
-
-    # 启动游戏
-    if (-not $doLaunch) { return }
-
-    Write-Host ("启动游戏：{0} ({1})" -f $client.Label, $client.InstallDir) -ForegroundColor Yellow
-    if (@(Get-AzurProcessAtPath -Path $client.ExePath).Count) {
-        Write-Host '游戏已在运行。' -ForegroundColor DarkGray
-    } elseif ($CompatibilityMode -and @(Get-AzurProcessAtPath -Path $startPath).Count) {
-        Write-Host '官方启动器已在运行。' -ForegroundColor DarkGray
-    } else {
-        $started = [System.Diagnostics.Process]::Start($launch)
-        if ($started) { $started.Dispose() }
-        Write-Host ("  已启动: {0}" -f $startPath) -ForegroundColor Green
-    }
-
-    # 等待游戏进程
-    if (!$client.ExePath) {
-        Write-Warning '未检测到游戏主程序，已保留启动器。'
-        return
-    }
-    $procName = [IO.Path]::GetFileNameWithoutExtension($client.ExePath)
-
-    Write-Host ("  等待游戏进程 {0} 出现（最多 {1} 秒）……" -f $procName, $WaitSeconds) -ForegroundColor DarkGray
-    $deadline = (Get-Date).AddSeconds($WaitSeconds)
-    $game = $null
-    while ((Get-Date) -lt $deadline) {
-        $game = @(Get-AzurProcessAtPath -Path $client.ExePath)
-        if ($game.Count -gt 0) { break }
-        Start-Sleep -Seconds 2
-    }
-
-    if ($game.Count -eq 0) {
-        Write-Host "  等待超时（游戏可能启动较慢）。游戏起来后运行 .\性能优化.ps1 补做优先级设置。" -ForegroundColor DarkYellow
-        return
-    }
-    Write-Host ("  检测到游戏进程: {0} (PID {1})" -f $game[0].ProcessName, $game[0].Id) -ForegroundColor Green
-
-    # 关闭启动器（核心优化：启动器抢 CPU/内存）
-    if ($CompatibilityMode -and -not $KeepLauncher -and $client.LauncherPath) {
-        if (!(Wait-AzurGameWindow -Processes $game -Deadline $deadline)) {
-            Write-Warning '游戏主窗口尚未就绪，保留启动器。'
-            return
-        }
-
-        $launchers = @(Get-AzurProcessAtPath -Path $client.LauncherPath)
-        foreach ($l in $launchers) {
-            try {
-                Stop-Process -InputObject $l -Force -ErrorAction Stop
-                if ($l.WaitForExit(5000)) {
-                    Write-Host ("  已关闭启动器: {0} (PID {1})" -f $l.ProcessName, $l.Id) -ForegroundColor Green
-                } else { Write-Warning ("PID {0}: timeout" -f $l.Id) }
-            } catch { Write-Warning $_.Exception.Message }
-        }
-        if ($launchers.Count -eq 0) { Write-Host "  未匹配到可确认身份的启动器，请检查启动器是否仍在运行。" -ForegroundColor DarkGray }
-    }
-
-    # 游戏进程高优先级
-    $pc = [System.Diagnostics.ProcessPriorityClass]::High
-    try { $pc = [System.Diagnostics.ProcessPriorityClass]$Priority } catch {}
-    foreach ($p in $game) {
-        try { $p.PriorityClass = $pc; Write-Host ("  已设置 {0} (PID {1}) 优先级为 {2}" -f $p.ProcessName, $p.Id, $Priority) -ForegroundColor Green } catch {}
-    }
-
-    Write-Host ""
-    Write-Host "==================================================" -ForegroundColor Cyan
-    Write-Host " 游戏已启动。游戏内建议：" -ForegroundColor Cyan
-    Write-Host "   - 关掉 DLSS（该游戏 DLSS 有降帧 bug），用 FSR/原生+TAA" -ForegroundColor Yellow
-    Write-Host "   - 关闭动态分辨率；帧率上限锁到显示器刷新率" -ForegroundColor Yellow
-    Write-Host "   - 玩久了越玩越卡 = 内存泄漏，大退重进即可" -ForegroundColor Yellow
-    Write-Host "   - 玩完运行 .\性能恢复.ps1 恢复电源计划" -ForegroundColor Yellow
-    Write-Host "==================================================" -ForegroundColor Cyan
+    Write-Host "性能设置已应用。玩完后可运行「性能恢复」还原电源计划。" -ForegroundColor Cyan
 }
 
 Write-Banner
@@ -306,23 +128,14 @@ if ($Mode -ne -1) {
 while ($true) {
     Write-Host "`n请选择模式:" -ForegroundColor Yellow
     Write-Host "  [1] 仅清理缓存（不优化、不启动游戏）"
-    Write-Host "  [3] 性能优化 + 启动游戏（不清理）"
+    Write-Warning $script:AzurCnLaunchNotice
     Write-Host "  [4] 仅应用性能优化（切电源计划，不启动游戏）"
-    $stateLabel = if ($CompatibilityMode) { '开' } else { '关' }
-    Write-Host ('  [6] 兼容模式（使用官方启动器）：{0}' -f $stateLabel)
     Write-Host "  [0] 退出"
     $pick = Read-Host "输入编号"
     if ($null -eq $pick) { return }
     $choice = 0
     if (-not [int]::TryParse([string]$pick, [ref]$choice)) { $choice = -1 }
-    if ($choice -eq 6) {
-        try {
-            Set-AzurLauncherCompatibility (!$CompatibilityMode)
-            $CompatibilityMode = !$CompatibilityMode
-        } catch { Write-Warning $_.Exception.Message }
-        continue
-    }
-    if ($choice -notin 0, 1, 3, 4) { Write-Host "无效选择，请重新输入。" -ForegroundColor Red; continue }
+    if ($choice -notin 0, 1, 4) { Write-Host "无效选择，请重新输入。" -ForegroundColor Red; continue }
     if ($choice -eq 0) { Write-Host "已退出。" -ForegroundColor DarkGray; return }
     try {
         Invoke-SelectedMode -Mode $choice
@@ -334,8 +147,8 @@ while ($true) {
 # SIG # Begin signature block
 # MIIHbwYJKoZIhvcNAQcCoIIHYDCCB1wCAQExDzANBglghkgBZQMEAgEFADB5Bgor
 # BgEEAYI3AgEEoGswaTA0BgorBgEEAYI3AgEeMCYCAwEAAAQQH8w7YFlLCE63JNLG
-# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCDxiu3yGBrqasZ4
-# UYTPus26GukkJKSedk7++zjWVEGlf6CCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
+# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCAjkmarYP0wvA9g
+# s5G8cZBRwPswOY4pbiN/tzqB5Aj7maCCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
 # uEf6P6t3S1+IMA0GCSqGSIb3DQEBCwUAMDkxNzA1BgNVBAMMLkV4cEdpZnRpYSBB
 # enVyIFByb21pbGlhIE9wdGltaXplciBDb2RlIFNpZ25pbmcwHhcNMjYxMTMwMjMz
 # ODEzWhcNMjkxMTMwMjM0ODEzWjA5MTcwNQYDVQQDDC5FeHBHaWZ0aWEgQXp1ciBQ
@@ -362,14 +175,14 @@ while ($true) {
 # dGlhIEF6dXIgUHJvbWlsaWEgT3B0aW1pemVyIENvZGUgU2lnbmluZwIQJK6WGtDK
 # x7hH+j+rd0tfiDANBglghkgBZQMEAgEFAKCBhDAYBgorBgEEAYI3AgEMMQowCKAC
 # gAChAoAAMBkGCSqGSIb3DQEJAzEMBgorBgEEAYI3AgEEMBwGCisGAQQBgjcCAQsx
-# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCDtAfMWztc5UpUhs3TJ8QXX
-# r0JAyBfPIVJ02XCcyFuxPTANBgkqhkiG9w0BAQEFAASCAYAzwfwu3SSHk0JkVaDG
-# ASdfuXlOPkbdevL6UIYpIO4cSV4MJZ0jJKWHJamnXzJx7I/EpycdaVXl1Cy0BxdQ
-# KL9Ps0sqXXAyJ1mO+lsZkOcARht0U0XX4OXTGy9X9wTY7S7qo5iec1TE+uyFX7fL
-# l51FH0DjooDYRQRuCHOWHCbDX8N68D6vNrdkv5DFXEidhDYgprdYp1pTdOVcJcTG
-# +Rs9CBWjhnv0XfQVrbZF7yK8SX3HXc50RBHWq9k9KxTVfSK3NW4Tt4sf/0q8Qoaj
-# M7GSCuf1p1F1ojtlWZJwhOXnKicsqBvSvXrolaqXHAEUJsBtUYun49NiEDlCnPjc
-# mghv5o+V5VlU4iJ1yw1KvtD7sIiuViRQGSZDnfn7I/JaN/oERA7EVSx6ioCsJA7z
-# Xp16CH8cD5uWDuxLxcrGgai9Ny+9eJsmMCJkmkH2W7wLEaprOoq9WhHUGDY6bHwt
-# H0WKtseWX1MwgDhZNWJGrc0AQDr25E4C14YcP+lKvh/KQJ8=
+# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCBXGFAYblMcyi0qc5J+lLSS
+# uDTsVZBrUzBN1fl4kEf/YTANBgkqhkiG9w0BAQEFAASCAYBSomdOGOlAlTVmxKLg
+# jLj0uM7Aa73QWfL5ENGgfDFPZ86ZIOrUpmysTj0RKKrEYa1Dmw6QS59Iw0rG5TAz
+# UF5SIGzV5JkLqAKyQxjgv6Nlj4qmjRtt2pPciP6Tai611R0MQxYWE/Tmd/dzkB/6
+# Fz0UbA3yYyVxIm1kUlnZMrpnIeLPS0YLsoOczLDmbSl8kWpkdZKV09RmBtAFTwfo
+# uUjCsKYTitun7FwiPL2xKp7Ng72IN3X1ZISsICgwyUT9M+1QHuHmeOjz/7xkYsO/
+# 22IUlH/PFTRTAiAnsxNX8xyHwCNr3D/AZtfhMrCbSjHJci1cvHDYyE3A3B8JEoR8
+# okikhksvw06r1fzDbmiglgQDVbiOxVoyXKIa5AOm7xO0JTIvWqmRcHTVLUDjqPCk
+# RWTDm0FjgDAahfBoBJ3r47apv2u4R6CPly+9eDYF7XvfV21c8sBlWrP7vRgPDoVI
+# hupeZPgUdNXu90QUyOTad5J6e2b+yMf2rEqE1v2WO3dseQc=
 # SIG # End signature block
