@@ -19,7 +19,7 @@ Apply performance settings to the Chinese PC client on Windows. Manage the shade
 >
 > This applies to the official mainland China client and its channel distributions, including Bilibili. Launch options will return once enough reports have been collected and startup is verified for the affected distributions.
 
-[v2.2.4](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.4) · Open the official launcher for your distribution and start the game manually. Set texture quality to High or higher, turn off DLSS and VSync, then return to the optimizer and select **Optimize only**. [What changed](RELEASE-NOTES.en.md)
+[v2.2.5](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.5) · Open the official launcher for your distribution and start the game manually. Set texture quality to High or higher, turn off DLSS and VSync, then return to the optimizer and select **Optimize only**. [What changed](RELEASE-NOTES.en.md)
 
 > The release ZIPs in this repository include the GUI and BAT tools. The standalone GUI is also available. [Download the standalone GUI](https://github.com/ExpGiftia/azur-promilia-optimizer-gui/releases/latest)
 
@@ -55,6 +55,7 @@ In builds with MirrorChyan support, open **Settings → Software updates → Che
 
 | Version | Distribution |
 | --- | --- |
+| [v2.2.5](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.5) | Stable GUI release |
 | [v2.2.4](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.4) | Stable GUI release |
 | [v2.2.3](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.3) | Stable GUI release |
 | [v2.2.2](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.2) | Stable GUI release |

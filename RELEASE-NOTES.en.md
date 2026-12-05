@@ -1,4 +1,4 @@
-## v2.2.4
+## v2.2.5
 
 > [!CAUTION]
 > **All game launch options are temporarily disabled for mainland China.**
@@ -13,8 +13,9 @@ Open the official launcher for your distribution and start the game manually. Se
 
 ## What changed
 
-- Selecting a CN client replaces the main launch button with **Optimize only**. Both BAT entry points also block CN launches. JP, KR and TW retain their existing launch options.
-- When reporting a problem, include your distribution, launcher version, steps and what happened. You can export a log from the activity log menu. [GitHub Issues](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/issues)
+- Fixed JP, KR and TW reporting a successful launch after skipping optimization when the power plan or Game DVR step failed. The optimizer now waits up to 60 seconds for the game or launcher to appear, then reports a timeout instead of a false success.
+- Skipping optimization still leaves process priority, WSL shutdown and compatibility-mode readiness untouched. The Foxo screen translator still starts.
+- GitHub Issues now offers channel feedback, bug report, feature request and usage question templates.
 
 ## Quick start
 

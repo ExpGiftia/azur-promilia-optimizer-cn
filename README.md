@@ -19,7 +19,7 @@
 >
 > 本次仅限国服官服和渠道服（含 B 服）。收到足够的渠道服反馈并验证启动正常后，再恢复启动选项。
 
-[v2.2.4](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.4) · 请手动打开自己所用渠道的官方启动器，进入游戏。将材质质量设为「高」或以上，关闭 DLSS 和垂直同步，再回到优化器点击「仅优化」。 [本版变化](RELEASE-NOTES.md)
+[v2.2.5](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.5) · 请手动打开自己所用渠道的官方启动器，进入游戏。将材质质量设为「高」或以上，关闭 DLSS 和垂直同步，再回到优化器点击「仅优化」。 [本版变化](RELEASE-NOTES.md)
 
 > 本仓库的正式版 ZIP 包含 GUI 和 BAT 工具。也可下载独立 GUI 版。 [下载独立 GUI](https://github.com/ExpGiftia/azur-promilia-optimizer-gui/releases/latest)
 
@@ -55,6 +55,7 @@
 
 | 版本 | 发布方式 |
 | --- | --- |
+| [v2.2.5](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.5) | GUI 正式版 |
 | [v2.2.4](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.4) | GUI 正式版 |
 | [v2.2.3](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.3) | GUI 正式版 |
 | [v2.2.2](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.2) | GUI 正式版 |

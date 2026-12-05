@@ -360,22 +360,28 @@ static BOOL run_settings(const Job *j, BeforeSystem *before) {
         if (!process_id(exe) && !launch(exe, args, cwd, START_CLIENT))
             return FALSE;
     }
-    if (launchOnly)
-        return TRUE;
-    ULONGLONG end = GetTickCount64() + (ULONGLONG)j->wait * 1000;
-    DWORD pid;
-    while (!(pid = process_id(c.exe)) && GetTickCount64() < end)
+    /* 跳过优化时保留一个短确认窗口：游戏或启动器出现即算启动成功，避免根本没起来却报成功。 */
+    ULONGLONG wait = (ULONGLONG)j->wait * 1000;
+    if (launchOnly && wait > LAUNCH_CONFIRM_MS)
+        wait = LAUNCH_CONFIRM_MS;
+    BOOL acceptLauncher = launchOnly && j->compatibilityMode;
+    ULONGLONG end = GetTickCount64() + wait;
+    DWORD pid = 0;
+    while (!(pid = process_id(c.exe)) && !(acceptLauncher && process_id(c.launcher)) &&
+           GetTickCount64() < end)
         if (WaitForSingleObject(cancelMonitor, 400) == WAIT_OBJECT_0)
             return failure(c.exe, ERROR_CANCELLED);
-    if (!pid)
+    if (!pid && !(acceptLauncher && process_id(c.launcher)))
         return failure(c.exe, WAIT_TIMEOUT);
-    if (!remember_priority(before, &c, j->priority))
+    if (!launchOnly && !remember_priority(before, &c, j->priority))
         return FALSE;
     if (j->action == FOXO) {
         BOOL ok = *portable ? start_foxo_exe(portable) : process_id(pyw) || launch(pyw, L"-m foxo", root, START_TOOL);
         if (!ok)
             return FALSE;
     }
+    if (launchOnly)
+        return TRUE;
     if (j->wsl && !run_system(L"wsl.exe", L"--shutdown", NULL))
         return FALSE;
     if (!j->compatibilityMode || !_wcsicmp(c.key, L"CN"))

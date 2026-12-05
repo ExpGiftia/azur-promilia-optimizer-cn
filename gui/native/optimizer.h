@@ -30,6 +30,8 @@
 #define WAIT_ELEVATED_MS 300000
 #define WAIT_LAUNCH_MS 600000
 #define WAIT_UPDATE_MS 900000
+/* 跳过优化后仍确认启动：最多观察 60 秒，游戏或启动器出现即成功。 */
+#define LAUNCH_CONFIRM_MS 60000
 typedef wchar_t Path[CAP];
 typedef struct {
     wchar_t key[4];
