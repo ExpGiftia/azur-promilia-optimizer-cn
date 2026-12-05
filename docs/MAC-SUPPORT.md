@@ -9,9 +9,11 @@
 | Mac | 结果 |
 |---|---|
 | Apple 芯片（M1–M5）+ CrossOver / FineWine | **被 ACE 拦截。** 反作弊以 `1-1811-0` 拒绝 ARM 宿主：“安全系统不支持当前架构的处理器，请更换 x86 架构设备”。 |
-| Apple 芯片 + CrossOver（Rosetta 2） | 能过架构判定（ACE 看到 x86-64），但会死在 Rosetta 的信号处理：`rosetta error: unexpectedly need to EmulateForward on a synchronous exception`；ACE 内核驱动还需要 Wine 补丁。 |
+| Apple 芯片 + CrossOver（Rosetta 2） | 能过架构判定（ACE 看到 x86-64）。早期版本死在 Rosetta 信号处理：`rosetta error: unexpectedly need to EmulateForward on a synchronous exception`；2026-12-05 用第三方终末地补丁版复测，游戏能启动、不再出现 `1-1811-0`，但始终不出画面。**不可用。** |
 | Apple 芯片 + Boot Camp | **不可能。** Apple 芯片没有 Boot Camp。 |
 | **Intel Mac + Boot Camp Windows 10** | **唯一可测路线。** 原生 x86-64 Windows：没有 Rosetta、没有 Wine、没有架构检查。 |
+
+**2026-12-05 补测结论。** 补丁版 CrossOver 确实过了 ACE 架构检查：游戏进程启动、Unity 初始化、SDK 走到 `SDK Init`，没有 `1-1811-0` 弹窗；随后画面持续全黑 20 分钟以上，进程仍在 30–34 % CPU 空转，Vulkan 实例被销毁，始终没有登录界面。该配置**不稳定、不推荐**——具体键值、可疑点和封号风险见[实验记录](MAC-WINE-2026-12-05.md)。
 
 ## Apple 芯片为什么被挡
 
