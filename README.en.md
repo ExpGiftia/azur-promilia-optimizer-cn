@@ -19,7 +19,9 @@ Apply performance settings to the Chinese PC client on Windows. Manage the shade
 >
 > This applies to the official mainland China client and its channel distributions, including Bilibili. Launch options will return once enough reports have been collected and startup is verified for the affected distributions.
 
-[v2.2.5](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.5) · Open the official launcher for your distribution and start the game manually. Set texture quality to High or higher, turn off DLSS and VSync, then return to the optimizer and select **Optimize only**. [What changed](RELEASE-NOTES.en.md)
+[v2.2.6](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.6) · Open the official launcher for your distribution and start the game manually. Set texture quality to High or higher, turn off DLSS and VSync, then return to the optimizer and select **Optimize only**. [What changed](RELEASE-NOTES.en.md)
+
+Use **RAM disk** directly in the optimizer. **Cache management** combines cache migration and logon repair in the original four-column layout. [RAM disk and cache management](RELEASE-NOTES.en.md)
 
 > The release ZIPs in this repository include the GUI and BAT tools. The standalone GUI is also available. [Download the standalone GUI](https://github.com/ExpGiftia/azur-promilia-optimizer-gui/releases/latest)
 
@@ -55,6 +57,7 @@ In builds with MirrorChyan support, open **Settings → Software updates → Che
 
 | Version | Distribution |
 | --- | --- |
+| [v2.2.6](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.6) | Stable GUI release |
 | [v2.2.5](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.5) | Stable GUI release |
 | [v2.2.4](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.4) | Stable GUI release |
 | [v2.2.3](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.3) | Stable GUI release |
@@ -81,7 +84,7 @@ On 64-bit Windows, extract the ZIP for your language to a writable folder and op
 
 One-click PowerShell toolkit for the **mainland-CN server** of Azur Promilia (蓝色星原：旅谣, operated by Manjuu) that fixes two well-known PC issues:
 
-1. **The system drive gets endlessly filled with shader cache** — every launch re-writes ~450 MB of `ShaderProgramCodeCache` into `%TEMP%\manjuu` and never cleans up old files.
+1. **The system drive gets endlessly filled with shader cache** — every launch re-writes `450 MB of `ShaderProgramCodeCache` into `%TEMP%\manjuu` and never cleans up old files.
 2. **Stutter** — the real bottleneck is CPU single-thread + RAM + the engine (a buggy DLSS implementation and a resource-hungry launcher), not the GPU.
 
 The toolkit changes Windows settings and manages the shader cache. It does not inject code or modify game files.

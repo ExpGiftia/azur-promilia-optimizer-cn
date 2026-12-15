@@ -15,7 +15,7 @@
 typedef struct {
     wchar_t *key, *text[4];
 } Translation;
-static Translation texts[192];
+static Translation texts[256];
 static int ntexts;
 static void resource_text(HINSTANCE h, int id) {
     HRSRC res = FindResourceW(h, MAKEINTRESOURCEW(id), RT_RCDATA);
@@ -56,8 +56,8 @@ enum {
     B_CLEAN,
     B_PLAY,
     B_TRANSLATE,
-    B_MOVE,
-    B_REPAIR,
+    B_CACHE,
+    B_RAM,
     B_RESTORE,
     B_OPT,
     B_SETUP,
@@ -91,8 +91,8 @@ static const ButtonSpec buttons[] = {{L"theme", 0xe708},
                                      {L"cClean", 0xe74d},
                                      {L"cPlay", 0xe768},
                                      {L"screenTranslate", 0xe001},
-                                     {L"cMove", 0xe8b7},
-                                     {L"cRepair", 0xe895},
+                                     {L"cacheManager", 0xe8b7},
+                                     {L"ramDisk", 0xe950},
                                      {L"cRestore", 0xe777},
                                      {L"cOptimize", 0xe945},
                                      {L"cSetup", 0xe72e},
@@ -111,6 +111,8 @@ static const ButtonSpec buttons[] = {{L"theme", 0xe708},
                                      {L"logMenu", 0},
                                      {L"exportLog", 0xe74e},
                                      {L"openLogs", 0xe838}};
+_Static_assert(COUNT(buttons) == B_LAST - B_THEME, "Check dashboard button mapping");
+
 static HWND btn[B_LAST - B_THEME], logview;
 static HFONT font, captionFont, bold, title, num, smallLaunch, logFont, icons, foxoIconFace, launchFace;
 static HBRUSH bgBrush, editBrush;
@@ -187,7 +189,7 @@ static const wchar_t *const actionKey[] = {
     L"scan",        L"preview",    L"clean",        L"play",          L"tune",
     L"optimize",    L"foxo",       L"move",         L"status",       L"install",       L"heal",
     L"uninstall",   L"restoreAll", L"restorePower", L"restoreCache", L"setup",         L"removeSetup",
-    L"diagnostics", L"monitor",    L"noWait",       L"detect",       L"restorePreview"};
+    L"diagnostics", L"monitor",    L"noWait",       L"detect",       L"restorePreview", L"ramDisk"};
 static int px(int x) { return MulDiv(x, dpi, 96); }
 static RECT rect(int x, int y, int w, int h) {
     RECT r = {px(x), px(y), px(x + w), px(y + h)};
@@ -216,8 +218,7 @@ static void label(HDC dc, RECT r, const wchar_t *s, HFONT f, COLORREF color, UIN
     DrawTextW(dc, s, -1, &r, DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX | fmt);
 }
 static HFONT face(const wchar_t *name, int size, int weight) {
-    return CreateFontW(-px(size), 0, 0, 0, weight, 0, 0, 0, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
-                       CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, name);
+    return ui_face(name, size, dpi, weight);
 }
 static void release_faces(void) {
     HFONT *handles[] = {&font, &captionFont, &bold, &title, &num, &smallLaunch, &logFont, &icons, &foxoIconFace};
@@ -226,7 +227,7 @@ static void release_faces(void) {
             DeleteObject(*handles[i]);
 }
 static void fonts(void) {
-    release_faces();
+    HFONT old[] = {font, captionFont, bold, title, num, smallLaunch, logFont, icons, foxoIconFace};
     const wchar_t *family = ui_font_family(language, FW_NORMAL);
     const wchar_t *semibold = ui_font_family(language, FW_SEMIBOLD);
     font = face(family, 14, 400);
@@ -235,6 +236,7 @@ static void fonts(void) {
     title = face(ui_font_family(language, FW_BOLD), 26, 700);
     num = face(semibold, 22, 600);
     smallLaunch = face(semibold, 17, 600);
+    launchFace = smallLaunch;
     logFont = face(family, 13, 400);
     icons = face(L"Segoe MDL2 Assets", 16, 400);
     foxoIconFace = foxo_icon_loaded() ? face(L"Azur Foxo Button", 19, 400) : NULL;
@@ -242,6 +244,9 @@ static void fonts(void) {
         SendMessageW(logview, WM_SETFONT, (WPARAM)logFont, TRUE);
     if (logTip)
         SendMessageW(logTip, WM_SETFONT, (WPARAM)font, TRUE);
+    // Controls can still reference the old fonts until WM_SETFONT returns.
+    for (int i = 0; i < COUNT(old); i++)
+        if (old[i]) DeleteObject(old[i]);
 }
 static void colors(void) {
     DWORD light = 1, n = sizeof(light);
@@ -285,7 +290,8 @@ static int height(void) {
     return MulDiv(r.bottom, 96, dpi);
 }
 static void place(int id, int x, int y, int w, int h) {
-    MoveWindow(btn[id - B_THEME], px(x), px(y), px(w), px(h), TRUE);
+    RECT r = rect(x, y, w, h);
+    MoveWindow(btn[id - B_THEME], r.left, r.top, r.right - r.left, r.bottom - r.top, TRUE);
 }
 static int text_width_in_font(const wchar_t *s, HFONT typeface) {
     HDC dc = GetDC(mainwin);
@@ -294,7 +300,7 @@ static int text_width_in_font(const wchar_t *s, HFONT typeface) {
     GetTextExtentPoint32W(dc, s, (int)wcslen(s), &z);
     SelectObject(dc, previous);
     ReleaseDC(mainwin, dc);
-    return MulDiv(z.cx, 96, dpi);
+    return (z.cx * 96 + dpi - 1) / dpi;
 }
 static int text_width(const wchar_t *s) { return text_width_in_font(s, font); }
 static int column_width(int i) { return columnEdges[i + 1] - columnEdges[i] - COLUMN_GAP; }
@@ -328,7 +334,7 @@ static void layout(void) {
     int buttonOffset = compact ? 17 : 21;
     optionsTop = sectionTop + 2 * groupStride + 2;
     const int actions[][4] = {{B_PLAY, B_PREVIEW, B_CLEAN, B_TRANSLATE},
-                              {B_MOVE, B_REPAIR, B_RESTORE, B_OPT},
+                              {B_CACHE, B_RAM, B_RESTORE, B_OPT},
                               {B_SETUP, B_DIAG, B_MON, B_FOLDER}};
     for (int group = 0; group < 3; group++) {
         int y = group == 0 ? quickY : sectionTop + (group - 1) * groupStride + buttonOffset;
@@ -362,7 +368,8 @@ static void layout(void) {
     place(B_STOP, right - 120, logTop + 5, 120, 27);
     ShowWindow(btn[B_EXPORT - B_THEME], expanded ? SW_SHOW : SW_HIDE);
     ShowWindow(btn[B_LOG_DIR - B_THEME], expanded ? SW_SHOW : SW_HIDE);
-    MoveWindow(logview, px(34), px(logTop + 38), px(W - 68), px(max(26, H - logTop - 93)), TRUE);
+    RECT logRect = rect(34, logTop + 38, W - 68, max(26, H - logTop - 93));
+    MoveWindow(logview, logRect.left, logRect.top, logRect.right - logRect.left, logRect.bottom - logRect.top, TRUE);
     place(B_COPY, W - 274, H - 37, 90, 27);
     place(B_AUTO, W - 175, H - 37, 155, 27);
 
@@ -576,7 +583,7 @@ static unsigned __stdcall work(void *unused) {
         HANDLE gate = CreateMutexW(NULL, FALSE, L"Local\\ExpGiftia.Optimizer.Native.Operation");
         DWORD state = gate ? WaitForSingleObject(gate, 0) : WAIT_FAILED;
         if (state == WAIT_OBJECT_0 || state == WAIT_ABANDONED) {
-            ok = execute_job(&job);
+            ok = job.action == RAM_CACHE ? run_ram_cache(&job) : execute_job(&job);
             if (!ok)
                 error = GetLastError();
             ReleaseMutex(gate);
@@ -624,6 +631,10 @@ static BOOL folder(Path out, const wchar_t *caption) {
 static BOOL needs_client(Action a) { return a == PLAY || a == OPTIMIZE || a == FOXO; }
 static BOOL prompt(const wchar_t *heading, const wchar_t *message, const wchar_t *action,
                    const wchar_t *pathLabel, const wchar_t *path, const wchar_t *folder, BOOL error);
+static int ramOp, ramMB = 1024;
+static BOOL ramAuto = TRUE;
+static const wchar_t *const ramKeys[] = {L"ramStatus", L"ramSetup", L"ramStart", L"ramStop",
+                                         L"ramClean", L"ramRelease", L"ramRestore"};
 static void begin_action(Action a) {
     if (updating && pendingUpdate && pendingUpdate->destination[0]) {
         say(L"%s", tr(L"updateBusy"));
@@ -637,6 +648,20 @@ static void begin_action(Action a) {
         return;
     Job next = {0};
     next.action = a;
+    if (a == RAM_CACHE) {
+        next.ramOp = ramOp;
+        next.ramMB = ramMB;
+        next.ramAuto = ramAuto;
+        if (ramOp) {
+            wchar_t msg[900];
+            StringCchCopyW(msg, COUNT(msg), tr(ramOp == 1 ? L"ramSetupHint" : ramOp == 5 ? L"ramReleaseHint" :
+                ramOp == 4 ? L"ramCleanHint" : ramOp == 6 ? L"ramRestoreHint" : L"ramIdle"));
+            if (ramOp == 1)
+                StringCchPrintfW(next.dest, CAP, L"%d MB  ·  %s", ramMB, tr(ramAuto ? L"ramAuto" : L"ramManual"));
+            if (!prompt(tr(ramKeys[ramOp]), msg, tr(L"runAction"), tr(L"ramDisk"), next.dest, NULL, FALSE))
+                return;
+        }
+    }
     next.all = all;
     next.compatibilityMode = compatibilityMode;
     next.keep = keep_selected_launcher();
@@ -660,7 +685,7 @@ static void begin_action(Action a) {
             return;
     }
     if (a != SCAN && a != PREVIEW && a != STATUS && a != DIAGNOSTICS && a != MONITOR && a != REPORT &&
-        a != RESTORE_PREVIEW) {
+        a != RESTORE_PREVIEW && a != RAM_CACHE) {
         wchar_t msg[2400];
         const wchar_t *hint = a == RESTORE_ALL || a == RESTORE_CACHE ? tr(L"restoreHint")
                               : a == CLEAN        ? tr(L"cacheHint")
@@ -686,6 +711,7 @@ static void begin_action(Action a) {
     ResetEvent(cancelMonitor);
     StringCchCopyW(status, COUNT(status), tr(actionKey[a]));
     append_log(status);
+    if (a == RAM_CACHE) append_log(tr(ramKeys[next.ramOp]));
     journal_job(&next);
     refresh_buttons();
     uintptr_t th = _beginthreadex(NULL, 0, work, NULL, 0, NULL);
@@ -857,12 +883,8 @@ static void error_colors(HWND w) {
 }
 static void error_font(HWND w, ErrorView *v) {
     int dialogDpi = GetDpiForWindow(w);
-    HFONT normal = CreateFontW(-MulDiv(9, dialogDpi, 72), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET,
-                               OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH,
-                               ui_font_family(language, FW_NORMAL));
-    HFONT heading = CreateFontW(-MulDiv(20, dialogDpi, 96), 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET,
-                                OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH,
-                                ui_font_family(language, FW_SEMIBOLD));
+    HFONT normal = ui_face(ui_font_family(language, FW_NORMAL), 12, dialogDpi, FW_NORMAL);
+    HFONT heading = ui_face(ui_font_family(language, FW_SEMIBOLD), 20, dialogDpi, FW_SEMIBOLD);
     if (normal && heading) {
         for (HWND child = GetWindow(w, GW_CHILD); child; child = GetWindow(child, GW_HWNDNEXT))
             SendMessageW(child, WM_SETFONT, (WPARAM)(GetDlgCtrlID(child) == IDC_ERROR_TITLE ? heading : normal), TRUE);
@@ -1279,6 +1301,7 @@ static void screen_translation(BOOL setup) {
 static void act_menu(int id, const Action *ids, int count) {
     HMENU m = CreatePopupMenu();
     for (int i = 0; i < count; i++) {
+        if (id == B_CACHE && i == 1) AppendMenuW(m, MF_SEPARATOR, 0, NULL);
         BOOL enabled = !needs_client(ids[i]) || selected >= 0;
         if (ids[i] == FOXO &&
             (!MAINLAND || !all || selected < 0 || wcscmp(installed.items[selected].key, L"JP")))
@@ -1466,11 +1489,36 @@ static void command(int id) {
         else
             begin_action(PLAY);
         break;
-    case B_MOVE:
-        begin_action(MOVE);
+    case B_RAM: {
+        if (busy) break;
+        HMENU menu = CreatePopupMenu(), capacity = CreatePopupMenu();
+        add_menu(menu, 1, tr(ramKeys[0]), FALSE);
+        AppendMenuW(menu, MF_SEPARATOR, 0, NULL);
+        wchar_t label[120];
+        for (int i = 1; i <= 8; i++) {
+            StringCchPrintfW(label, COUNT(label), L"%d MB", i * 1024);
+            add_menu(capacity, 20 + i, label, ramMB == i * 1024);
+        }
+        StringCchPrintfW(label, COUNT(label), L"%s · %d MB", tr(L"ramSize"), ramMB);
+        AppendMenuW(menu, MF_POPUP, (UINT_PTR)capacity, label);
+        add_menu(menu, 10, tr(L"ramAuto"), ramAuto);
+        for (int i = 1; i < COUNT(ramKeys); i++) {
+            if (i == 2 || i == 6) AppendMenuW(menu, MF_SEPARATOR, 0, NULL);
+            add_menu(menu, i + 1, tr(ramKeys[i]), FALSE);
+        }
+        int k = popup(menu, id);
+        if (k == 10 || (k >= 21 && k <= 28)) {
+            if (k == 10) ramAuto = !ramAuto;
+            else ramMB = (k - 20) * 1024;
+            PostMessageW(mainwin, WM_COMMAND, B_RAM, 0);
+        } else if (k >= 1 && k <= COUNT(ramKeys)) {
+            ramOp = k - 1;
+            begin_action(RAM_CACHE);
+        }
         break;
-    case B_REPAIR: {
-        Action a[] = {STATUS, INSTALL, HEAL, UNINSTALL};
+    }
+    case B_CACHE: {
+        Action a[] = {MOVE, STATUS, INSTALL, HEAL, UNINSTALL};
         act_menu(id, a, COUNT(a));
         break;
     }
@@ -1659,14 +1707,23 @@ static LRESULT CALLBACK proc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     case WM_DPICHANGED: {
-        dpi = HIWORD(wp);
+        dpi = LOWORD(wp);
         fonts();
         RECT *r = (RECT *)lp;
         SetWindowPos(wnd, NULL, r->left, r->top, r->right - r->left, r->bottom - r->top, SWP_NOZORDER);
         layout();
+        RedrawWindow(wnd, NULL, NULL, RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_FRAME);
         return 0;
     }
+    case WM_FONTCHANGE:
+    case WM_DISPLAYCHANGE:
     case WM_SETTINGCHANGE:
+        if (msg != WM_SETTINGCHANGE || wp == SPI_SETFONTSMOOTHING || wp == SPI_SETFONTSMOOTHINGTYPE ||
+            wp == SPI_SETFONTSMOOTHINGCONTRAST || wp == SPI_SETFONTSMOOTHINGORIENTATION) {
+            fonts();
+            layout();
+            RedrawWindow(wnd, NULL, NULL, RDW_INVALIDATE | RDW_ALLCHILDREN);
+        }
         if (!theme)
             colors();
         return 0;
@@ -1874,7 +1931,13 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE previous, PWSTR cmd, int show) {
     int argc = 0;
     wchar_t **args = CommandLineToArgvW(GetCommandLineW(), &argc);
     if (argc > 1) {
-        int code = worker_entry(argc, args);
+        int code;
+        if (argc == 2 && !wcscmp(args[1], L"--ram-cache-smoke")) {
+            Job test = {0};
+            test.action = RAM_CACHE;
+            test.ramMB = 1024;
+            code = run_ram_cache(&test) ? 0 : 1;
+        } else code = worker_entry(argc, args);
         LocalFree(args);
         CoUninitialize();
         return code;

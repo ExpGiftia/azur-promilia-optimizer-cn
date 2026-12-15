@@ -44,8 +44,7 @@ foxoNotFound	This folder does not contain Foxo.exe. Select its extracted folder.
 foxoAlready	Foxo is already running.	Foxo はすでに起動しています。	Foxo 已在執行中。	Foxo 已在运行。
 foxoStarted	Foxo started. Select the game window in Foxo.	Foxo を起動しました。Foxo でゲームのウィンドウを選んでください。	已啟動 Foxo，請在 Foxo 中選擇遊戲視窗。	已启动 Foxo，请在 Foxo 中选择游戏窗口。
 foxoSaveError	Could not save the Foxo location for next time.	次回の起動用に Foxo の場所を保存できませんでした。	無法儲存 Foxo 的位置供下次使用。	未能保存 Foxo 的位置，供下次使用。
-cMove	Cache location	保存先の変更	移轉快取	迁移缓存
-cRepair	Logon repair	自動修復	登入自動修復	登录自愈
+cacheManager	Cache management	キャッシュ管理	快取管理	缓存管理
 cRestore	Restore settings	設定の復元	還原設定	还原设置
 cOptimize	Performance	パフォーマンス	效能設定	性能优化
 cSetup	Windows settings	Windows 設定	Windows 設定	系统设置
@@ -119,3 +118,21 @@ cancelUpdateExit	Cancel update and close	更新を中止して終了	取消更�
 cnOptimizeOnly	Optimize only	最適化のみ	僅最佳化	仅优化
 cnLaunchPaused	All CN game launch options are temporarily disabled	中国本土版のゲーム起動機能を一時停止しています	陸服的所有遊戲啟動功能已暫停	国服所有游戏启动功能已暂时禁用
 cnLaunchAdvice	Open the official launcher for your CN distribution and start the game manually. In the graphics settings, set texture quality to High or higher and turn off DLSS and VSync. Then return here and select Optimize only. Launch options will return once we have enough reports to verify the affected distributions.	ご利用の中国本土版の公式ランチャーから、ご自身でゲームを起動してください。ゲーム内の画質設定でテクスチャ品質を「高」以上に設定し、DLSS と垂直同期をオフにしてから、この画面に戻り「最適化のみ」を選んでください。十分なご報告が集まり、各配信版で正常に起動できることを確認した後、起動機能を再開します。	請透過所用陸服版本的官方啟動器手動啟動遊戲。在遊戲的畫面設定中，將材質品質設為「高」以上，關閉 DLSS 和垂直同步，再回到工具按「僅最佳化」。待收到足夠回報並確認各通路版本可正常啟動後，才會恢復啟動選項。	请手动打开对应渠道的官方启动器，进入游戏，在画面设置中将材质质量调至「高」或以上，关闭 DLSS 和垂直同步，然后回到优化器点击「仅优化」。收到足够反馈并验证渠道服启动正常后，再恢复启动选项。
+ramDisk	RAM disk	RAM ディスク	記憶體磁碟	内存盘
+ramBusy	Release the RAM disk before changing the cache location.	保存先の変更前に RAM ディスクを解放してください。	變更快取位置前請先釋放記憶體磁碟。	更改缓存位置前请先释放内存盘。
+ramStatus	Check status	状態を確認	檢查狀態	检查状态
+ramSetup	Install and migrate	RAM ディスクを作成して移行	安裝並移轉	安装并迁移
+ramStart	Start RAM disk	起動	啟動記憶體磁碟	启动内存盘
+ramStop	Release disk, keep settings	設定を残してディスクを解放	釋放並保留設定	释放并保留配置
+ramClean	Clear RAM cache	キャッシュを削除	清理記憶體快取	清理内存缓存
+ramRelease	Toggle release after exit	ゲーム終了後の自動解放を切り替える	切換遊戲結束後釋放	切换游戏退出后释放
+ramRestore	Restore and uninstall	元の保存先に戻して設定を削除	還原並移除設定	还原并移除配置
+ramSize	Install size	作成するディスクの容量	安裝容量	安装容量
+ramAuto	Rebuild at sign-in (install)	ログオン時に自動作成（新規設定）	安裝時啟用登入重建	安装时启用登录重建
+ramManual	Manual start	手動起動	手動啟動	手动启动
+ramSetupHint	Exit the game and launcher. Back up shader caches for all detected regions and redirect new writes to a dynamic RAM disk?	ゲームとランチャーを終了してください。検出されたすべてのサーバーのキャッシュをバックアップし、保存先を RAM ディスクに変更しますか？	請先退出遊戲與啟動器。備份偵測到的所有區服快取，並將新快取寫入動態記憶體磁碟？	请先退出游戏和启动器。是否备份所有已检测区服的着色器缓存，并将新缓存写入动态内存盘？
+ramIdle	Exit the game and launcher first. Releasing the disk discards its temporary cache.	ゲームとランチャーを終了してください。解放時に一時キャッシュは消去されます。	請先退出遊戲與啟動器。釋放時會清除暫存快取。	请先退出游戏和启动器。释放时会清空盘内临时缓存。
+ramReleaseHint	Toggle automatic removal of the disk and settings after the game and launcher exit?	ゲームとランチャー終了後のディスクと設定の自動削除を切り替えますか？	切換遊戲與啟動器退出後自動移除磁碟與設定？	是否切换游戏和启动器退出后自动移除内存盘与配置？
+ramCleanHint	Clear idle caches? Pending automatic release will also uninstall the disk.	キャッシュを消去しますか？解放予約中は設定も削除されます。	清理快取？若已預約釋放，也會移除設定。	是否清理空闲缓存？已预约退出后释放时也会移除配置。
+ramRestoreHint	Restore original folders and remove the RAM disk, tasks and settings?	元のフォルダーを復元し、ディスク、タスク、設定を削除しますか？	還原原始目錄並移除磁碟、排程及設定？	是否恢复原目录并移除内存盘、计划任务和配置？
+ramTimeout	Timed out. Check status before retrying. The background operation may still be running.	待機時間を超えました。再試行前に状態を確認してください。	等待逾時。背景操作可能仍在進行，請先檢查狀態。	等待超时。后台操作可能仍在运行，请先检查状态再重试。

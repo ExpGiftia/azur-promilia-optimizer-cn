@@ -2,7 +2,7 @@
 *.bat text eol=crlf
 
 # Keep Authenticode-signed scripts byte-for-byte on checkout.
-*.ps1 -text
+*.ps1 -text whitespace=cr-at-eol
 *.psm1 -text
 
 *.otf binary

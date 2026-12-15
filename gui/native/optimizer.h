@@ -66,10 +66,13 @@ typedef enum {
     MONITOR,
     POWER_ONLY,
     REPORT,
-    RESTORE_PREVIEW
+    RESTORE_PREVIEW,
+    RAM_CACHE
 } Action;
 typedef struct {
     Action action;
+    int ramOp, ramMB;
+    BOOL ramAuto;
     BOOL all, keep, wsl, compatibilityMode;
     int wait, minutes, interval;
     DWORD priority;
@@ -135,3 +138,5 @@ void open_logs(void);
 void export_log(BOOL errorReport);
 BOOL show_error(const wchar_t *message, const wchar_t *pathLabel, const wchar_t *path,
                 const wchar_t *folderPath, BOOL allowReport);
+
+BOOL run_ram_cache(const Job *job);

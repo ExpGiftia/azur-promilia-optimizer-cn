@@ -222,11 +222,11 @@ static BOOL walk(const wchar_t *dir, const wchar_t *dest, BOOL clean, BOOL shade
                 break;
             }
             Path target;
-            if (!isShader || !junction(src, target))
+            if (!isShader || !junction(src, target) || (clean && StrStrIW(target, L"\\AzurShader\\")))
                 continue;
         }
         if (isDir) {
-            if (!dest && StrStrIW(d.cFileName, L".ram-backup"))
+            if (!dest && (StrStrIW(d.cFileName, L".ram-backup") || StrStrIW(d.cFileName, L".azur-ram-backup")))
                 continue;
             if (dest && (!physical(to) || !mkdir_p(to, log))) {
                 ok = FALSE;
@@ -439,6 +439,20 @@ BOOL snapshot_cache(BOOL all, Stats *s) {
     *s = c.s;
     return ok;
 }
+static BOOL check_ram_cache(const wchar_t *root, const wchar_t *name, void *data) {
+    (void)name;
+    (void)data;
+    Path shader, backup, target;
+    if (!pathjoin(shader, root, L"ShaderProgramCodeCache") ||
+        !pathjoin(backup, root, L"ShaderProgramCodeCache.azur-ram-backup"))
+        return failure(root, ERROR_FILENAME_EXCED_RANGE);
+    DWORD attr = GetFileAttributesW(shader);
+    if (directory(backup) || (attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_REPARSE_POINT) &&
+        junction(shader, target) && StrStrIW(target, L"\\AzurShader\\")))
+        return failure(tr(L"ramBusy"), ERROR_BUSY);
+    return TRUE;
+}
+
 BOOL cache_apply(const Job *j, CacheChange **changes) {
     if (j->action == MOVE && j->waitExit) {
         ULONGLONG limit = GetTickCount64() + 8ull * 60 * 60 * 1000;
@@ -460,6 +474,9 @@ BOOL cache_apply(const Job *j, CacheChange **changes) {
             _wcsicmp(PathFindFileNameW(canonical), L"AzurPromilia_Cache"))
             return failure(j->dest, ERROR_BAD_PATHNAME);
     }
+    if ((j->action == MOVE || j->action == INSTALL || j->action == HEAL ||
+         j->action == RESTORE_CACHE || j->action == RESTORE_ALL) && !each_root(all, check_ram_cache, NULL))
+        return FALSE;
     Context c = {j, {0}, changes};
     BOOL ok = each_root(all, operate, &c);
     if (ok && (j->action == PREVIEW || j->action == CLEAN))
