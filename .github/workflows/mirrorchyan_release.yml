@@ -23,17 +23,38 @@ jobs:
       matrix:
         include:
           - rid: azur-promilia-optimizer-cn
+            os: win
             filename: AzurPromilia-CN-Optimizer-GUI-*-zh-CN.zip
           - rid: azur-promilia-optimizer-en
+            os: win
             filename: AzurPromilia-CN-Optimizer-GUI-*-en.zip
+          - rid: azur-promilia-optimizer-cn
+            os: macos
+            filename: 'mac*.zip'
     steps:
+      # Windows and Mac packages can be published in separate releases.
+      - name: Check for matching release asset
+        id: asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+          PATTERN: ${{ matrix.filename }}
+        run: |
+          assets=$(gh release view ${TAG:+"$TAG"} --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+          while IFS= read -r name; do
+            if [[ "$name" == $PATTERN ]]; then
+              echo "found=true" >> "$GITHUB_OUTPUT"
+              break
+            fi
+          done <<< "$assets"
       - uses: MirrorChyan/uploading-action@v1
+        if: steps.asset.outputs.found == 'true'
         with:
           filetype: latest-release
           filename: ${{ matrix.filename }}
           mirrorchyan_rid: ${{ matrix.rid }}
           tag: ${{ inputs.tag || github.event.release.tag_name }}
-          os: win
+          os: ${{ matrix.os }}
           arch: x64
           owner: ExpGiftia
           repo: azur-promilia-optimizer-cn
