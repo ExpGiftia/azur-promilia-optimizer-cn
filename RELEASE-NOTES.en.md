@@ -1,26 +1,21 @@
-## v2.2.5
+## v2.2.6
 
-> [!CAUTION]
-> **All game launch options are temporarily disabled for mainland China.**
->
-> This applies to the official mainland China client and its channel distributions, including Bilibili. Launch options will return once enough reports have been collected and startup is verified for the affected distributions.
+[简体中文](RELEASE-NOTES.md) · **English**
 
-Open the official launcher for your distribution and start the game manually. Set texture quality to High or higher, turn off DLSS and VSync, then return to the optimizer and select **Optimize only**.
+Use **RAM disk** directly in the optimizer. **Cache management** combines cache migration and logon repair in the original four-column layout.
 
-> **Windows may show an untrusted publisher by default.** This release uses a self-signed certificate and does not change Windows trust settings. Verify the certificate before importing it manually. [Certificate instructions](docs/SIGNING.en.md)
+Start the mainland China client manually with its official launcher, then choose **Optimize only**. MirrorChyan updates remain available.
 
-[简体中文](RELEASE-NOTES.md) · [English](RELEASE-NOTES.en.md)
+Text is rasterized at the current display DPI. The renderer was checked at every integer DPI from 96 to 480 in light and dark themes. A busy drive letter, damaged settings or a missing backup can now be handled before changing cache paths.
 
-## What changed
+### RAM disk and cache management
 
-- Fixed JP, KR and TW reporting a successful launch after skipping optimization when the power plan or Game DVR step failed. The optimizer now waits up to 60 seconds for the game or launcher to appear, then reports a timeout instead of a false success.
-- Skipping optimization still leaves process priority, WSL shutdown and compatibility-mode readiness untouched. The Foxo screen translator still starts.
-- GitHub Issues now offers channel feedback, bug report, feature request and usage question templates.
+Open **Maintenance → RAM disk → Check status**. Close the game and its launcher, including the tray icon. Choose a size from 1 to 8 GB and decide whether to rebuild at sign-in. These two settings apply to the next installation. Choose **Install and migrate**, check the confirmation and approve the Windows prompt.
 
-## Quick start
+The optimizer backs up the shader caches it finds for all installed regions, including shared paths. New files go to the RAM disk. The default is 1 GB, allocated dynamically. The first choice is R. If the preferred or saved drive letter is occupied by another volume, the optimizer randomly selects a free letter from D through Z and updates the links. If none is available, it stops. **Check status** shows the actual letter, links and scheduled tasks.
 
-Extract the ZIP for your language to a writable folder and open `Optimizer.exe`. To report a problem, expand the menu beside the activity log and export it. Include the server, steps and any error code. Review personal paths before sharing the log.
+**Release disk, keep settings** restores the original folders. Use **Start RAM disk** to mount again. **Restore and uninstall** also removes the scheduled tasks and configuration. Automatic release after exit performs a full removal once both the game and launcher have closed. Temporary data disappears on release or restart. Keep personal files off this disk.
 
-[User guide · v2.0.0](docs/GUI-v2.0.0.en.md)
+Before changing the cache location, release the disk. To upgrade tasks installed by the older standalone tool, restore and uninstall first, then install from the optimizer. Windows PowerShell 5.1 and ImDisk are required. If the driver is missing, installation requires internet access and administrator approval. If a request times out, check status and the activity log before retrying.
 
-[Download the English CN edition from MirrorChyan](https://mirrorchyan.com/zh/projects?rid=azur-promilia-optimizer-en)
+[Windows may report an untrusted publisher because the certificate is self-signed.](docs/SIGNING.en.md)

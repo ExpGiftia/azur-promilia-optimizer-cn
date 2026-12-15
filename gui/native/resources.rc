@@ -13,6 +13,8 @@ IDI_OPTIMIZER ICON "../icons/optimizer.ico"
 209 RCDATA "../../LICENSE-Source-Han-Sans.txt"
 210 RCDATA "../icons/foxo-button.ttf"
 211 RCDATA "../../LICENSE-Foxo-Icon.txt"
+212 RCDATA "../ram/RamCache.ps1"
+213 RCDATA "../ram/RamDyn.exe"
 1 24 "../app.manifest"
 1 VERSIONINFO
 FILEVERSION OPT_MAJOR,OPT_MINOR,OPT_PATCH,OPT_BETA

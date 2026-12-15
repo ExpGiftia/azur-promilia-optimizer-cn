@@ -71,13 +71,11 @@ static BOOL matches_embedded_font(HDC dc, int id) {
 }
 static BOOL compare(Sample *a, Sample *b, int dpi, BOOL dark, const wchar_t *text, const wchar_t *family,
                     int weight, int resource) {
-    RECT area = {7, 5, 599, 115}, row = {15, 12, 580, 44}, clipped = {17, 55, 156, 92};
-    RECT cover = {105, 22, 125, 34};
+    RECT area = {7, 5, 599, 235}, row = {15, 12, 580, 115}, clipped = {17, 120, 156, 228};
+    RECT cover = {105, 55, 125, 70};
     COLORREF bg = dark ? RGB(25, 25, 28) : RGB(244, 245, 248);
     COLORREF fg = dark ? RGB(244, 244, 248) : RGB(26, 29, 38);
-    HFONT font =
-        CreateFontW(-MulDiv(resource == 210 ? 19 : 14, dpi, 96), 0, 0, 0, weight, 0, 0, 0, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
-                    CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, family);
+    HFONT font = ui_face(family, resource == 210 ? 19 : 14, dpi, weight);
     UINT flags = DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX;
     if (!font || !gpu_begin(a->dc, area))
         return FALSE;
@@ -109,33 +107,36 @@ static BOOL compare(Sample *a, Sample *b, int dpi, BOOL dark, const wchar_t *tex
     FillRect(b->dc, &cover, brush);
     DrawTextW(b->dc, text, -1, &clipped, flags);
     GdiFlush();
-    unsigned changed = 0, wrong = 0;
+    unsigned changed = 0, wrong = 0, edges = 0;
     DWORD empty = b->bits[6 * 608 + 8] & 0xffffff;
     for (int y = area.top; y < area.bottom; ++y)
         for (int x = area.left; x < area.right; ++x) {
             DWORD src = a->bits[y * 608 + x] & 0xffffff, ref = b->bits[y * 608 + x] & 0xffffff;
             changed += ref != empty;
+            unsigned gray = (ref >> 8) & 255;
+            if (gray > 45 && gray < 225) ++edges;
             wrong += src != ref;
         }
-    if (!ok || wrong || changed < 30)
-        fwprintf(stderr, L"DPI %d dark=%d mismatch=%u ink=%u\n", dpi, dark, wrong, changed);
+    if (!ok || wrong || changed < 30 || !edges)
+        fwprintf(stderr, L"DPI %d dark=%d mismatch=%u ink=%u edges=%u\n", dpi, dark, wrong, changed, edges);
     SelectObject(b->dc, old);
     DeleteObject(brush);
     SelectObject(a->dc, GetStockObject(SYSTEM_FONT));
     DeleteObject(font);
-    return match && ok && !wrong && changed >= 30;
+    return match && ok && !wrong && changed >= 30 && edges;
 }
 int wmain(void) {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     load_ui_fonts(GetModuleHandleW(NULL));
     Sample a = {0}, b = {0};
     int result = 1;
-    if (create_sample(&a, 608, 120) && create_sample(&b, 608, 120)) {
+    if (create_sample(&a, 608, 240) && create_sample(&b, 608, 240)) {
         const wchar_t *labels[] = {L"Optimize & launch game", L"最適化してゲームを起動", L"最佳化並啟動遊戲",
                                    L"优化并启动游戏"};
         const int locales[] = {0, 3};
         const int weights[] = {400, 600, 700};
-        const int scales[] = {96, 120, 144, 192};
+        int scales[385];
+        for (int i = 0; i < COUNT(scales); ++i) scales[i] = 96 + i;
         result = 0;
         for (unsigned i = 0; i < COUNT(scales); ++i)
             for (unsigned j = 0; j < COUNT(locales); ++j)
@@ -154,7 +155,7 @@ int wmain(void) {
     release_sample(&a);
     unload_ui_fonts();
     if (!result)
-        puts("PASS Foxo outline and native text pixel parity: all edition languages x 3 weights x 4 DPI settings x 2 themes, with clipping and "
+        puts("PASS Foxo outline and native text pixel parity: all edition languages x 3 weights x 385 DPI settings (96 through 480) x 2 themes, with clipping and "
              "overlap");
     return result;
 }

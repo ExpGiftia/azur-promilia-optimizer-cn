@@ -55,3 +55,15 @@ void unload_ui_fonts(void) {
                 regions[i].handles[w] = NULL;
             }
 }
+
+// Rasterize at the destination DPI. Do not rescale glyph bitmaps or use
+// subpixel color on a display configured for grayscale smoothing.
+HFONT ui_face(const wchar_t *name, int size, int dpi, int weight) {
+    UINT mode = 0;
+    BOOL smooth = FALSE;
+    BOOL lcd = SystemParametersInfoW(SPI_GETFONTSMOOTHING, 0, &smooth, 0) && smooth &&
+               SystemParametersInfoW(SPI_GETFONTSMOOTHINGTYPE, 0, &mode, 0) && mode == FE_FONTSMOOTHINGCLEARTYPE;
+    return CreateFontW(-max(1, MulDiv(size, dpi, 96)), 0, 0, 0, weight, 0, 0, 0, DEFAULT_CHARSET,
+                       OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, lcd ? CLEARTYPE_NATURAL_QUALITY : ANTIALIASED_QUALITY,
+                       DEFAULT_PITCH, name);
+}
