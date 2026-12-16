@@ -107,6 +107,24 @@ Use **Translate screen** to open Foxo v0.6.2 independently. This release transla
 
 In Foxo, choose application-window translation and select the game window. By default, MyMemory receives recognized text that the glossary cannot match.
 
+### Foxo FAQ
+
+**Which ZIP should I download?**
+
+Choose the optimizer alone if you already have Foxo or do not need translation. For a first installation with translation, extract the Full ZIP and keep the entire `Foxo/` folder.
+
+**What if Translate screen does nothing or opens an older copy?**
+
+Run `Foxo/Foxo.exe` from the extracted Full ZIP. If it starts, open **Options → Foxo setup and location** and select the folder containing that executable. If files are missing, verify the ZIP against SHA256SUMS.txt and extract it to a new folder.
+
+**How do I update Foxo separately?**
+
+Check for updates in Foxo under **Settings → Software updates**. To update a stable copy manually, close Foxo and replace only `Foxo.exe` using the standalone download above. Keep your settings, glossary and models.
+
+**What if a model fails to load or no text is recognized?**
+
+Check for model files in `models/ocr/` next to `Foxo.exe`. If missing, extract the Full ZIP again. If the model loads, reselect the game window and compare both Japanese models under **Settings → Performance** using a clear Japanese menu.
+
 ## Server coverage
 
 This project is **CN-first** (Manjuu, client `AzurPromilia.exe` / `launcher.exe`, cache `%TEMP%\manjuu`; legacy `%TEMP%\manju` also handled) and has been tested on a real CN install.
