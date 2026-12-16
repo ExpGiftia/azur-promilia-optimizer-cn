@@ -1,0 +1,83 @@
+name: Windows MSVC
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/windows-msvc.yml'
+      - 'gui/**'
+      - 'tools/**'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile Windows x64 packages with MSVC
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $cn = Test-Path 'gui/native/MirrorUpdate.ps1'
+          $edition = if ($cn) {'CN'} else {'INT'}
+          $languages = if ($cn) {'zh-CN','en'} else {'en','ja','zh-TW'}
+          $header = Get-Content gui/native/version.h -Raw
+          if ($header -notmatch '#define OPT_VER L"([0-9a-z.-]+)"') { throw 'Missing version' }
+          $version = $Matches[1]
+          $out = New-Item -Type Directory -Path dist
+          foreach ($language in $languages) {
+            $dir = New-Item -Type Directory -Path (Join-Path $env:RUNNER_TEMP "gui-$language")
+            powershell.exe -NoProfile -File gui/Build.ps1 -Language $language -OutputDir $dir.FullName
+            if ($LASTEXITCODE) { throw "MSVC failed for $language" }
+            $exe = Get-Item (Join-Path $dir.FullName 'Optimizer.exe')
+            if ($exe.VersionInfo.ProductVersion -ne $version) {throw "Wrong product version $($exe.VersionInfo.ProductVersion)"}
+            $bytes = [IO.File]::ReadAllBytes($exe.FullName)
+            $pe = [BitConverter]::ToInt32($bytes,60)
+            if ([BitConverter]::ToUInt16($bytes,$pe+4) -ne 0x8664 -or [BitConverter]::ToUInt16($bytes,$pe+92) -ne 2) {throw 'Expected x64 GUI'}
+            Copy-Item LICENSE*,RELEASE-NOTES*.md -Destination $dir.FullName
+            $ram = New-Item -Type Directory -Path (Join-Path $dir.FullName 'ram')
+            Copy-Item gui/ram/LICENSE*,gui/ram/THIRD-PARTY* -Destination $ram.FullName
+            $zip = Join-Path $out.FullName "AzurPromilia-$edition-Windows-x64-v$version-$language.zip"
+            Compress-Archive -Path "$($dir.FullName)/*" -DestinationPath $zip
+            $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $(Split-Path $zip -Leaf)" | Out-File dist/SHA256SUMS.txt -Encoding ascii -Append
+          }
+          Get-Content dist/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-msvc
+          path: dist/
+          if-no-files-found: error
+      - name: Native integration smoke tests with isolated clients and registry
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = (New-Item -Type Directory -Path (Join-Path $env:RUNNER_TEMP ('Azur-' + [guid]::NewGuid()))).FullName
+          New-Item -ItemType Directory -Path "$root/temp" | Out-Null
+          New-Item -ItemType File -Path "$root/.fixture" | Out-Null
+          $native = (Resolve-Path gui/native).Path
+          $cn = [int](Test-Path gui/native/MirrorUpdate.ps1)
+          $locator = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $vs = & $locator -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          & (Join-Path $vs 'Common7/Tools/Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation | Out-Null
+          Set-Location $native
+          $flags = '/nologo','/TC','/utf-8','/std:c17','/O2','/MT','/W3','/DUNICODE','/D_UNICODE',"/DMAINLAND=$cn",'/DDEFAULT_LANGUAGE=0','/I.'
+          & cl.exe @flags "/Fe$root/fixture.exe" ../tests/fixture-client.c /link /SUBSYSTEM:WINDOWS user32.lib shlwapi.lib
+          if ($LASTEXITCODE) {throw 'Fixture compilation failed'}
+          & cl.exe @flags "/Fe$root/Integration.exe" ../tests/win10.c cache.c clients.c common.c monitor.c ram.c /link /SUBSYSTEM:CONSOLE user32.lib gdi32.lib advapi32.lib shell32.lib shlwapi.lib ole32.lib oleaut32.lib uuid.lib dwmapi.lib powrprof.lib pdh.lib psapi.lib wbemuuid.lib taskschd.lib winhttp.lib
+          if ($LASTEXITCODE) {throw 'Integration compilation failed'}
+          & "$root/Integration.exe" $root
+          if ($LASTEXITCODE) {throw "Integration exit $LASTEXITCODE"}
+      - name: PowerShell regression tests
+        if: always()
+        run: |
+          $failed = @()
+          foreach ($test in @(Get-ChildItem gui/tests/legacy-*.ps1) + @(Get-Item gui/ram/tests/Smoke.ps1)) {
+            powershell.exe -NoProfile -File $test.FullName
+            if ($LASTEXITCODE) { $failed += $test.Name }
+          }
+          if ($failed.Count) { throw "Failed tests: $failed" }
