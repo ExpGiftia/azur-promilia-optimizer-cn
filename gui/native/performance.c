@@ -7,7 +7,7 @@ static const GUID performance = {0x8c5e7fda, 0xe8bf, 0x4a96, {0x9a, 0x85, 0xa6, 
 static const GUID ultimate = {0xe9a42b02, 0xd5df, 0x448d, {0xaa, 0, 3, 0xf1, 0x47, 0x49, 0xeb, 0x61}};
 static const GUID balanced = {0x381b4222, 0xf694, 0x41f0, {0x96, 0x85, 0xff, 0x5b, 0xb2, 0x60, 0xdf, 0x2e}};
 static const wchar_t *dvrKey = L"Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR";
-BOOL dvr(void) {
+static BOOL dvr(void) {
     DWORD v = 0, n = sizeof(v);
     const wchar_t *key = dvrKey;
     LONG e = RegSetKeyValueW(HKEY_CURRENT_USER, key, L"AppCaptureEnabled", REG_DWORD, &v, sizeof(v));
@@ -273,7 +273,7 @@ typedef struct {
 typedef struct {
     GUID *plan;
     DWORD capture;
-    BOOL noCapture, touchDvr, newPowerState, touchPower;
+    BOOL noCapture, newBackup, touchDvr, newPowerState, touchPower;
     Path state;
     PreviousPriority priorities[48];
     unsigned count;
@@ -302,9 +302,110 @@ static BOOL remember_priority(BeforeSystem *before, const Client *c, DWORD desir
     before->count++;
     return TRUE;
 }
+// Shared across editions, like the current user's Game DVR preference.
+// Use a QWORD so absence is distinct from every possible DWORD.
+static const wchar_t recoveryKey[] = L"Software\\ExpGiftia\\AzurPromiliaOptimizer\\Recovery";
+static const wchar_t captureBackup[] = L"OriginalAppCaptureEnabled";
+#define CAPTURE_ABSENT (1ULL << 32)
+static LONG read_backup(ULONGLONG *value) {
+    DWORD size = sizeof(*value);
+    LONG e = RegGetValueW(HKEY_CURRENT_USER, recoveryKey, captureBackup, RRF_RT_REG_QWORD,
+                          NULL, value, &size);
+    if (!e && (size != sizeof(*value) || *value > CAPTURE_ABSENT))
+        return ERROR_INVALID_DATA;
+    return e;
+}
+static BOOL forget_capture(void) {
+    LONG e = RegDeleteKeyValueW(HKEY_CURRENT_USER, recoveryKey, captureBackup);
+    return !e || e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND || failure(L"Game DVR", e);
+}
+static BOOL disable_capture(BeforeSystem *s) {
+    if (!s->noCapture && !s->capture)
+        return TRUE;
+    ULONGLONG value;
+    LONG e = read_backup(&value);
+    if (e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND) {
+        value = s->noCapture ? CAPTURE_ABSENT : s->capture;
+        e = RegSetKeyValueW(HKEY_CURRENT_USER, recoveryKey, captureBackup, REG_QWORD, &value, sizeof(value));
+        s->newBackup = !e;
+    }
+    if (e)
+        return failure(L"Game DVR", e);
+    return dvr();
+}
+static BOOL restore_capture(void) {
+    ULONGLONG original;
+    LONG e = read_backup(&original);
+    if (e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND)
+        return TRUE;
+    if (e)
+        return failure(L"Game DVR", e);
+    DWORD now, size = sizeof(now);
+    e = RegGetValueW(HKEY_CURRENT_USER, dvrKey, L"AppCaptureEnabled", RRF_RT_REG_DWORD, NULL, &now, &size);
+    if (e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND || (!e && now != 0))
+        return forget_capture(); // The user changed the value after optimization.
+    if (e)
+        return failure(L"Game DVR", e);
+    DWORD value = (DWORD)original;
+    e = original == CAPTURE_ABSENT
+            ? RegDeleteKeyValueW(HKEY_CURRENT_USER, dvrKey, L"AppCaptureEnabled")
+            : RegSetKeyValueW(HKEY_CURRENT_USER, dvrKey, L"AppCaptureEnabled", REG_DWORD, &value, sizeof(value));
+    return e ? failure(L"Game DVR", e) : forget_capture();
+}
+static BOOL rollback_settings(BeforeSystem *s) {
+    say(L"%s", tr(L"recover"));
+    BOOL recovered = TRUE;
+    while (s->count) {
+        PreviousPriority *p = &s->priorities[--s->count];
+        if (process_id(p->client.exe) != p->pid)
+            continue;
+        if (!with_rights(&p->client, FALSE, p->priority))
+            recovered = FALSE;
+    }
+    if (s->touchDvr) {
+        DWORD now = 1, n = sizeof(now);
+        LONG re =
+            RegGetValueW(HKEY_CURRENT_USER, dvrKey, L"AppCaptureEnabled", RRF_RT_REG_DWORD, NULL, &now, &n);
+        if (!re && now == 0 && (s->noCapture || s->capture != 0))
+            re = s->noCapture ? RegDeleteKeyValueW(HKEY_CURRENT_USER, dvrKey, L"AppCaptureEnabled")
+                              : RegSetKeyValueW(HKEY_CURRENT_USER, dvrKey, L"AppCaptureEnabled", REG_DWORD,
+                                                &s->capture, sizeof(s->capture));
+        if (re && re != ERROR_FILE_NOT_FOUND && re != ERROR_PATH_NOT_FOUND) {
+            failure(L"Game DVR", re);
+            recovered = FALSE;
+        }
+    }
+    if (s->newBackup && recovered && !forget_capture())
+        recovered = FALSE;
+    if (s->touchPower) {
+        GUID *now = NULL;
+        DWORD pe = PowerGetActiveScheme(NULL, &now);
+        BOOL restored = !pe && (IsEqualGUID(now, s->plan) || activate(s->plan));
+        LocalFree(now);
+        if (!restored) {
+            failure(L"PowerSetActiveScheme", pe ? pe : ERROR_ACCESS_DENIED);
+            recovered = FALSE;
+        }
+        if (restored && !IsEqualGUID(&createdPlan, &GUID_NULL)) {
+            pe = PowerDeleteScheme(NULL, &createdPlan);
+            if (pe) {
+                failure(L"PowerDeleteScheme", pe);
+                recovered = FALSE;
+            }
+        }
+        if (restored && s->newPowerState && file(s->state) && !DeleteFileW(s->state)) {
+            failure(s->state, GetLastError());
+            recovered = FALSE;
+        }
+    }
+    if (!recovered)
+        say(L"%s", tr(L"recoverFail"));
+    return recovered;
+}
+
 static BOOL run_settings(const Job *j, BeforeSystem *before) {
     if (j->action == SETUP || j->action == REMOVE_SETUP) {
-        if (j->action == SETUP && !dvr())
+        if (j->action == SETUP && !disable_capture(before))
             return FALSE;
         return elevated(j->action == REMOVE_SETUP
                             ? (j->all ? L"--remove-exclusions-all" : L"--remove-exclusions")
@@ -322,7 +423,7 @@ static BOOL run_settings(const Job *j, BeforeSystem *before) {
                 break;
             }
         free(v);
-        return ok && power_plan(TRUE);
+        return ok && restore_capture() && power_plan(TRUE);
     }
     Client c = j->client;
     BOOL start = j->action == PLAY || j->action == FOXO;
@@ -336,13 +437,18 @@ static BOOL run_settings(const Job *j, BeforeSystem *before) {
     if (j->action == POWER_ONLY)
         return power_plan(FALSE);
     BOOL launchOnly = FALSE;
-    if (!power_plan(FALSE) || !dvr()) {
+    if (!power_plan(FALSE) || !disable_capture(before)) {
         /* 电源计划 / Game DVR 属于锦上添花：失败不应挡住游戏启动。 */
         if (!start)
             return FALSE;
         say(L"%s", tr(L"skipOptimize"));
         if (MessageBoxW(mainwin, tr(L"skipOptimizePrompt"), tr(L"title"),
                         MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON1) != IDYES)
+            return FALSE;
+        // Launching without optimization must not commit a partial power/DVR change.
+        BOOL recovered = rollback_settings(before);
+        before->touchPower = before->touchDvr = before->newBackup = FALSE;
+        if (!recovered)
             return FALSE;
         launchOnly = TRUE;
     }
@@ -433,51 +539,8 @@ BOOL system_action(const Job *j) {
         failure(tr(L"failed"), e);
     if (!ok && !e) {
         e = GetLastError();
-        say(L"%s", tr(L"recover"));
-        BOOL recovered = TRUE;
-        while (s->count) {
-            PreviousPriority *p = &s->priorities[--s->count];
-            if (process_id(p->client.exe) != p->pid)
-                continue;
-            if (!with_rights(&p->client, FALSE, p->priority))
-                recovered = FALSE;
-        }
-        if (s->touchDvr) {
-            DWORD now = 1, n = sizeof(now);
-            LONG re =
-                RegGetValueW(HKEY_CURRENT_USER, dvrKey, L"AppCaptureEnabled", RRF_RT_REG_DWORD, NULL, &now, &n);
-            if (!re && now == 0 && (s->noCapture || s->capture != 0))
-                re = s->noCapture ? RegDeleteKeyValueW(HKEY_CURRENT_USER, dvrKey, L"AppCaptureEnabled")
-                                  : RegSetKeyValueW(HKEY_CURRENT_USER, dvrKey, L"AppCaptureEnabled", REG_DWORD,
-                                                    &s->capture, sizeof(s->capture));
-            if (re && re != ERROR_FILE_NOT_FOUND && re != ERROR_PATH_NOT_FOUND) {
-                failure(L"Game DVR", re);
-                recovered = FALSE;
-            }
-        }
-        if (s->touchPower) {
-            GUID *now = NULL;
-            DWORD pe = PowerGetActiveScheme(NULL, &now);
-            BOOL restored = !pe && (IsEqualGUID(now, s->plan) || activate(s->plan));
-            LocalFree(now);
-            if (!restored) {
-                failure(L"PowerSetActiveScheme", pe ? pe : ERROR_ACCESS_DENIED);
-                recovered = FALSE;
-            }
-            if (restored && !IsEqualGUID(&createdPlan, &GUID_NULL)) {
-                pe = PowerDeleteScheme(NULL, &createdPlan);
-                if (pe) {
-                    failure(L"PowerDeleteScheme", pe);
-                    recovered = FALSE;
-                }
-            }
-            if (restored && s->newPowerState && file(s->state) && !DeleteFileW(s->state)) {
-                failure(s->state, GetLastError());
-                recovered = FALSE;
-            }
-        }
-        if (!recovered)
-            say(L"%s", tr(L"recoverFail"));
+        if (s->touchPower || s->touchDvr || s->count)
+            rollback_settings(s);
     }
     if (s->plan)
         LocalFree(s->plan);

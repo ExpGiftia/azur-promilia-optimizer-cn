@@ -110,7 +110,6 @@ BOOL start_foxo_exe(const wchar_t *exe);
 BOOL system_action(const Job *job);
 BOOL monitor_action(const Job *job);
 BOOL setup_defender(BOOL remove, BOOL all);
-BOOL dvr(void);
 BOOL run_system(const wchar_t *name, const wchar_t *args, DWORD *code);
 BOOL execute_job(const Job *job);
 BOOL schedule_action(const Job *job);

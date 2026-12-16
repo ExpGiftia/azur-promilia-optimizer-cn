@@ -82,7 +82,9 @@ static BOOL fixture_busy(void) { return FALSE; }
 #define PowerDeleteScheme drop_plan
 #define ShellExecuteExW elevation
 #define CreateProcessW client_create
+#define MessageBoxW(...) IDYES
 #include "../native/performance.c"
+#undef MessageBoxW
 #undef CreateProcessW
 #include "../native/maintenance.c"
 #undef discover
@@ -434,6 +436,22 @@ static int exercise(const wchar_t *root) {
     StringCchCopyW(j.client.launcher, CAP, fixture.exe);
     TEST(!execute_job(&j) && !process_id(fixture.exe));
     j.client = fixture;
+    // Invalid saved data forces the launch-only path after switching power.
+    ULONGLONG invalid = CAPTURE_ABSENT + 1;
+    TEST(!RegSetKeyValueW(HKEY_CURRENT_USER, recoveryKey, captureBackup, REG_QWORD, &invalid, sizeof(invalid)));
+    testClientManifest = TRUE;
+    expectedClientArgs = NULL;
+    simulatedCreateError = ERROR_ELEVATION_REQUIRED;
+    j.wait = 0;
+    TEST(!execute_job(&j) && GetLastError() == WAIT_TIMEOUT);
+    TEST(!file(state) && IsEqualGUID(&plan, &balanced) && capture() == MAXDWORD);
+    testClientManifest = FALSE;
+    j.wait = 4;
+    TEST(execute_job(&j) && process_id(fixture.launcher));
+    TEST(!file(state) && IsEqualGUID(&plan, &balanced) && capture() == MAXDWORD);
+    stop_fixture(fixture.launcher);
+    TEST(!RegDeleteKeyValueW(HKEY_CURRENT_USER, recoveryKey, captureBackup));
+    wprintf(L"PASS launch-only rollback, missing process timeout, launcher confirmation\n");
     Path spawn;
     TEST(write_sample(fixture.root, L"spawn-game", spawn));
     TEST(execute_job(&j) && launched_by(&fixture, process_id(fixture.launcher)));
@@ -446,7 +464,7 @@ static int exercise(const wchar_t *root) {
     j.action = RESTORE_POWER;
     TEST(execute_job(&j));
     wprintf(L"PASS official launcher, exact arguments and working directory, missing launcher and repeat launch\n");
-    TEST(RegDeleteKeyValueW(HKEY_CURRENT_USER, dvrKey, L"AppCaptureEnabled") == ERROR_SUCCESS);
+    TEST(capture() == MAXDWORD); // The original value was absent.
     j.compatibilityMode = TRUE;
     j.client = fixture;
     j.action = STATUS;
@@ -495,6 +513,18 @@ static int exercise(const wchar_t *root) {
     j.action = RESTORE_POWER;
     TEST(execute_job(&j) && !file(state) && IsEqualGUID(&plan, &balanced));
     missingPlans = FALSE;
+    TEST(capture() == 1);
+    j.action = TUNE;
+    TEST(execute_job(&j) && execute_job(&j) && capture() == 0);
+    j.action = RESTORE_POWER;
+    TEST(execute_job(&j) && capture() == 1);
+    j.action = TUNE;
+    TEST(execute_job(&j));
+    DWORD changed = 2;
+    TEST(!RegSetKeyValueW(HKEY_CURRENT_USER, dvrKey, L"AppCaptureEnabled", REG_DWORD, &changed, 4));
+    j.action = RESTORE_POWER;
+    TEST(execute_job(&j) && capture() == changed);
+    wprintf(L"PASS persistent Game DVR recovery and user override\n");
     j.action = TUNE;
     TEST(execute_job(&j) && file(state));
     j.action = RESTORE_POWER;
