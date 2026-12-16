@@ -1,6 +1,6 @@
-## v2.2.7-beta.1
+## v2.2.7
 
-> Unsigned Windows x64 GUI beta. Windows runtime testing is pending. Extract to a new folder and keep your stable installation and its recovery files. Manual GitHub download only. BAT tools are not included.
+> Windows x64 GUI release. Verify the downloaded ZIP against SHA256SUMS.txt. Full in-game testing is pending. Extract to a new folder and keep your stable installation and its recovery files. Manual GitHub download only. BAT tools are not included.
 
 [简体中文](RELEASE-NOTES.md) · **English**
 

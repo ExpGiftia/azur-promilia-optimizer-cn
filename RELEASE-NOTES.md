@@ -1,6 +1,6 @@
-## v2.2.7-beta.1
+## v2.2.7
 
-> Windows x64 图形界面测试版，未经代码签名，尚未在 Windows 实机验证。请解压至全新目录，保留稳定版及其还原记录。本次仅通过 GitHub 手动下载，不含 BAT 工具。
+> Windows x64 图形界面正式版。请用 SHA256SUMS.txt 核对下载包。完整游戏实测待完成。请解压至全新目录，保留稳定版及其还原记录。本次仅通过 GitHub 手动下载，不含 BAT 工具。
 
 **简体中文** · [English](RELEASE-NOTES.en.md)
 
