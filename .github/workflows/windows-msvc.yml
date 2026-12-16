@@ -75,6 +75,10 @@ jobs:
       - name: PowerShell regression tests
         if: always()
         run: |
+          # The RAM fixture uses TEMP as both the cache root and mock disk.
+          # Avoid the hosted profile's 8.3 alias when NTFS expands junction targets.
+          $env:TEMP = $env:TMP = $env:RUNNER_TEMP
+          Write-Host "Fixture root: $env:TEMP"
           $failed = @()
           foreach ($test in @(Get-ChildItem gui/tests/legacy-*.ps1) + @(Get-Item gui/ram/tests/Smoke.ps1)) {
             powershell.exe -NoProfile -File $test.FullName
