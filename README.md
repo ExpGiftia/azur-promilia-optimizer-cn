@@ -19,11 +19,18 @@
 >
 > 本次仅限国服官服和渠道服（含 B 服）。收到足够的渠道服反馈并验证启动正常后，再恢复启动选项。
 
-[v2.2.6](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.6) · 请手动打开自己所用渠道的官方启动器，进入游戏。将材质质量设为「高」或以上，关闭 DLSS 和垂直同步，再回到优化器点击「仅优化」。 [本版变化](RELEASE-NOTES.md)
+### [Windows x64 v2.2.7](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.7) · [SHA-256](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.2.7/SHA256SUMS.txt)
 
-主界面新增「内存盘」。迁移缓存和登录自愈合并到「缓存管理」，沿用原来的四列布局。 [内存盘与缓存管理](RELEASE-NOTES.md)
+| 界面语言 | 仅优化器 | 完整包 · Optimizer + Foxo v0.6.2 |
+| --- | --- | --- |
+| 简体中文 | [GUI · zh-CN](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.2.7/AzurPromilia-CN-Windows-x64-v2.2.7-zh-CN.zip) | [Full · zh-CN](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.2.7/AzurPromilia-CN-Optimizer-Foxo-Full-v2.2.7-zh-CN.zip) |
+| English | [GUI · en](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.2.7/AzurPromilia-CN-Windows-x64-v2.2.7-en.zip) | [Full · en](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.2.7/AzurPromilia-CN-Optimizer-Foxo-Full-v2.2.7-en.zip) |
 
-> 本仓库的正式版 ZIP 包含 GUI 和 BAT 工具。也可下载独立 GUI 版。 [下载独立 GUI](https://github.com/ExpGiftia/azur-promilia-optimizer-gui/releases/latest)
+任选一个 ZIP 解压到新目录，运行 `Optimizer.exe`。完整包内含 Foxo v0.6.2，支持日文转简体中文。点击「屏幕翻译」或运行 `Foxo/Foxo.exe` 即可使用。两种包均不含 BAT 脚本。
+
+单独下载 Foxo v0.6.2 · [完整便携包](https://github.com/ExpGiftia/Foxo/releases/download/v0.6.2/Foxo-OCR-JP-win-x64-v0.6.2.zip) · [更新程序](https://github.com/ExpGiftia/Foxo/releases/download/v0.6.2/Foxo.exe)
+
+[v2.2.7](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.7) · 请手动打开自己所用渠道的官方启动器，进入游戏。将材质质量设为「高」或以上，关闭 DLSS 和垂直同步，再回到优化器点击「仅优化」。 [本版变化](RELEASE-NOTES.md)
 
 
 **项目介绍视频 (YouTube)** · [中文](https://youtube.com/watch?v=0kyk1XeCL9o&feature=youtu.be) · [English](https://www.youtube.com/watch?v=WTBhEeQLDuM) · [日本語](https://www.youtube.com/watch?v=DDmrg0ne4tQ)
@@ -57,6 +64,7 @@
 
 | 版本 | 发布方式 |
 | --- | --- |
+| [v2.2.7](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.7) | GUI 正式版 |
 | [v2.2.6](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.6) | GUI 正式版 |
 | [v2.2.5](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.5) | GUI 正式版 |
 | [v2.2.4](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.4) | GUI 正式版 |
@@ -91,9 +99,9 @@
 
 ## 用 Foxo 进行屏幕翻译
 
-主界面的「屏幕翻译」可独立打开 Foxo v0.4.0。此版将日文翻译成简体中文。
+主界面的「屏幕翻译」可独立打开 Foxo v0.6.2。此版将日文翻译成简体中文。
 
-1. 从 [Foxo v0.4.0 下载页](https://github.com/ExpGiftia/Foxo/releases/tag/v0.4.0) 下载完整客户端 `Foxo-OCR-JP-win-x64-v0.4.0.zip`，解压到可写入的目录。
+1. 已下载优化器完整包可跳过此步。仅下载优化器的用户，请将 [Foxo 便携包](https://github.com/ExpGiftia/Foxo/releases/download/v0.6.2/Foxo-OCR-JP-win-x64-v0.6.2.zip) 解压到可写目录。
 2. 便携版已包含日中词库和两款日文 OCR 模型。
 3. 点击「屏幕翻译」。首次提示安装时，点「选择目录并启动」，选中包含 `Foxo.exe` 的目录。以后点击按钮即可直接启动。移动程序后，可在「设置」里的「Foxo 安装与位置」重新选择。
 
@@ -267,7 +275,7 @@ PowerShell 脚本和模块带有自签名 Authenticode 签名。Windows 默认�
 
 全服入口的 **[5]** 会在启动日服并应用性能优化后尝试启动 Foxo。Foxo 需要单独安装，首次使用时在 Foxo 选择「应用窗口翻译」并绑定游戏窗口。游戏建议使用无边框窗口模式，避免其他窗口遮挡游戏画面。
 
-请按 [Foxo 安装指南](https://github.com/miaoyu2233/Foxo#readme) 下载项目，在 Foxo 根目录运行：
+请按 [Foxo 安装指南](https://github.com/ExpGiftia/Foxo#readme) 下载项目，在 Foxo 根目录运行：
 
 ```powershell
 py -3.12 -m venv .venv312

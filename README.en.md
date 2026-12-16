@@ -19,11 +19,18 @@ Apply performance settings to the Chinese PC client on Windows. Manage the shade
 >
 > This applies to the official mainland China client and its channel distributions, including Bilibili. Launch options will return once enough reports have been collected and startup is verified for the affected distributions.
 
-[v2.2.6](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.6) · Open the official launcher for your distribution and start the game manually. Set texture quality to High or higher, turn off DLSS and VSync, then return to the optimizer and select **Optimize only**. [What changed](RELEASE-NOTES.en.md)
+### [Windows x64 v2.2.7](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.7) · [SHA-256](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.2.7/SHA256SUMS.txt)
 
-Use **RAM disk** directly in the optimizer. **Cache management** combines cache migration and logon repair in the original four-column layout. [RAM disk and cache management](RELEASE-NOTES.en.md)
+| GUI language | Optimizer only | Full ZIP · Optimizer + Foxo v0.6.2 |
+| --- | --- | --- |
+| 简体中文 | [GUI · zh-CN](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.2.7/AzurPromilia-CN-Windows-x64-v2.2.7-zh-CN.zip) | [Full · zh-CN](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.2.7/AzurPromilia-CN-Optimizer-Foxo-Full-v2.2.7-zh-CN.zip) |
+| English | [GUI · en](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.2.7/AzurPromilia-CN-Windows-x64-v2.2.7-en.zip) | [Full · en](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.2.7/AzurPromilia-CN-Optimizer-Foxo-Full-v2.2.7-en.zip) |
 
-> The release ZIPs in this repository include the GUI and BAT tools. The standalone GUI is also available. [Download the standalone GUI](https://github.com/ExpGiftia/azur-promilia-optimizer-gui/releases/latest)
+Extract one ZIP to a new folder and run `Optimizer.exe`. The full ZIP includes Foxo v0.6.2 for Japanese to Simplified Chinese translation. Choose **Translate screen** or run `Foxo/Foxo.exe`. Neither ZIP includes BAT scripts.
+
+Foxo only v0.6.2 · [Portable ZIP](https://github.com/ExpGiftia/Foxo/releases/download/v0.6.2/Foxo-OCR-JP-win-x64-v0.6.2.zip) · [Update EXE](https://github.com/ExpGiftia/Foxo/releases/download/v0.6.2/Foxo.exe)
+
+[v2.2.7](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.7) · Open the official launcher for your distribution and start the game manually. Set texture quality to High or higher, turn off DLSS and VSync, then return to the optimizer and select **Optimize only**. [What changed](RELEASE-NOTES.en.md)
 
 
 **Project overview videos (YouTube)** · [中文](https://youtube.com/watch?v=0kyk1XeCL9o&feature=youtu.be) · [English](https://www.youtube.com/watch?v=WTBhEeQLDuM) · [日本語](https://www.youtube.com/watch?v=DDmrg0ne4tQ)
@@ -57,6 +64,7 @@ In builds with MirrorChyan support, open **Settings → Software updates → Che
 
 | Version | Distribution |
 | --- | --- |
+| [v2.2.7](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.7) | Stable GUI release |
 | [v2.2.6](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.6) | Stable GUI release |
 | [v2.2.5](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.5) | Stable GUI release |
 | [v2.2.4](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.4) | Stable GUI release |
@@ -91,9 +99,9 @@ The toolkit changes Windows settings and manages the shader cache. It does not i
 
 ## Screen translation with Foxo
 
-Use **Translate screen** to open Foxo v0.4.0 independently. This release translates Japanese into Simplified Chinese.
+Use **Translate screen** to open Foxo v0.6.2 independently. This release translates Japanese into Simplified Chinese.
 
-1. Download the full client, `Foxo-OCR-JP-win-x64-v0.4.0.zip`, from the [Foxo v0.4.0 release](https://github.com/ExpGiftia/Foxo/releases/tag/v0.4.0) and extract it to a writable folder.
+1. If you chose the full ZIP, skip the separate download. Otherwise, extract the [Foxo ZIP](https://github.com/ExpGiftia/Foxo/releases/download/v0.6.2/Foxo-OCR-JP-win-x64-v0.6.2.zip) to a writable folder.
 2. The portable ZIP includes the Japanese–Simplified Chinese glossary and both Japanese OCR models.
 3. Click **Translate screen**. If prompted, choose **Select folder and start** and select the folder containing `Foxo.exe`. The optimizer remembers it for the next launch. If you move Foxo, use **Foxo setup and location** in Options.
 
@@ -159,7 +167,7 @@ Double-click `一键启动-全服.bat` if you play on both CN and international 
 
 ### Source-based Foxo integration in the all-server BAT
 
-The all-server launcher offers option **5** to optimize and start the Japanese client and Foxo. Install Foxo separately using the [Foxo installation guide](https://github.com/miaoyu2233/Foxo#readme). In the Foxo directory, create a Python 3.12 environment with `py -3.12 -m venv .venv312` and install dependencies with `.venv312\Scripts\python.exe -m pip install -r requirements.txt`.
+The all-server launcher offers option **5** to optimize and start the Japanese client and Foxo. Install Foxo separately using the [Foxo installation guide](https://github.com/ExpGiftia/Foxo#readme). In the Foxo directory, create a Python 3.12 environment with `py -3.12 -m venv .venv312` and install dependencies with `.venv312\Scripts\python.exe -m pip install -r requirements.txt`.
 
 Set `AZUR_FOXO_HOME` to the Foxo directory for your Windows user, then reopen the optimizer. In PowerShell, use `[Environment]::SetEnvironmentVariable("AZUR_FOXO_HOME", "path to Foxo", "User")`. If unset, it looks for `work\Foxo` next to the optimizer directory. Option 5 checks Python and core dependencies and returns to the menu if they are unavailable. Select application-window translation in Foxo and bind the game window manually. A borderless window is recommended.
 
