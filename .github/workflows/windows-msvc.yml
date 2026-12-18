@@ -24,7 +24,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $cn = Test-Path 'gui/native/MirrorUpdate.ps1'
-          $edition = if ($cn) {'CN'} else {'INT'}
+          $edition = if ($cn) {'CN'} else {'PC'}
           $languages = if ($cn) {'zh-CN','en'} else {'en','ja','zh-TW'}
           $header = Get-Content gui/native/version.h -Raw
           if ($header -notmatch '#define OPT_VER L"([0-9a-z.-]+)"') { throw 'Missing version' }
@@ -42,7 +42,7 @@ jobs:
             Copy-Item LICENSE*,RELEASE-NOTES*.md -Destination $dir.FullName
             $ram = New-Item -Type Directory -Path (Join-Path $dir.FullName 'ram')
             Copy-Item gui/ram/LICENSE*,gui/ram/THIRD-PARTY* -Destination $ram.FullName
-            $zip = Join-Path $out.FullName "AzurPromilia-$edition-Windows-x64-v$version-$language.zip"
+            $zip = Join-Path $out.FullName "AzurPromilia-$edition-Optimizer-GUI-v$version-$language.zip"
             Compress-Archive -Path "$($dir.FullName)/*" -DestinationPath $zip
             $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
             "$hash  $(Split-Path $zip -Leaf)" | Out-File dist/SHA256SUMS.txt -Encoding ascii -Append

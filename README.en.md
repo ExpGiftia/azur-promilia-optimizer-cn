@@ -14,7 +14,7 @@ Apply performance settings to the Chinese PC client on Windows. Manage the shade
 
 </div>
 
-### [Windows x64 v2.3.0 · Prerelease](./RELEASE-NOTES.en.md)
+### [Windows x64 v2.3.0 · Prerelease](./RELEASE-NOTES.en.md) · [GitHub](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.3.0) · [SHA-256](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.3.0/SHA256SUMS.txt)
 
 > Complete the in-window guide before using the dashboard. Closing it early brings it back on the next launch. Replay it from Settings.
 

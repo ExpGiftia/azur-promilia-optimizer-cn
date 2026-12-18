@@ -20,5 +20,5 @@
 
 | 安装包 | Windows x64 |
 | --- | --- |
-| zh-CN | `AzurPromilia-CN-Windows-x64-v2.3.0-zh-CN.zip` |
-| en | `AzurPromilia-CN-Windows-x64-v2.3.0-en.zip` |
+| zh-CN | `AzurPromilia-CN-Optimizer-GUI-v2.3.0-zh-CN.zip` |
+| en | `AzurPromilia-CN-Optimizer-GUI-v2.3.0-en.zip` |
