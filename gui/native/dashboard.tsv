@@ -172,3 +172,5 @@ guideConfirm	Before you continue	続行する前に	繼續前請確認	继续前
 guideWarning	Continue only if you understand what these settings do. Otherwise, go back and choose Quick start on the left.	設定の内容を理解している場合のみ続行してください。迷ったら戻って左側の「クイック開始」を選んでください。	請確認你了解這些設定的作用。若不確定，請返回並選擇左側的「快速開始」。	请确认你知道自己在做什么。如果不确定，请返回并选择左侧的「快速开始」。
 guideProceed	Continue	続行	繼續	继续
 guideReturn	Go back	戻る	返回	返回
+guideSure	Are you sure?	よろしいですか？	確定嗎？	确定么？
+guideReally	Really sure?	本当ですか？	真的確定嗎？	真的确定么？

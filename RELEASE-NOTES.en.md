@@ -8,7 +8,7 @@ Complete the in-window guide before using the dashboard. Closing it early brings
 
 Choose Quick start on the left. In the game, select Very High graphics and 120 FPS, turn off VSync and DLSS, and select FSR. The guide leaves your settings unchanged.
 
-Advanced opens a confirmation with Go back selected. Choose Continue for graphics, cache migration, RAM disk, recording and recovery steps.
+Advanced opens a confirmation with Go back selected. Choose Continue, then confirm twice after two separate three-second waits. The guide covers graphics, cache migration, RAM disk, recording and recovery steps.
 
 For mainland China, launch with the official launcher and select Optimize only after entering the game.
 

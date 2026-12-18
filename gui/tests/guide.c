@@ -31,8 +31,10 @@ int wmain(void) {
     CHECK_GUIDE(guide_default()==guideBack);
     SendMessageW(guideNext,BM_CLICK,0,0);
     CHECK_GUIDE(guideWarning && !guideSteps && guide_default()==guideNext && guideLocked);
+    SendMessageW(guideBack,BM_CLICK,0,0);
+    CHECK_GUIDE(guideDeadline && !IsWindowEnabled(guideBack) && IsWindowEnabled(guideNext));
     SendMessageW(guideNext,BM_CLICK,0,0);
-    CHECK_GUIDE(!guideWarning && !guideSteps && guide_default()==guideBack);
+    CHECK_GUIDE(!guideWarning && !guideSteps && guide_default()==guideBack && !guideDeadline && !guideChecks && IsWindowEnabled(guideBack));
     SendMessageW(guideBack,BM_CLICK,0,0);
     CHECK_GUIDE(guideSteps == quickSteps && guideIndex==0 && !guide_complete());
     SendMessageW(guideBack,BM_CLICK,0,0);
@@ -90,6 +92,24 @@ int wmain(void) {
         if(route){
             SendMessageW(guideNext,BM_CLICK,0,0);
             CHECK_GUIDE(guideWarning && !guideSteps && guideLocked);
+            for(int stage=1;stage<=2;stage++) {
+                ULONGLONG start=GetTickCount64();
+                SendMessageW(guideBack,BM_CLICK,0,0);
+                ULONGLONG deadline=guideDeadline;
+                CHECK_GUIDE(guideChecks==stage && deadline>=start+3000 && !IsWindowEnabled(guideBack));
+                CHECK_GUIDE(guide_default()==guideNext && IsWindowEnabled(guideNext));
+                for(int i=0;i<20;i++) SendMessageW(guide,WM_COMMAND,501,(LPARAM)guideBack);
+                guide_layout();
+                SendMessageW(guide,WM_TIMER,2,0);
+                CHECK_GUIDE(guideDeadline==deadline && guideChecks==stage && !guideSteps && guideLocked);
+                Sleep(3050);
+                SendMessageW(guide,WM_TIMER,2,0);
+                wchar_t actual[96];
+                GetWindowTextW(guideBack,actual,COUNT(actual));
+                CHECK_GUIDE(!wcscmp(actual,tr(stage==1?L"guideSure":L"guideReally")));
+                CHECK_GUIDE(!guideDeadline && !guideSteps && IsWindowEnabled(guideBack) && guideLocked);
+            }
+            puts("PASS two 3000 ms confirmation gates, repeated commands, resize and reset");
         }
         SendMessageW(guideBack,BM_CLICK,0,0);
         CHECK_GUIDE(guideCount==(route ? 12 : 3));
@@ -100,6 +120,7 @@ int wmain(void) {
             CHECK_GUIDE(!busy && !updating);
             SendMessageW(guideNext,BM_CLICK,0,0);
         }
+        CHECK_GUIDE(!IsWindowEnabled(btn[B_PRIV-B_THEME]));
         CHECK_GUIDE(!guide && !guideLocked && guide_complete() && IsWindowEnabled(btn[B_PREF-B_THEME]));
         CHECK_GUIDE(guide_open(FALSE) && guideLocked && !guideSteps);
         RegDeleteKeyValueW(HKEY_CURRENT_USER,launchSettingsKey,guideKey);

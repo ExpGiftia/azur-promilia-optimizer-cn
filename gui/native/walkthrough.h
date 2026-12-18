@@ -34,6 +34,36 @@ static UINT guidePhase;
 static RECT guideBadge;
 static BOOL guide_choice(void) { return !guideSteps && !guideWarning; }
 static HWND guide_default(void) { return guide_choice() ? guideBack : guideNext; }
+// A return to the chooser always discards both acknowledgements. Only the
+// monotonic deadline releases each lock, even for synthetic commands.
+static int guideChecks;
+static ULONGLONG guideDeadline;
+static void guide_reset_checks(void) {
+    if (guide) KillTimer(guide,2);
+    guideDeadline=0;
+    guideChecks=0;
+}
+static void guide_left_caption(void) {
+    wchar_t caption[96];
+    const wchar_t *key = guideSteps ? L"guideBack" : !guideWarning ? L"guideQuick" :
+        guideChecks==2 ? L"guideReally" : guideChecks==1 ? L"guideSure" : L"guideProceed";
+    ULONGLONG now=GetTickCount64();
+    if (guideDeadline && now < guideDeadline) {
+        StringCchPrintfW(caption,COUNT(caption),L"%s  %us",tr(key),(UINT)((guideDeadline-now+999)/1000));
+        EnableWindow(guideBack,FALSE);
+    } else {
+        if (guideDeadline) KillTimer(guide,2);
+        guideDeadline=0;
+        StringCchCopyW(caption,COUNT(caption),tr(key));
+        EnableWindow(guideBack,TRUE);
+    }
+    wchar_t current[96];
+    GetWindowTextW(guideBack,current,COUNT(current));
+    if (wcscmp(current,caption)) {
+        SetWindowTextW(guideBack,caption);
+        InvalidateRect(guideBack,NULL,FALSE);
+    }
+}
 static COLORREF guide_mix(COLORREF a,COLORREF b,int t) {
     return RGB((GetRValue(a)*(255-t)+GetRValue(b)*t)/255,
                (GetGValue(a)*(255-t)+GetGValue(b)*t)/255,
@@ -79,7 +109,10 @@ static void guide_button(DRAWITEMSTRUCT *item) {
     fill(dc,r,down ? guide_mix(base,fg,40) : base,quick ? 10 : 14);
     wchar_t text[96];
     GetWindowTextW(item->hwndItem,text,COUNT(text));
-    label(dc,r,text,bold,primary ? RGB(255,255,255) : fg,DT_CENTER);
+    COLORREF ink=primary ? RGB(255,255,255) : fg;
+    if (guideWarning && guideChecks && item->hwndItem==guideBack)
+        ink=dark ? RGB(255,151,151) : RGB(177,24,36);
+    label(dc,r,text,bold,ink,DT_CENTER);
     if ((item->itemState & (ODS_FOCUS|ODS_NOFOCUSRECT))==ODS_FOCUS) {
         InflateRect(&r,-px(4),-px(4)); DrawFocusRect(dc,&r);
     }
@@ -124,7 +157,7 @@ static void guide_layout(void) {
         SendMessageW(controls[i],WM_SETFONT,(WPARAM)bold,TRUE);
         MoveWindow(controls[i], cx+cw-px(i ? 154 : 298),cy+ch-px(50),px(134),px(34),TRUE);
     }
-    SetWindowTextW(guideBack,tr(guideSteps ? L"guideBack" : guideWarning ? L"guideProceed" : L"guideQuick"));
+    guide_left_caption();
     SetWindowTextW(guideNext,tr(guideSteps ? (guideIndex+1==guideCount ? L"guideFinish" : L"guideNext")
                                           : guideWarning ? L"guideReturn" : L"guideExpert"));
     SetRect(&guideBadge,cx+cw-px(298),cy+ch-px(82),cx+cw-px(164),cy+ch-px(51));
@@ -176,7 +209,7 @@ static void guide_advance(void) {
     }
     DestroyWindow(guide);
     guide = guideBack = guideNext = NULL;
-    for (int i=0;i<COUNT(btn);i++) EnableWindow(btn[i], TRUE);
+    for (int i=0;i<COUNT(btn);i++) EnableWindow(btn[i], i!=B_PRIV-B_THEME);
     EnableWindow(logview, TRUE);
     refresh_buttons();
     guideLocked = FALSE;
@@ -188,6 +221,7 @@ static LRESULT CALLBACK guide_proc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_CLOSE: return 0;
     case DM_GETDEFID: return MAKELONG(guide_choice() ? 501 : 502,DC_HASDEFID);
     case WM_TIMER:
+        if (wp==2 && guideWarning && guideDeadline) { guide_left_caption(); return 0; }
         if (wp==1 && guideMotion && guide_choice() && !IsIconic(mainwin)) {
             guidePhase=(UINT)(GetTickCount64()%7200);
             InvalidateRect(guideBack,NULL,FALSE);
@@ -212,8 +246,21 @@ static LRESULT CALLBACK guide_proc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
         BOOL next = LOWORD(wp)==502 && (HWND)lp==guideNext;
         if (!next && !back) return 0;
         if (!guideSteps) {
-            if (next) guideWarning = !guideWarning;
-            else {
+            if (next) {
+                guide_reset_checks();
+                guideWarning = !guideWarning;
+            } else if (guideWarning && guideDeadline) {
+                // Discard clicks queued while disabled, including Enter/Space repeats.
+                return 0;
+            } else if (guideWarning && guideChecks < 2) {
+                if (!SetTimer(guide,2,100,NULL)) return 0;
+                ++guideChecks;
+                guideDeadline=GetTickCount64()+3000;
+                SetFocus(guideNext);
+                guide_left_caption();
+                return 0;
+            } else {
+                guide_reset_checks();
                 guideSteps = guideWarning ? advancedSteps : quickSteps;
                 guideCount = guideWarning ? COUNT(advancedSteps) : COUNT(quickSteps);
                 guideWarning=FALSE;
@@ -241,6 +288,7 @@ static BOOL guide_open(BOOL startup) {
     if (!RegisterClassW(&c) && GetLastError()!=ERROR_CLASS_ALREADY_EXISTS) return FALSE;
     guideIndex = guideCount = 0;
     guideSteps = NULL;
+    guide_reset_checks();
     guideWarning=FALSE;
     guideStartup = startup;
     guide = CreateWindowExW(WS_EX_CONTROLPARENT,c.lpszClassName,L"",WS_CHILD|WS_CLIPCHILDREN,
