@@ -1,6 +1,6 @@
 ## v2.3.0 prerelease
 
-> Windows x64 图形界面预发布版。请用 SHA256SUMS.txt 核对 ZIP，解压至新目录后运行 Optimizer.exe。保留原版和还原记录。本次构建未签名，不包含 Foxo 和 BAT 工具。
+> Windows x64 图形界面预发布版。请用 SHA256SUMS.txt 核对 ZIP，解压至新目录后运行 Optimizer.exe。保留原版和还原记录。本次构建使用项目原自签证书。Windows 默认可能提示发行者不受信任。此版本不包含 Foxo 和 BAT 工具。
 
 **简体中文** · [English](RELEASE-NOTES.en.md)
 
@@ -22,3 +22,5 @@
 | --- | --- |
 | zh-CN | `AzurPromilia-CN-Optimizer-GUI-v2.3.0-zh-CN.zip` |
 | en | `AzurPromilia-CN-Optimizer-GUI-v2.3.0-en.zip` |
+
+如已安装同版本的未签名包，请将签名包完整解压到新目录。
