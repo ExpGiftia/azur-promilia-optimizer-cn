@@ -1,22 +1,24 @@
-## v2.2.7
+## v2.3.0 prerelease
 
-> Windows x64 GUI release. Verify the downloaded ZIP against SHA256SUMS.txt. Full in-game testing is pending. Extract to a new folder and keep your stable installation and its recovery files. Manual GitHub download only. BAT tools are not included.
+> Windows x64 GUI prerelease. Verify the ZIP against SHA256SUMS.txt. Extract into a new folder and run Optimizer.exe. Keep your previous installation and recovery files. This unsigned build excludes Foxo and BAT tools.
 
 [简体中文](RELEASE-NOTES.md) · **English**
 
-If optimization fails, choosing to launch anyway now rolls back changes made during this attempt. The optimizer waits for the game process or, in compatibility mode, the launcher before reporting success.
+Complete the in-window guide before using the dashboard. Closing it early brings it back on the next launch. Replay it from Settings.
 
-The GUI now remembers the previous Game DVR capture preference across sessions. Restoring performance settings restores the saved value or removes the value if it was originally absent. A later manual change to a nonzero value is preserved. Settings changed before this version cannot be reconstructed.
+Choose Quick start on the left. In the game, select Very High graphics and 120 FPS, turn off VSync and DLSS, and select FSR. The guide leaves your settings unchanged.
 
-For mainland China clients, launch the game manually and choose Optimize only.
+Advanced opens a confirmation with Go back selected. Choose Continue for graphics, cache migration, RAM disk, recording and recovery steps.
 
-### [Windows x64 v2.2.7](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.7) · [SHA-256](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.2.7/SHA256SUMS.txt)
+For mainland China, launch with the official launcher and select Optimize only after entering the game.
 
-| GUI language | Optimizer only | Full ZIP · Optimizer + Foxo v0.6.2 |
-| --- | --- | --- |
-| 简体中文 | [GUI · zh-CN](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.2.7/AzurPromilia-CN-Windows-x64-v2.2.7-zh-CN.zip) | [Full · zh-CN](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.2.7/AzurPromilia-CN-Optimizer-Foxo-Full-v2.2.7-zh-CN.zip) |
-| English | [GUI · en](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.2.7/AzurPromilia-CN-Windows-x64-v2.2.7-en.zip) | [Full · en](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.2.7/AzurPromilia-CN-Optimizer-Foxo-Full-v2.2.7-en.zip) |
+Close the game and launcher first. Setup, manual start and logon rebuild check for migrated cache links before mounting the RAM disk. Recognized paths return to normal directories under the current user’s %TEMP%. The old migration repair task is disabled and files on the original drive stay intact. Conflicting backups or unknown links stop the operation.
 
-Extract one ZIP to a new folder and run `Optimizer.exe`. The full ZIP includes Foxo v0.6.2 for Japanese to Simplified Chinese translation. Choose **Translate screen** or run `Foxo/Foxo.exe`. Neither ZIP includes BAT scripts.
+If you installed a RAM disk with an earlier version, restore it with that version and set it up again to update the logon worker.
 
-Foxo only v0.6.2 · [Portable ZIP](https://github.com/ExpGiftia/Foxo/releases/download/v0.6.2/Foxo-OCR-JP-win-x64-v0.6.2.zip) · [Update EXE](https://github.com/ExpGiftia/Foxo/releases/download/v0.6.2/Foxo.exe)
+Launch tests used simulated clients. Live game sessions and physical RAM disk mounts are pending. Update checks are manual in this build.
+
+| Packages | Windows x64 |
+| --- | --- |
+| zh-CN | `AzurPromilia-CN-Windows-x64-v2.3.0-zh-CN.zip` |
+| en | `AzurPromilia-CN-Windows-x64-v2.3.0-en.zip` |

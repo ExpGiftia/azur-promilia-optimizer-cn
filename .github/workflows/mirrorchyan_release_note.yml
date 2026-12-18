@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   mirrorchyan:
-    if: ${{ github.repository_owner == 'ExpGiftia' && !github.event.release.draft }}
+    if: ${{ github.repository_owner == 'ExpGiftia' && !github.event.release.draft && !github.event.release.prerelease }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

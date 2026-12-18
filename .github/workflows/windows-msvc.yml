@@ -68,10 +68,17 @@ jobs:
           $flags = '/nologo','/TC','/utf-8','/std:c17','/O2','/MT','/W3','/DUNICODE','/D_UNICODE',"/DMAINLAND=$cn",'/DDEFAULT_LANGUAGE=0','/I.'
           & cl.exe @flags "/Fe$root/fixture.exe" ../tests/fixture-client.c /link /SUBSYSTEM:WINDOWS user32.lib shlwapi.lib
           if ($LASTEXITCODE) {throw 'Fixture compilation failed'}
-          & cl.exe @flags "/Fe$root/Integration.exe" ../tests/win10.c cache.c clients.c common.c monitor.c ram.c /link /SUBSYSTEM:CONSOLE user32.lib gdi32.lib advapi32.lib shell32.lib shlwapi.lib ole32.lib oleaut32.lib uuid.lib dwmapi.lib powrprof.lib pdh.lib psapi.lib wbemuuid.lib taskschd.lib winhttp.lib
+          & cl.exe @flags "/Fe$root/Integration.exe" ../tests/win10.c ../tests/cache-integration.c clients.c common.c monitor.c ram.c /link /SUBSYSTEM:CONSOLE user32.lib gdi32.lib advapi32.lib shell32.lib shlwapi.lib ole32.lib oleaut32.lib uuid.lib dwmapi.lib powrprof.lib pdh.lib psapi.lib wbemuuid.lib taskschd.lib winhttp.lib
           if ($LASTEXITCODE) {throw 'Integration compilation failed'}
           & "$root/Integration.exe" $root
           if ($LASTEXITCODE) {throw "Integration exit $LASTEXITCODE"}
+          & rc.exe /nologo "/fo$root/guide.res" resources.rc
+          if ($LASTEXITCODE) {throw 'Guide resources failed'}
+          $units = @(Get-ChildItem *.c | Where-Object Name -ne 'window.c' | ForEach-Object FullName)
+          & cl.exe @flags "/Fe$root/GuideTest.exe" ../tests/guide.c @units /link "/MANIFEST:NO" "$root/guide.res" /SUBSYSTEM:CONSOLE user32.lib gdi32.lib advapi32.lib shell32.lib shlwapi.lib ole32.lib oleaut32.lib uuid.lib dwmapi.lib powrprof.lib pdh.lib psapi.lib wbemuuid.lib taskschd.lib winhttp.lib
+          if ($LASTEXITCODE) {throw 'Guide compilation failed'}
+          & "$root/GuideTest.exe"
+          if ($LASTEXITCODE) {throw "Guide exit $LASTEXITCODE"}
       - name: PowerShell regression tests
         if: always()
         run: |

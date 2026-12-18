@@ -281,10 +281,139 @@ function EnsureLinks($state) {
         New-Item -ItemType Junction -Path $entry.path -Target $entry.target | Out-Null
     }
 }
+# The normal optimizer redirects the game directory (older builds: publisher).
+# Check from the outside in. Never rename a child through an external junction.
+function Get-CacheNode([string]$path) {
+    try { return Get-Item -LiteralPath $path -Force -ErrorAction Stop }
+    catch [System.Management.Automation.ItemNotFoundException] { return $null }
+}
+function Assert-LocalCacheParent([string]$path) {
+    $parent = [IO.DirectoryInfo]::new((Split-Path -Parent $path))
+    while ($parent) {
+        $node = Get-CacheNode $parent.FullName
+        if (!$node -or !$node.PSIsContainer -or ($node.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw ('缓存父目录不是本地普通目录：' + $parent.FullName)
+        }
+        $parent = $parent.Parent
+    }
+}
+function Get-MigrationTasks {
+    $names = 'AzurPromilia-CacheJunctionHeal','AzurPromilia-CN-CacheJunctionHeal','AzurPromilia-EN-CacheJunctionHeal'
+    foreach ($task in @(Get-ScheduledTask -TaskPath '\' -ErrorAction Stop)) {
+        if ($task.TaskName -notin $names -or $task.State -eq 'Disabled') { continue }
+        $owner = $task.Principal.UserId
+        if ($owner -notmatch '^S-1-') {
+            $owner = [Security.Principal.NTAccount]::new($owner).Translate([Security.Principal.SecurityIdentifier]).Value
+        }
+        if ($owner -ne $sid) { continue }
+        if ($task.State -ne 'Ready') { throw ('缓存自愈任务忙，请稍后重试：' + $task.TaskName) }
+        $task
+    }
+}
+function Restore-TempBeforeMount($entries) {
+    if (RunningGame) { throw '请先退出游戏及启动器。' }
+    $temp = $env:TEMP.TrimEnd('\')
+    if ($temp -notmatch '^[A-Za-z]:\\' -or [IO.DriveInfo]::new($temp.Substring(0,1)).DriveType -ne 'Fixed') {
+        throw '当前用户 TEMP 不在本地固定磁盘，已停止。'
+    }
+    Assert-LocalCacheParent (Join-Path $temp 'cache')
+    $plan = @()
+    foreach ($entry in $entries) {
+        $path = $entry.path
+        if (!$path.StartsWith($temp+'\',[StringComparison]::OrdinalIgnoreCase) -or
+            $path.Substring($temp.Length) -notmatch '^\\(manjuu?\\AzurPromilia|YostarJP\\AzurPromiliaJP|nexon\\AzurPromilia[^\\/:]*)\\ShaderProgramCodeCache$') {
+            throw ('未知缓存目录：' + $path)
+        }
+        $game = Split-Path -Parent $path
+        $publisher = Split-Path -Parent $game
+        $link = $null
+        foreach ($part in $publisher,$game,$path) {
+            $item = Get-CacheNode $part
+            if (!$item) {
+                if ($part -ne $path) { throw ('缓存父目录不存在：' + $part) }
+                break
+            }
+            if (!$item.PSIsContainer) { throw ('缓存路径不是目录：' + $part) }
+            if (!($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
+            $target = @($item.Target)[0]
+            if ($item.LinkType -notin 'Junction','SymbolicLink' -or !$target) { throw ('无法识别的目录链接：' + $part) }
+            if ($part -eq $path -and $item.LinkType -eq 'Junction' -and $entry.target -and $target -ieq $entry.target) { break }
+            if ($target -match '(?:^|[\\/])AzurShader(?:[\\/]|$)') { throw ('其他内存盘正在使用缓存：' + $part) }
+            if ($part -eq $publisher) {
+                if ((Split-Path -Leaf $publisher) -eq 'nexon') { throw ('无法安全还原共享发行商目录：' + $publisher) }
+                $other = Get-ChildItem -LiteralPath $publisher -Force -ErrorAction Stop |
+                    Where-Object Name -ne (Split-Path -Leaf $game) | Select-Object -First 1
+                if ($other) { throw ('发行商目录还包含其他文件，已停止：' + $publisher) }
+            }
+            $link = $item
+            break
+        }
+        $backup = Get-CacheNode ($path + '.azur-ram-backup')
+        if ($backup -and ($link -or !$entry.hadOriginal -or !$backup.PSIsContainer -or
+            ($backup.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+            ($item -and !($item.Attributes -band [IO.FileAttributes]::ReparsePoint)))) {
+            throw ('存在冲突的缓存备份：' + $path)
+        }
+        if (!$link) {
+            if ($entry.hadOriginal -and !$backup -and (!$item -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint))) {
+                throw ('找不到原缓存备份：' + $path)
+            }
+            continue
+        }
+        $plan += [pscustomobject]@{link=$link.FullName;target=$target;path=$path;kind=$link.LinkType}
+    }
+    if (!$plan.Count) { return }
+    $tasks = @(Get-MigrationTasks)
+    $disabled = @()
+    $staged = @()
+    $created = [Collections.Generic.Stack[string]]::new()
+    try {
+        foreach ($task in $tasks) {
+            Disable-ScheduledTask -InputObject $task -ErrorAction Stop | Out-Null
+            $disabled += $task
+        }
+        foreach ($op in $plan) {
+            if (RunningGame) { throw '游戏已启动，已停止还原。' }
+            Assert-LocalCacheParent $op.link
+            $current = Get-CacheNode $op.link
+            if ($current.LinkType -ne $op.kind -or @($current.Target)[0] -ine $op.target) { throw '缓存链接已改变，请重试。' }
+            # Stage only the link itself. No recursive deletes and no writes on the old drive.
+            $pending = $op.link + '.azur-' + [guid]::NewGuid().ToString('N')
+            [IO.Directory]::Move($op.link, $pending)
+            $staged += [pscustomobject]@{path=$op.link;pending=$pending}
+            $part = $op.link
+            foreach ($name in @('') + $op.path.Substring($op.link.Length).Split('\',[StringSplitOptions]::RemoveEmptyEntries)) {
+                if ($name) { $part = Join-Path $part $name }
+                if (Get-CacheNode $part) { throw ('缓存路径已被占用：' + $part) }
+                [void][IO.Directory]::CreateDirectory($part)
+                $created.Push($part)
+                Assert-CacheDirectory $part
+            }
+        }
+        if (RunningGame) { throw '游戏已启动，已停止还原。' }
+    } catch {
+        $problem = $_
+        while ($created.Count) {
+            try { [IO.Directory]::Delete($created.Pop(),$false) } catch { Log $_.Exception.Message }
+        }
+        foreach ($op in $staged) {
+            try { [IO.Directory]::Move($op.pending,$op.path) } catch { Log ('保留原联接：' + $op.pending) }
+        }
+        foreach ($task in $disabled) { Enable-ScheduledTask -InputObject $task -ErrorAction Continue | Out-Null }
+        throw $problem
+    }
+    foreach ($op in $staged) {
+        [IO.Directory]::Delete($op.pending,$false)
+        Report ('已恢复本机 TEMP，原迁移盘文件保留：' + $op.path)
+    }
+    foreach ($task in $disabled) { Report ('已停用旧缓存迁移自愈：' + $task.TaskName) }
+}
+
 function PrepareLinks($state) {
     if (RunningGame) { throw '游戏已启动，已停止迁移。' }
     foreach ($entry in $state.entries) {
         $item = Get-Item -LiteralPath $entry.path -Force -ErrorAction SilentlyContinue
+        Assert-LocalCacheParent $entry.path
         Assert-CacheDirectory $entry.backup
         if ($item -and $item.LinkType -eq 'Junction' -and $item.Target -ieq $entry.target) {
             if ($entry.hadOriginal -and !(Test-Path -LiteralPath $entry.backup -PathType Container)) { throw '找不到原缓存备份。' }
@@ -306,6 +435,7 @@ function PrepareLinks($state) {
 function RestoreLinks($state) {
     # Check every region before changing the first one.
     foreach ($entry in $state.entries) {
+        Assert-LocalCacheParent $entry.path
         Assert-CacheDirectory $entry.backup
         $item = Get-Item -LiteralPath $entry.path -Force -ErrorAction SilentlyContinue
         $backup = Test-Path -LiteralPath $entry.backup -PathType Container
@@ -319,6 +449,7 @@ function RestoreLinks($state) {
     }
     foreach ($entry in $state.entries) {
         $item = Get-Item -LiteralPath $entry.path -Force -ErrorAction SilentlyContinue
+        Assert-LocalCacheParent $entry.path
         Assert-CacheDirectory $entry.backup
         $backupExists = Test-Path -LiteralPath $entry.backup -PathType Container
         if ($item) {
@@ -347,10 +478,11 @@ function GetCandidates {
     $relative = @('manjuu\AzurPromilia\ShaderProgramCodeCache','manju\AzurPromilia\ShaderProgramCodeCache','YostarJP\AzurPromiliaJP\ShaderProgramCodeCache')
     foreach ($r in $relative) {
         $path = Join-Path $env:TEMP $r
-        if (Test-Path -LiteralPath (Split-Path -Parent $path) -PathType Container) { $path }
+        if (Get-CacheNode (Split-Path -Parent $path)) { $path }
     }
     $nexon = Join-Path $env:TEMP 'nexon'
-    if (Test-Path -LiteralPath $nexon) {
+    if (Get-CacheNode $nexon) {
+        Assert-CacheDirectory $nexon
         Get-ChildItem -LiteralPath $nexon -Directory -Filter 'AzurPromilia*' -ErrorAction Stop | ForEach-Object { Join-Path $_.FullName 'ShaderProgramCodeCache' }
     }
 }
@@ -405,10 +537,8 @@ try {
         if (Get-ScheduledTask -TaskName $mountTask,$cleanTask -ErrorAction SilentlyContinue) { throw '计划任务名称已被占用，请检查已有安装。' }
         $paths = @(GetCandidates | Select-Object -Unique)
         if (!$paths.Count) { throw '未检测到游戏缓存父目录，请至少启动游戏一次。' }
-        foreach ($path in $paths) {
-            Assert-CacheDirectory $path
-            if (Test-Path -LiteralPath ($path + '.azur-ram-backup')) { throw ('备份已存在：' + $path) }
-        }
+        $initial = @($paths | ForEach-Object { [pscustomobject]@{path=$_} })
+        Restore-TempBeforeMount $initial
         $letter = Select-FreeLetter @(Get-OccupiedLetters)
         ProtectAppDir
         if (-not (Test-Path -LiteralPath $imdisk)) {
@@ -432,11 +562,10 @@ try {
         }
         $state = [pscustomobject]@{sid=$sid;letter=$letter;sizeMB=$SizeMB;diskType='dynamic';manual=[bool]$Manual;entries=$entries}
         SaveState $state
+        Restore-TempBeforeMount $state.entries
         EnsureDisk $state -NewInstallation
         $setupDiskReady = $true
-        if (RunningGame) { throw '游戏已启动，已停止迁移。' }
-        foreach ($entry in $state.entries) { if ($entry.hadOriginal) { [IO.Directory]::Move($entry.path, $entry.backup) } }
-        EnsureLinks $state
+        PrepareLinks $state
         $principal = New-ScheduledTaskPrincipal -UserId $sid -LogonType Interactive -RunLevel Highest
         $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew
         $exe = Join-Path $PSHOME 'powershell.exe'
@@ -454,6 +583,9 @@ try {
         return
     }
     $state = GetState
+    if ($Action -in 'StartDisk','Rebuild') {
+        Restore-TempBeforeMount $state.entries
+    }
     if ($Action -eq 'StartDisk') {
         try { EnsureDisk $state; PrepareLinks $state }
         catch {
@@ -620,46 +752,3 @@ try {
     if ($ownsGate) { $gate.ReleaseMutex() }
     if ($gate) { $gate.Dispose() }
 }
-
-# SIG # Begin signature block
-# MIIHbwYJKoZIhvcNAQcCoIIHYDCCB1wCAQExDzANBglghkgBZQMEAgEFADB5Bgor
-# BgEEAYI3AgEEoGswaTA0BgorBgEEAYI3AgEeMCYCAwEAAAQQH8w7YFlLCE63JNLG
-# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCA+q8yIC1Q9trIA
-# rSpZ623BiOkdMrw0nbd0TjY9N1pMXaCCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
-# uEf6P6t3S1+IMA0GCSqGSIb3DQEBCwUAMDkxNzA1BgNVBAMMLkV4cEdpZnRpYSBB
-# enVyIFByb21pbGlhIE9wdGltaXplciBDb2RlIFNpZ25pbmcwHhcNMjYxMTMwMjMz
-# ODEzWhcNMjkxMTMwMjM0ODEzWjA5MTcwNQYDVQQDDC5FeHBHaWZ0aWEgQXp1ciBQ
-# cm9taWxpYSBPcHRpbWl6ZXIgQ29kZSBTaWduaW5nMIIBojANBgkqhkiG9w0BAQEF
-# AAOCAY8AMIIBigKCAYEA8KT4NVMMBUB4gkhxtI8ANkk+rB+Mqce56xdTORHpXMp8
-# W5rybaCwA3BFHfd1WIDEQ46jEO8bcMM2hgF8uZEl0+VZ7+VN0SqVHstR7aXvv6s5
-# EfUO8yWiQloyCHKHhJtimB2liB+3IysWu16K8pF+Ohz8kN3ZuiVNjQkX2myeTHgN
-# ZmuMNNV+68B5hojJsoHNP9bVBq1u4+QPzjFAwLySgPMXPJwmntRCnwrmts48/rJA
-# vSKbrtHeASYCGlyUv9WyoJRHH66LDOelkTmIZaMDaKKbCyaEMIQd/y4C5GlDMTbW
-# QqRhtTrNLYmeW2iIh1/LZWsOLW45XOsiFVtUet7jdhXXdXP6wYu2FxAsgPZW7xqi
-# tLz2kRgDnv+PE+xxAwVl4IUWr3NBZ04Xg3PQFSud9V3dpz50poDgePi900gqw7XV
-# W290/5MU2QVoOdFPHrdtL2fIHYOzDb3KvaJOWvyNiXRCqKG2jbVAbu/n+pbHRJYk
-# b6xj6msie+4fFfOFsaOdAgMBAAGjRjBEMA4GA1UdDwEB/wQEAwIHgDATBgNVHSUE
-# DDAKBggrBgEFBQcDAzAdBgNVHQ4EFgQUJoTZ/dN4TbIHYBhPpxJNQPWFEi0wDQYJ
-# KoZIhvcNAQELBQADggGBAHm8UJcyZYj0+El8ZYFsgXQAAMJa/UBXPmoV54AzYZ49
-# i6KqfzcJ7lv/VnLgBK2QI1V+6d1MG/dF/Aopx3m4VSl7HObPToko9GXstu/4vTe7
-# v2NB+LoteijYUqZ4QpnZaFwt7XOsCTHacXkv1VV2mjhO1IIbMq4W5i2gO3I4PRDb
-# aSj04B4dgbVtwoQ/XCU4KEO+L9L/wbzReg5I3XhBU10ZKt+/zStQK78Fb+7nkQxk
-# Cp1Zpmr+g19qAeEX3kuHwdRib0MJ7cgfzTMn3WV+ebW0tV4sVJCljA5uy674rVUj
-# SkGJDrwSl/rmiGjRzhmABkL4L6xDIJAgixMk0+t/tb8EddjmN3xBCy2LV7XdugDm
-# OIL+Yzmq+KaWIxq2gxgjBhkhMHe0j0KMTKOOywtcXPZ0y4XYNicKbqoxouLFuiX0
-# 7qsJ30BmyfidG2uhhFb7Chn7mMWkq7Iel96b1fo2PTO7Asei9sqqb787QJzqkL7l
-# MwhWJMCeOup41EXo1TV7eDGCAn8wggJ7AgEBME0wOTE3MDUGA1UEAwwuRXhwR2lm
-# dGlhIEF6dXIgUHJvbWlsaWEgT3B0aW1pemVyIENvZGUgU2lnbmluZwIQJK6WGtDK
-# x7hH+j+rd0tfiDANBglghkgBZQMEAgEFAKCBhDAYBgorBgEEAYI3AgEMMQowCKAC
-# gAChAoAAMBkGCSqGSIb3DQEJAzEMBgorBgEEAYI3AgEEMBwGCisGAQQBgjcCAQsx
-# DjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEiBCBmDTB4Am1RceNMbvYntZxv
-# pVPtQZXZYKQL80m4w+qW2zANBgkqhkiG9w0BAQEFAASCAYB28UGiCpW0OM8zdU47
-# TwXbeHSsE8Q85+p13zd+q5F58AoYTX6bFAaMtMb29DC1aL+2En76AN9BuVuDpRCN
-# Gza0nyxLLuYThi6JE8g7dA+sBovFy0fdwF8scfXPbYQ3Grg05HDtQnSzGaTrWbDc
-# W9qQcOlu0Oz8gEu7pCOGRRyHl4HBq+A5ZM8MXkAJnsb68f5ChNkJYKinsb+2RsUa
-# R1YWrh8V9AWwsOEdy3j+8ImII7wB9CCIXC1E0yMvMQsZ6vhb7sjzqtN4zX0Zaa3i
-# S8QxLG2Z/oj0PI357PEglDcuqwG28rTw7APsjMPtzkrZG/0aGM1Q5ogInZdEAJ7z
-# X9VkCf6HBSZI0AoqRbJxx6TLsaT59DS9s4Y8IW2ZWhonqdVnv/QtIuGWQWbJbCoQ
-# 8TV6603sZne+FgMlystKiF6BC8hFeRmU1wWHg4StgbcvlMu/XfC8E3tuWYdu3iBn
-# tnKXzRf0ixFguYrm3pkg+Z5Ls9hi66LXEP+nNmUULWcZGuU=
-# SIG # End signature block

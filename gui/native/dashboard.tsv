@@ -130,9 +130,45 @@ ramRestore	Restore and uninstall	元の保存先に戻して設定を削除	還�
 ramSize	Install size	作成するディスクの容量	安裝容量	安装容量
 ramAuto	Rebuild at sign-in (install)	ログオン時に自動作成（新規設定）	安裝時啟用登入重建	安装时启用登录重建
 ramManual	Manual start	手動起動	手動啟動	手动启动
-ramSetupHint	Exit the game and launcher. Back up shader caches for all detected regions and redirect new writes to a dynamic RAM disk?	ゲームとランチャーを終了してください。検出されたすべてのサーバーのキャッシュをバックアップし、保存先を RAM ディスクに変更しますか？	請先退出遊戲與啟動器。備份偵測到的所有區服快取，並將新快取寫入動態記憶體磁碟？	请先退出游戏和启动器。是否备份所有已检测区服的着色器缓存，并将新缓存写入动态内存盘？
+ramSetupHint	Close the game and launcher. Restore migrated paths to Temp, disable old migration repair and back up local caches before mounting? Files on the old drive are kept.	ゲームとランチャーを終了し、移動済みパスを Temp に戻して旧修復を無効にし、キャッシュをバックアップして RAM ディスクを作成しますか？ 移動先のファイルは残ります。	請退出遊戲和啟動器。要先還原遷移路徑至 Temp、停用舊自癒並備份本機快取，再建立記憶體磁碟嗎？原磁碟檔案保留。	请退出游戏和启动器。是否先还原迁移路径至 Temp、停用旧迁移自愈并备份本机缓存，再创建内存盘？原盘文件保留。
 ramIdle	Exit the game and launcher first. Releasing the disk discards its temporary cache.	ゲームとランチャーを終了してください。解放時に一時キャッシュは消去されます。	請先退出遊戲與啟動器。釋放時會清除暫存快取。	请先退出游戏和启动器。释放时会清空盘内临时缓存。
 ramReleaseHint	Toggle automatic removal of the disk and settings after the game and launcher exit?	ゲームとランチャー終了後のディスクと設定の自動削除を切り替えますか？	切換遊戲與啟動器退出後自動移除磁碟與設定？	是否切换游戏和启动器退出后自动移除内存盘与配置？
 ramCleanHint	Clear idle caches? Pending automatic release will also uninstall the disk.	キャッシュを消去しますか？解放予約中は設定も削除されます。	清理快取？若已預約釋放，也會移除設定。	是否清理空闲缓存？已预约退出后释放时也会移除配置。
 ramRestoreHint	Restore original folders and remove the RAM disk, tasks and settings?	元のフォルダーを復元し、ディスク、タスク、設定を削除しますか？	還原原始目錄並移除磁碟、排程及設定？	是否恢复原目录并移除内存盘、计划任务和配置？
 ramTimeout	Timed out. Check status before retrying. The background operation may still be running.	待機時間を超えました。再試行前に状態を確認してください。	等待逾時。背景操作可能仍在進行，請先檢查狀態。	等待超时。后台操作可能仍在运行，请先检查状态再重试。
+guideTitle	Getting started	初回ガイド	新手教學	新手教程
+guideBack	Back	戻る	上一步	上一步
+guideNext	Next	次へ	下一步	下一步
+guideFinish	Finish	完了	完成教學	完成教程
+guideGame	In-game graphics	ゲーム内の画質設定	遊戲內畫面設定	游戏内画面设置
+guideClientText	Check the region and installation folder. If no client appears, select its folder here. Run it once through the official launcher to create the cache, then exit both programs.	地域とインストール先を確認します。未検出ならここでフォルダーを指定します。公式ランチャーから一度起動してキャッシュを作成し、ゲームとランチャーを終了します。	確認伺服器與安裝位置。若未偵測到，請在此選擇安裝目錄。先用官方啟動器執行一次遊戲以建立快取，再退出遊戲和啟動器。	核对区服和安装路径。没有识别到客户端时，在这里选择安装目录。先用官方启动器运行一次游戏生成缓存，再退出游戏和启动器。
+guidePreviewText	Preview the files before cleaning. Rebuilding shaders can slow down the next launch. Never force cleanup while the game or launcher is open.	削除対象を先に確認します。シェーダーの再作成で次回の起動が遅くなる場合があります。ゲームやランチャーの実行中は強制削除しないでください。	先預覽清理範圍。重建著色器可能讓下次啟動變慢。遊戲或啟動器仍在執行時，請勿強制清理。	先预览清理范围。重建着色器可能让下次启动变慢。游戏或启动器仍在运行时，不要强制清理。
+guideCacheText	Moving the cache is optional. Choose a local NTFS drive with free space. Logon repair restores a missing link. Restore the location in this app before removing the drive.	移動は任意です。空きのあるローカル NTFS ドライブを選びます。ログオン修復は消えたリンクを復元します。ドライブを外す前に保存先を元に戻します。	可將快取移至空間充足的本機 NTFS 磁碟。登入修復會重建遺失的連結。移除磁碟前請先在工具內還原路徑。	迁移是可选操作。请选择空间充足的本地 NTFS 盘。登录自愈会重建丢失的链接。拔盘前先在工具里还原路径。
+guideRamText	Use only with spare memory. Starting the RAM disk restores migrated paths to local Temp and disables old migration repair. Files on the old drive stay there. Releasing the disk discards its temporary data.	メモリに余裕がある場合のみ使用します。起動前に移動済みのパスを Temp に戻し、旧修復タスクを無効化します。移動先のファイルは残ります。解放時に RAM 上のデータは消えます。	記憶體充足時才使用。啟動前會還原遷移路徑至本機 Temp 並停用舊遷移修復，原磁碟檔案保留。釋放時會清除記憶體磁碟內的暫存資料。	仅在内存充足时使用。启动前会将迁移路径还原到本机 Temp，并停用旧迁移自愈，原盘文件保留。释放时会清空内存盘中的临时数据。
+guideSystemText	Windows changes are optional. Review the UAC prompt. Defender exclusions reduce protection for the listed folders. Keep the defaults if you are unsure.	システム設定は任意です。管理者権限の確認画面を読みます。Defender の除外は対象フォルダーの保護を弱めます。不明な場合は変更しないでください。	系統設定為選用。請查看管理員授權提示。Defender 排除項目會降低指定目錄的防護，不確定時請保留預設值。	系统设置是可选项。请核对管理员权限提示。Defender 排除项会降低对应目录的防护，不确定时保留默认设置。
+guideLaunch	Launch and optimize	起動と最適化	啟動與最佳化	启动与优化
+guideCNText	For mainland clients, start the game from its official launcher, then select Optimize only. Avoid injection tools. If anti-cheat reports an error, stop and save the error code.	中国本土版は公式ランチャーで起動してから最適化のみを選びます。注入型ツールは避けてください。不正対策のエラーが出たら中止してコードを記録します。	中國大陸版請先從官方啟動器進入遊戲，再選擇僅最佳化。勿使用注入類工具。遇到反作弊錯誤時請停止並記錄錯誤碼。	国服请先用对应渠道的官方启动器进入游戏，再点「仅优化」。避免使用注入类工具。遇到反作弊报错时停止操作并记下错误码。
+guidePlayText	Use the official launcher in compatibility mode. Keep the JP launcher open. Avoid injection tools. Stop if anti-cheat reports an error and note its code.	互換モードで公式ランチャーを使います。日本版のランチャーは開いたままにします。注入型ツールは避け、不正対策のエラーが出たら中止してコードを控えます。	使用相容模式與官方啟動器。日服須保留啟動器。避免注入類工具。遇到反作弊錯誤時停止操作並記下錯誤碼。	建议使用兼容模式和官方启动器。日服需保留启动器。避免注入类工具。遇到反作弊报错时停止操作并记下错误码。
+guideFoxoText	Screen translation uses Foxo, a separate app. Select Foxo.exe from its extracted folder. Check which screen area is captured before translating.	画面翻訳には別アプリ Foxo を使います。展開したフォルダーから Foxo.exe を選択し、翻訳前に画面の取得範囲を確認します。	螢幕翻譯使用獨立程式 Foxo。請選擇解壓縮後的 Foxo.exe，翻譯前先檢查擷取範圍。	屏幕翻译使用独立程序 Foxo。请选择解压后的 Foxo.exe，翻译前先检查捕获范围。
+guideRecordText	Record the same route before and after one change. Check the CSV folder in Options. Remove account names and private paths before sharing logs.	同じルートで設定を一つだけ変えて比較します。設定で CSV の保存先を確認します。ログを共有する前にアカウント名や個人のパスを削除します。	每次只改一項設定，在相同路線記錄前後差異。可在設定查看 CSV 目錄。分享記錄前請隱去帳號及私人路徑。	每次只改一项设置，在同一路线记录前后差异。可在设置查看 CSV 目录。分享日志前请隐去账号和私人路径。
+guideRestoreText	Close the game and launcher. Release the RAM disk before restoring cache paths. Review the restore preview before applying changes. Reopen this guide from Options.	ゲームとランチャーを終了し、RAM ディスクを解放してから保存先を戻します。復元対象を確認して実行します。このガイドは設定から再表示できます。	退出遊戲與啟動器。先釋放記憶體磁碟，再還原快取位置。確認預覽範圍後再執行。可從設定重看教學。	退出游戏和启动器。先释放内存盘，再还原缓存位置。核对还原预览后再执行。可从设置重新查看教程。
+ramStartHint	Close the game and launcher. Restore migrated paths to Temp and disable their logon repair? Files on the old drive stay in place.	ゲームとランチャーを終了し、パスを Temp に戻して旧修復を無効にしますか？ 移動先のファイルは残ります。	請退出遊戲和啟動器。要還原遷移路徑至 Temp 並停用舊自癒嗎？原磁碟檔案會保留。	请退出游戏及启动器。是否将迁移路径恢复至 Temp 并停用旧迁移自愈？原盘文件保留。
+guideGameText	Open Graphics in the game. Set textures to Very High and models to High or higher. Turn off VSync, volumetric fog and DLSS. Customize other effects. This guide only explains the settings.	ゲーム内でテクスチャを最高、モデルを高以上に設定。垂直同期、ボリュームフォグ、DLSSはオフ。ほかの効果は好みで調整します。このガイドでは設定を変更しません。	在遊戲畫面設定中，材質選「極高」，模型至少選「高」。關閉垂直同步、體積霧與 DLSS。其他特效可自訂。教學不會替你改設定。	在游戏画面设置中，将材质设为「极高」，模型设为「高」或以上。关闭垂直同步、体积雾和 DLSS。其他特效可自定义。教程不会替你改设置。
+guideFPS	Frame rate	フレームレート	幀率上限	帧率上限
+guideFPSText	Choose 60 FPS for stability on slower PCs or 120 FPS for the recommended setting. If you select Unlimited, use your GPU control panel to cap FPS at your display refresh rate, e.g. 144 FPS at 144 Hz.	低スペックでは安定重視の 60 FPS、推奨は 120 FPS です。無制限にする場合は GPU 設定で画面の更新頻度に合わせて制限します。例は 144 Hz なら 144 FPS です。	低階電腦求穩選 60 FPS，推薦 120 FPS。若遊戲內選「不限制」，建議用顯示卡控制面板限制至螢幕更新率。例如 144 Hz 螢幕設為 144 FPS。	低配电脑求稳选 60 FPS，推荐 120 FPS。游戏内也可选「不限制」，建议在显卡控制面板把帧率限制为显示器刷新率。例如 144 Hz 显示器设为 144 FPS。
+guideFSR	FSR upscaling	FSR による高解像度化	FSR 超解析度	FSR 超分辨率
+guideFSRText	Try FSR to reduce GPU work. At 1080p, a game can render at 1280 × 720, then upscale to 1920 × 1080. The internal resolution depends on the preset. Check sharpness and frame stability on your PC.	GPU 負荷を抑えるには FSR がおすすめです。例として 1280 × 720 で描画し、1920 × 1080 に拡大します。内部解像度は設定で変わるため、鮮明さと滑らかさを確認します。	優先推薦 FSR。以 1080p 為例，先以 1280 × 720 算繪，再放大至 1920 × 1080，減少 GPU 負擔。實際算繪解析度會隨檔位變化，請比較清晰度與流暢度。	优先推荐 FSR。以 1080p 为例，先用 1280 × 720（720p）渲染，再放大重建到 1920 × 1080，降低显卡负担。实际渲染尺寸随档位变化，请对比清晰度和流畅度。
+guideChoose	Choose your guide	ガイドを選択	選擇教學方式	选择教程方式
+guideChoiceText	Quick start takes three steps. Choose Advanced for detailed graphics settings, performance tuning and cache options. Neither guide changes your PC.	クイック開始は 3 ステップです。画質や性能、キャッシュを詳しく調整するには詳細設定を選びます。ガイドは設定を変更しません。	快速開始只需三步。想深入調校畫面、效能與快取，請選進階設定。教學不會修改設定。	第一次用？选「快速开始」，三步就能上手。想逐项调校画面、缓存和性能，选「高级设置」。教程只做演示，不改设置。
+guideQuick	Quick start	クイック開始	快速開始	快速开始
+guideExpert	Advanced	詳細設定	進階設定	高级设置
+guideQuickText	In the game, set graphics to Very High and the frame cap to 120 FPS. Turn off VSync and DLSS. Select FSR.	ゲーム内の画質を最高、上限を 120 FPS に設定。垂直同期と DLSS をオフにし、FSR を選びます。	遊戲內選極高畫質、120 FPS。關閉垂直同步和 DLSS，選擇 FSR。	打开游戏的画面设置，画质选「极高」，帧率选 120 FPS。关闭垂直同步和 DLSS，选择 FSR。
+guideQuickCN	Select your client. Start the game with the official launcher, then click Optimize only.	クライアントを選び、公式ランチャーでゲームを起動し、最適化のみを押します。	選擇用戶端，先用官方啟動器進入遊戲，再按「僅最佳化」。	选好客户端。先用官方启动器进入国服，再回来点「仅优化」。
+guideQuickINT	Select your client, then click Optimize & launch game. Keep the JP launcher open.	クライアントを選んで「最適化してゲームを起動」を押します。日本版のランチャーは閉じないでください。	選擇用戶端，再按「最佳化並啟動遊戲」。日服請保留啟動器。	选好客户端，点「优化并启动游戏」。日服请保留启动器。
+guideSafety	Before you start	開始前の注意	開始前請留意	开始前请注意
+guideSafeText	Leave cache and Windows settings at their defaults. If anti-cheat shows an error, stop and note its code. You can replay this guide in Options.	キャッシュとシステム設定は初期値のままで構いません。不正対策のエラーが出たら中止し、コードを控えます。設定から再表示できます。	快取和系統設定保持預設即可。若反作弊報錯，先停止並記下錯誤碼。可在設定重看教學。	缓存和系统设置保持默认即可。反作弊报错时，先停下并记下错误码。想再看教程，打开「设置」。
+guideRecommended	Recommended	おすすめ	推薦	推荐
+guideConfirm	Before you continue	続行する前に	繼續前請確認	继续前请确认
+guideWarning	Continue only if you understand what these settings do. Otherwise, go back and choose Quick start on the left.	設定の内容を理解している場合のみ続行してください。迷ったら戻って左側の「クイック開始」を選んでください。	請確認你了解這些設定的作用。若不確定，請返回並選擇左側的「快速開始」。	请确认你知道自己在做什么。如果不确定，请返回并选择左侧的「快速开始」。
+guideProceed	Continue	続行	繼續	继续
+guideReturn	Go back	戻る	返回	返回

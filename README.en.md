@@ -14,6 +14,18 @@ Apply performance settings to the Chinese PC client on Windows. Manage the shade
 
 </div>
 
+### [Windows x64 v2.3.0 · Prerelease](./RELEASE-NOTES.en.md)
+
+> Complete the in-window guide before using the dashboard. Closing it early brings it back on the next launch. Replay it from Settings.
+
+1. Choose Quick start on the left. In the game, select Very High graphics and 120 FPS, turn off VSync and DLSS, and select FSR. The guide leaves your settings unchanged.
+2. For mainland China, launch with the official launcher and select Optimize only after entering the game.
+3. Advanced opens a confirmation with Go back selected. Choose Continue for graphics, cache migration, RAM disk, recording and recovery steps.
+
+Set textures to Very High and models to High or higher. Turn off volumetric fog. Try 60 FPS for stability on slower PCs. If you uncap the game, consider matching the driver frame cap to your refresh rate. FSR can reconstruct 1920 × 1080 from 1280 × 720. The internal resolution varies by preset. Adjust other effects to taste.
+
+Close the game and launcher first. Setup, manual start and logon rebuild check for migrated cache links before mounting the RAM disk. Recognized paths return to normal directories under the current user’s %TEMP%. The old migration repair task is disabled and files on the original drive stay intact. Conflicting backups or unknown links stop the operation. If you installed a RAM disk with an earlier version, restore it with that version and set it up again to update the logon worker.
+
 > [!CAUTION]
 > **All game launch options are temporarily disabled for mainland China.**
 >

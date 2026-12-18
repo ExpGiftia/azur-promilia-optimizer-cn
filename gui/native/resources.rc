@@ -26,7 +26,7 @@ FILETYPE VFT_APP
 BEGIN
     BLOCK "StringFileInfo" BEGIN
         BLOCK "040904B0" BEGIN
-            VALUE "FileDescription", "Azur Promilia Optimizer\0"
+            VALUE "FileDescription", "Azur Promilia Optimizer LTSC\0"
             VALUE "FileVersion", OPT_VER
             VALUE "ProductVersion", OPT_VER
         END

@@ -74,7 +74,8 @@ static BOOL fixture_discover(Clients *clients, BOOL all) {
     clients->count = hideFixture ? 0 : 1;
     return TRUE;
 }
-static BOOL fixture_busy(void) { return FALSE; }
+// The cache test must not depend on launchers running in a different session.
+BOOL fixture_busy(void) { return process_id(fixture.exe) || process_id(fixture.launcher); }
 #define discover fixture_discover
 #define PowerGetActiveScheme get_plan
 #define PowerSetActiveScheme set_plan
@@ -83,7 +84,16 @@ static BOOL fixture_busy(void) { return FALSE; }
 #define ShellExecuteExW elevation
 #define CreateProcessW client_create
 #define MessageBoxW(...) IDYES
+// On a non-interactive SSH window station the desktop itself is hidden.
+// Check the fixture window's own WS_VISIBLE bit there. Interactive runs
+// and all production code continue to require IsWindowVisible.
+static BOOL fixture_visible(HWND window) {
+    if (IsWindowVisible(GetDesktopWindow())) return IsWindowVisible(window);
+    return !!(GetWindowLongPtrW(window, GWL_STYLE) & WS_VISIBLE);
+}
+#define IsWindowVisible fixture_visible
 #include "../native/performance.c"
+#undef IsWindowVisible
 #undef MessageBoxW
 #undef CreateProcessW
 #include "../native/maintenance.c"
@@ -554,6 +564,10 @@ static int exercise(const wchar_t *root) {
     TEST(execute_job(&j) && process_id(fixture.exe) && process_id(fixture.launcher));
     j.action = OPTIMIZE;
     TEST(execute_job(&j) && process_id(fixture.launcher));
+    Job blocked = j;
+    blocked.action = INSTALL;
+    TEST(!execute_job(&blocked) && GetLastError() == ERROR_BUSY);
+    wprintf(L"PASS cache install blocked while fixture game is running\n");
     hideFixture = TRUE;
     wchar_t pid[20], level[20];
     StringCchPrintfW(pid, COUNT(pid), L"%lu", process_id(fixture.exe));
@@ -652,6 +666,8 @@ int wmain(int argc, wchar_t **args) {
     if (RegOverridePredefKey(HKEY_CURRENT_USER, sandbox))
         return 4;
     CoInitializeEx(NULL, COINIT_MULTITHREADED);
+    if (!IsWindowVisible(GetDesktopWindow()))
+        wprintf(L"HEADLESS fixture window visibility uses WS_VISIBLE on a hidden desktop\n");
     int result = exercise(args[1]);
     stop_fixture(fixture.exe);
     stop_fixture(fixture.launcher);

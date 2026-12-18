@@ -412,10 +412,10 @@ static void captions(void) {
     SetWindowTextW(btn[B_WAIT - B_THEME], sec);
     SetWindowTextW(mainwin, tr(L"title"));
     if (MAINLAND)
-        StringCchPrintfW(versionLine, COUNT(versionLine), L"Azur Promilia   /   %s   /   %s   /   v" OPT_VER,
+        StringCchPrintfW(versionLine, COUNT(versionLine), L"Azur Promilia   /   %s   /   %s   /   v" OPT_VER L" LTSC",
                          tr(L"editionCN"), tr(all ? L"scopeAll" : L"scopeCN"));
     else
-        StringCchPrintfW(versionLine, COUNT(versionLine), L"Azur Promilia   /   %s   /   v" OPT_VER,
+        StringCchPrintfW(versionLine, COUNT(versionLine), L"Azur Promilia   /   %s   /   v" OPT_VER L" LTSC",
                          tr(L"editionINT"));
 }
 static void paint_card(HDC dc, int index, const wchar_t *name, const wchar_t *value, const wchar_t *sub) {
@@ -635,7 +635,9 @@ static int ramOp, ramMB = 1024;
 static BOOL ramAuto = TRUE;
 static const wchar_t *const ramKeys[] = {L"ramStatus", L"ramSetup", L"ramStart", L"ramStop",
                                          L"ramClean", L"ramRelease", L"ramRestore"};
+static BOOL guideLocked = TRUE;
 static void begin_action(Action a) {
+    if (guideLocked) return;
     if (updating && pendingUpdate && pendingUpdate->destination[0]) {
         say(L"%s", tr(L"updateBusy"));
         return;
@@ -654,7 +656,7 @@ static void begin_action(Action a) {
         next.ramAuto = ramAuto;
         if (ramOp) {
             wchar_t msg[900];
-            StringCchCopyW(msg, COUNT(msg), tr(ramOp == 1 ? L"ramSetupHint" : ramOp == 5 ? L"ramReleaseHint" :
+            StringCchCopyW(msg, COUNT(msg), tr(ramOp == 1 ? L"ramSetupHint" : ramOp == 2 ? L"ramStartHint" : ramOp == 5 ? L"ramReleaseHint" :
                 ramOp == 4 ? L"ramCleanHint" : ramOp == 6 ? L"ramRestoreHint" : L"ramIdle"));
             if (ramOp == 1)
                 StringCchPrintfW(next.dest, CAP, L"%d MB  ·  %s", ramMB, tr(ramAuto ? L"ramAuto" : L"ramManual"));
@@ -743,6 +745,7 @@ static void start_update(MirrorRequest *job) {
     }
 }
 static void update(BOOL manual) {
+    if (guideLocked) return;
     showCheckResult |= manual;
     if (updating)
         return;
@@ -1362,7 +1365,10 @@ static void choose_client(void) {
     if (cn_only()) PostMessageW(mainwin, WM_CN_NOTICE, 0, 0);
     InvalidateRect(btn[B_CLIENT - B_THEME], NULL, TRUE);
 }
+#include "walkthrough.h"
+
 static void command(int id) {
+    if (guideLocked) return;
     switch (id) {
     case THEME_SYSTEM:
     case THEME_DARK:
@@ -1387,6 +1393,7 @@ static void command(int id) {
         add_menu(releases, 83, L"MirrorChyan CDK…", FALSE);
         add_menu(releases, 80, L"GitHub Releases", FALSE);
         AppendMenuW(m, MF_POPUP, (UINT_PTR)releases, tr(L"softwareUpdates"));
+        add_menu(m, 90, tr(L"guideTitle"), FALSE);
         HMENU lang = CreatePopupMenu();
         const wchar_t *ls[] = {L"English", L"日本語", L"繁體中文", L"简体中文"};
         for (int i = 0; i < 4; i++)
@@ -1424,6 +1431,10 @@ static void command(int id) {
         if (!cn_only())
             add_menu(m, 76, tr(L"launcherCompatibility"), compatibilityMode);
         int k = popup(m, id);
+        if (k == 90) {
+            if (!guide_open(FALSE)) MessageBoxW(mainwin,tr(L"busy"),tr(L"guideTitle"),MB_OK);
+            break;
+        }
         if (k == 1)
             update(TRUE);
         else if (k == 83)
@@ -1640,6 +1651,9 @@ static void paint_page(HWND wnd, HDC dc) {
     if (mem) DeleteDC(mem);
 }
 static LRESULT CALLBACK proc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (guideLocked && (msg == WM_COMMAND || msg == WM_NOTIFY || msg == WM_HOTKEY ||
+                        msg == WM_CONTEXTMENU || (msg >= WM_APP && msg < WM_APP + 64))) return 0;
+    if (guideLocked && guide && msg == WM_SETFOCUS) { SetFocus(guide_default()); return 0; }
     switch (msg) {
     case WM_CREATE: {
         mainwin = wnd;
@@ -1662,12 +1676,12 @@ static LRESULT CALLBACK proc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         cancelMonitor = CreateEventW(NULL, TRUE, FALSE, NULL);
         for (int i = 0; i < COUNT(buttons); i++)
-            btn[i] = CreateWindowW(L"BUTTON", L"", WS_CHILD | WS_VISIBLE | BS_OWNERDRAW |
+            btn[i] = CreateWindowW(L"BUTTON", L"", WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | BS_OWNERDRAW |
                                        WS_TABSTOP, 0, 0, 0, 0, wnd, (HMENU)(INT_PTR)(B_THEME + i), NULL, NULL);
         SetWindowPos(btn[B_PLAY - B_THEME], btn[B_CLIENT - B_THEME], 0, 0, 0, 0,
                      SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         logview = CreateWindowExW(0, MSFTEDIT_CLASS, L"",
-                                  WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL | ES_MULTILINE | ES_READONLY |
+                                  WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_TABSTOP | WS_VSCROLL | ES_MULTILINE | ES_READONLY |
                                       ES_AUTOVSCROLL,
                                   0, 0, 0, 0, wnd, NULL, NULL, NULL);
         if (!logview)
@@ -1690,15 +1704,19 @@ static LRESULT CALLBACK proc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
         captions();
         colors();
         layout();
+        if (guide) guide_layout();
         refresh_buttons();
         StringCchCopyW(status, 190, tr(L"ready"));
         SetTimer(wnd, 1, 4000, NULL);
-        PostMessageW(wnd, WM_COMMAND, B_SCAN, 0);
-        update(FALSE);
+        guideLocked = !guide_complete();
+        if (guideLocked) {
+            if (!guide_open(TRUE)) return -1;
+        } else start_dashboard();
         return 0;
     }
     case WM_SIZE:
         layout();
+        if (guide) guide_layout();
         return 0;
     case WM_GETMINMAXINFO: {
         MINMAXINFO *p = (MINMAXINFO *)lp;
@@ -1712,6 +1730,7 @@ static LRESULT CALLBACK proc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
         RECT *r = (RECT *)lp;
         SetWindowPos(wnd, NULL, r->left, r->top, r->right - r->left, r->bottom - r->top, SWP_NOZORDER);
         layout();
+        if (guide) guide_layout();
         RedrawWindow(wnd, NULL, NULL, RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_FRAME);
         return 0;
     }
@@ -1722,6 +1741,7 @@ static LRESULT CALLBACK proc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
             wp == SPI_SETFONTSMOOTHINGCONTRAST || wp == SPI_SETFONTSMOOTHINGORIENTATION) {
             fonts();
             layout();
+            if (guide) guide_layout();
             RedrawWindow(wnd, NULL, NULL, RDW_INVALIDATE | RDW_ALLCHILDREN);
         }
         if (!theme)
@@ -1973,7 +1993,13 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE previous, PWSTR cmd, int show) {
     ShowWindow(win, show);
     MSG m;
     while (GetMessageW(&m, NULL, 0, 0) > 0)
-        if (!IsDialogMessageW(win, &m)) {
+        if (guideLocked && guide && m.message == WM_KEYDOWN &&
+            (m.wParam == VK_RETURN || m.wParam == VK_ESCAPE || m.wParam == VK_SPACE)) {
+            if (m.wParam == VK_ESCAPE && guideWarning) SendMessageW(guideNext,BM_CLICK,0,0);
+            else if (!(m.lParam & (1L << 30)) && m.wParam != VK_ESCAPE &&
+                (GetFocus() == guideNext || GetFocus() == guideBack))
+                SendMessageW(GetFocus(),BM_CLICK,0,0);
+        } else if (!IsDialogMessageW(guideLocked && guide ? guide : win, &m)) {
             TranslateMessage(&m);
             DispatchMessageW(&m);
         }

@@ -94,7 +94,63 @@ try {
     function RunningGame { return $true }
     Reject { PrepareLinks $s } 'game started'
     function RunningGame { return $false }
+    & {
+        function Get-MigrationTasks { }
+        function RunningGame { $false }
+        $p = $entries[0].path
+        $parent = Split-Path -Parent $p
+        $publisher = Split-Path -Parent $parent
+        $external = Join-Path $root 'original-migration'
+        $wrong = $entries[1].backup
+        $paths = @($entries | ForEach-Object { [pscustomobject]@{path=$_.path} })
+        foreach ($m in $publisher,$parent,$p) {
+            [IO.Directory]::Move($m,$external)
+            New-Item -ItemType Junction -Path $m -Target $external | Out-Null
+            try {
+                if ($m -eq $publisher) {
+                    [void][IO.Directory]::CreateDirectory("$external\OtherGame")
+                    Reject { Restore-TempBeforeMount $paths } 'shared publisher blocked' '发行商'
+                    [IO.Directory]::Delete("$external\OtherGame")
+                }
+                [void][IO.Directory]::CreateDirectory($wrong)
+                Reject { Restore-TempBeforeMount $paths } 'second backup blocks first migration' '备份'
+                [IO.Directory]::Delete($wrong)
+                Check ((Get-Item -LiteralPath $m).LinkType -eq 'Junction') 'no partial detachment'
+                & {
+                    function Get-MigrationTasks { [pscustomobject]@{TaskName='fixture'} }
+                    function Disable-ScheduledTask { throw 'fake task locked' }
+                    Reject { Restore-TempBeforeMount $paths } 'busy healer blocks migration' 'fake task locked'
+                }
+                Restore-TempBeforeMount $paths
+                Restore-TempBeforeMount $paths
+                Assert-LocalCacheParent $p
+                Check (([IO.Directory]::Exists($p)) -and !(Get-Item -LiteralPath $p).LinkType) 'restored physical Temp'
+                $kept = $external + $p.Substring($m.Length) + '\keep.spcb'
+                Check ([IO.File]::ReadAllText($kept) -eq 'original') 'external cache retained'
+                [IO.Directory]::Delete($m,$true)
+            } finally {
+                if ((Get-Item -LiteralPath $m -Force -ErrorAction SilentlyContinue).LinkType -eq 'Junction') { [IO.Directory]::Delete($m) }
+                if (![IO.Directory]::Exists($m)) { [IO.Directory]::Move($external,$m) }
+            }
+        }
+        [IO.Directory]::Move($p,$external)
+        New-Item -ItemType Junction -Path $p -Target $external | Out-Null
+        try {
+            & {
+                $script:checks = 0
+                function RunningGame { $script:checks++; return $script:checks -ge 3 }
+                Reject { Restore-TempBeforeMount $s.entries } 'late game rollback' '游戏'
+            }
+            Check ((Get-Item -LiteralPath $p).LinkType -eq 'Junction') 'staged link recovered'
+            Restore-TempBeforeMount $s.entries
+            Check (!(Get-Item -LiteralPath $p).LinkType) 'manual restart checks moved cache'
+        } finally {
+            [IO.Directory]::Delete($p)
+            [IO.Directory]::Move($external,$p)
+        }
+    }
     PrepareLinks $s
+    Restore-TempBeforeMount $s.entries
     PrepareLinks $s
     Check ((Get-Item $entries[0].path).LinkType -eq 'Junction') 'repeat migration'
     [IO.File]::WriteAllText(($entries[1].path+'\new.spcb'),'ram')
