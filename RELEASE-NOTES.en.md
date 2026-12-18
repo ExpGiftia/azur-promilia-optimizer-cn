@@ -1,6 +1,6 @@
-## v2.3.0 prerelease
+## v2.3.0 LTSC
 
-> Windows x64 GUI prerelease. Verify the ZIP against SHA256SUMS.txt. Extract into a new folder and run Optimizer.exe. Keep your previous installation and recovery files. This build uses the project’s original self-signed certificate. Windows may show an untrusted publisher by default. This package excludes Foxo and BAT tools.
+> Windows x64 GUI stable release. Verify the ZIP against SHA256SUMS.txt. Extract into a new folder and run Optimizer.exe. Keep your previous installation and recovery files. This build uses the project’s original self-signed certificate. Windows may show an untrusted publisher by default. This package excludes Foxo and BAT tools.
 
 [简体中文](RELEASE-NOTES.md) · **English**
 

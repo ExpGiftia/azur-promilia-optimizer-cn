@@ -1,6 +1,6 @@
-## v2.3.0 prerelease
+## v2.3.0 LTSC
 
-> Windows x64 图形界面预发布版。请用 SHA256SUMS.txt 核对 ZIP，解压至新目录后运行 Optimizer.exe。保留原版和还原记录。本次构建使用项目原自签证书。Windows 默认可能提示发行者不受信任。此版本不包含 Foxo 和 BAT 工具。
+> Windows x64 图形界面正式版。请用 SHA256SUMS.txt 核对 ZIP，解压至新目录后运行 Optimizer.exe。保留原版和还原记录。本次构建使用项目原自签证书。Windows 默认可能提示发行者不受信任。此版本不包含 Foxo 和 BAT 工具。
 
 **简体中文** · [English](RELEASE-NOTES.en.md)
 

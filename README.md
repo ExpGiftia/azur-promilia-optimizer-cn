@@ -14,7 +14,9 @@
 
 </div>
 
-### [Windows x64 v2.3.0 · 预发布版](./RELEASE-NOTES.md) · [GitHub](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.3.0) · [SHA-256](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.3.0/SHA256SUMS.txt)
+### [Windows x64 v2.3.0 LTSC · 正式版](./RELEASE-NOTES.md) · [GitHub](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.3.0) · [SHA-256](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.3.0/SHA256SUMS.txt)
+
+[en ZIP](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.3.0/AzurPromilia-CN-Optimizer-GUI-v2.3.0-en.zip) · [zh-CN ZIP](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.3.0/AzurPromilia-CN-Optimizer-GUI-v2.3.0-zh-CN.zip)
 
 > 首次打开时，请先完成主窗口内的新手教程。中途退出，下次仍会打开教程。完成后可在「设置 → 新手教程」重看。
 
