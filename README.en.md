@@ -21,17 +21,15 @@ Apply performance settings to the Chinese PC client on Windows. Manage the shade
 > Complete the in-window guide before using the dashboard. Closing it early brings it back on the next launch. Replay it from Settings.
 
 1. Choose Quick start on the left. In the game, select Very High graphics and 120 FPS, turn off VSync and DLSS, and select FSR. The guide leaves your settings unchanged.
-2. For mainland China, launch with the official launcher and select Optimize only after entering the game.
+2. Select your CN client and click **Optimize & launch game**. The default uses the official launcher. To start the game directly, disable **Compatibility mode (official launcher)** in Settings and confirm.
 3. Advanced opens a confirmation with Go back selected. Choose Continue, then confirm twice after two separate three-second waits. The guide covers graphics, cache migration, RAM disk, recording and recovery steps.
 
 Set textures to Very High and models to High or higher. Turn off volumetric fog. Try 60 FPS for stability on slower PCs. If you uncap the game, consider matching the driver frame cap to your refresh rate. FSR can reconstruct 1920 × 1080 from 1280 × 720. The internal resolution varies by preset. Adjust other effects to taste.
 
 Close the game and launcher first. Setup, manual start and logon rebuild check for migrated cache links before mounting the RAM disk. Recognized paths return to normal directories under the current user’s %TEMP%. The old migration repair task is disabled and files on the original drive stay intact. Conflicting backups or unknown links stop the operation. If you installed a RAM disk with an earlier version, restore it with that version and set it up again to update the logon worker.
 
-> [!CAUTION]
-> **All game launch options are temporarily disabled for mainland China.**
->
-> This applies to the official mainland China client and its channel distributions, including Bilibili. Launch options will return once enough reports have been collected and startup is verified for the affected distributions.
+> [!NOTE]
+> If a distribution requires its launcher for updates or sign-in, turn compatibility mode back on. You can also start the game manually and apply optimization from Performance. Direct launch has been tested with simulated clients only.
 
 ### [Windows x64 v2.2.7](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.7) · [SHA-256](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.2.7/SHA256SUMS.txt)
 
@@ -44,7 +42,7 @@ Extract one ZIP to a new folder and run `Optimizer.exe`. The full ZIP includes F
 
 Foxo only v0.6.2 · [Portable ZIP](https://github.com/ExpGiftia/Foxo/releases/download/v0.6.2/Foxo-OCR-JP-win-x64-v0.6.2.zip) · [Update EXE](https://github.com/ExpGiftia/Foxo/releases/download/v0.6.2/Foxo.exe)
 
-[v2.2.7](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.7) · Open the official launcher for your distribution and start the game manually. Set texture quality to High or higher, turn off DLSS and VSync, then return to the optimizer and select **Optimize only**. [What changed](RELEASE-NOTES.en.md)
+[v2.2.7](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.7) · Older release with manual CN startup.
 
 
 **Project overview videos (YouTube)** · [中文](https://youtube.com/watch?v=0kyk1XeCL9o&feature=youtu.be) · [English](https://www.youtube.com/watch?v=WTBhEeQLDuM) · [日本語](https://www.youtube.com/watch?v=DDmrg0ne4tQ)
@@ -63,7 +61,7 @@ This branch uses the GPU to draw the dashboard. If hardware rendering is unavail
 
 Click the arrow in the upper-right corner of **Activity log** and choose **Export log**. File Explorer opens the folder containing the file. A failed operation also saves a log. When reporting it on GitHub, include your server, the steps you took, and the expected and actual results. Check the log for personal paths before attaching it.
 
-For JP, KR and TW, compatibility mode uses the official launcher. Turning it off selects direct launch. For CN, launch options are suspended and the optimizer leaves the official launcher open.
+The GUI supports both launch modes for CN, JP, KR and TW. In compatibility mode, JP always keeps the launcher open. The legacy CN PowerShell tools still require manual game startup.
 
 When turning off compatibility mode, wait 15 seconds in the confirmation dialog, then confirm or cancel.
 

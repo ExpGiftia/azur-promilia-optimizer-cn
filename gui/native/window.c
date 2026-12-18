@@ -152,21 +152,7 @@ static int selected_server(void) {
                 return i;
     return -1;
 }
-static BOOL cn_only(void) {
-    if (selected >= 0)
-        return selected_server() == SERVER_CN;
-    if (!MAINLAND || !all)
-        return MAINLAND;
-    for (int i = 0; i < installed.count; ++i)
-        if (wcscmp(installed.items[i].key, L"CN"))
-            return FALSE;
-    return TRUE;
-}
-static const wchar_t *primary_label(void) { return tr(cn_only() ? L"cnOptimizeOnly" : L"cPlay"); }
-
 static BOOL keep_selected_launcher(void) {
-    if (cn_only())
-        return TRUE;
     int server = selected_server();
     if (!compatibilityMode)
         return FALSE;
@@ -175,8 +161,6 @@ static BOOL keep_selected_launcher(void) {
     return server >= 0 && keepLauncher[server];
 }
 static const wchar_t *keep_label(void) {
-    if (cn_only())
-        return tr(L"keep");
     if (!compatibilityMode)
         return tr(L"keepCompatibilityOnly");
     return tr(selected_server() == SERVER_JP ? L"keepLockedJP" : L"keep");
@@ -317,8 +301,8 @@ static void layout(void) {
     }
     int contentWidth = W - 40;
     int launchWidth = max(245, contentWidth / 3);
-    launchFace = text_width_in_font(primary_label(), num) + 43 <= launchWidth ? num : smallLaunch;
-    int minLaunchWidth = text_width_in_font(primary_label(), launchFace) + 43;
+    launchFace = text_width_in_font(tr(L"cPlay"), num) + 43 <= launchWidth ? num : smallLaunch;
+    int minLaunchWidth = text_width_in_font(tr(L"cPlay"), launchFace) + 43;
     launchWidth = max(launchWidth, minLaunchWidth);
     columnEdges[0] = 20;
     for (int i = 1; i <= 4; i++)
@@ -402,7 +386,6 @@ static void append_log(const wchar_t *s) {
 static void captions(void) {
     for (int i = 0; i < COUNT(buttons); i++)
         SetWindowTextW(btn[i], tr(buttons[i].key));
-    SetWindowTextW(btn[B_PLAY - B_THEME], primary_label());
     SetWindowTextW(btn[B_KEEP - B_THEME], keep_label());
     SetWindowTextW(btn[B_LOG_MENU - B_THEME], tr(expanded ? L"hideLogMenu" : L"logMenu"));
     EnableWindow(btn[B_PRIV - B_THEME], FALSE);
@@ -483,7 +466,7 @@ static void draw_button(DRAWITEMSTRUCT *d) {
         RECT icon = r;
         icon.left = (r.right - size.cx - px(31)) / 2;
         icon.right = icon.left + px(21);
-        label(dc, icon, cn_only() ? L"\uE945" : L"\uE768", icons, ink, DT_CENTER);
+        label(dc, icon, L"\uE768", icons, ink, DT_CENTER);
         RECT text = r;
         text.left = icon.right + px(10);
         label(dc, text, caption, launchFace, ink, DT_LEFT);
@@ -518,7 +501,7 @@ static void draw_button(DRAWITEMSTRUCT *d) {
             BOOL checked = id == B_KEEP ? keep_selected_launcher() : id == B_WSL ? wsl : autoscroll;
             int right = r.right - px(4), cy = r.bottom / 2;
             RECT rail = {right - px(31), cy - px(8), right, cy + px(8)};
-            BOOL locked = id == B_KEEP && (cn_only() || !compatibilityMode || selected_server() == SERVER_JP);
+            BOOL locked = id == B_KEEP && (!compatibilityMode || selected_server() == SERVER_JP);
             if (locked) {
                 fill(dc, rail, muted, 16);
                 InflateRect(&rail, -px(1), -px(1));
@@ -546,10 +529,9 @@ static void draw_button(DRAWITEMSTRUCT *d) {
 static void refresh_buttons(void) {
     for (int i = B_CLIENT; i <= B_MORE; i++)
         EnableWindow(btn[i - B_THEME], !busy);
-    EnableWindow(btn[B_PLAY - B_THEME], !busy && (cn_only() || selected >= 0));
+    EnableWindow(btn[B_PLAY - B_THEME], !busy && selected >= 0);
     int server = selected_server();
-    EnableWindow(btn[B_KEEP - B_THEME], !busy && compatibilityMode && server >= 0 && server != SERVER_CN && server != SERVER_JP);
-    SetWindowTextW(btn[B_PLAY - B_THEME], primary_label());
+    EnableWindow(btn[B_KEEP - B_THEME], !busy && compatibilityMode && server >= 0 && server != SERVER_JP);
     SetWindowTextW(btn[B_KEEP - B_THEME], keep_label());
     InvalidateRect(btn[B_KEEP - B_THEME], NULL, FALSE);
     EnableWindow(btn[B_SCAN - B_THEME], !busy);
@@ -640,10 +622,6 @@ static void begin_action(Action a) {
     if (guideLocked) return;
     if (updating && pendingUpdate && pendingUpdate->destination[0]) {
         say(L"%s", tr(L"updateBusy"));
-        return;
-    }
-    if ((a == PLAY || a == FOXO) && cn_only()) {
-        prompt(tr(L"cnLaunchPaused"), tr(L"cnLaunchAdvice"), NULL, NULL, NULL, NULL, TRUE);
         return;
     }
     if (busy || (needs_client(a) && selected < 0))
@@ -1362,7 +1340,6 @@ static void choose_client(void) {
     } else if (pick)
         selected = pick - 1;
     refresh_buttons();
-    if (cn_only()) PostMessageW(mainwin, WM_CN_NOTICE, 0, 0);
     InvalidateRect(btn[B_CLIENT - B_THEME], NULL, TRUE);
 }
 #include "walkthrough.h"
@@ -1428,8 +1405,7 @@ static void command(int id) {
         add_menu(m, 73, tr(L"forceOnce"), forceOnce);
         add_menu(m, 74, tr(L"detect"), FALSE);
         add_menu(m, 75, tr(L"foxoSetup"), FALSE);
-        if (!cn_only())
-            add_menu(m, 76, tr(L"launcherCompatibility"), compatibilityMode);
+        add_menu(m, 76, tr(L"launcherCompatibility"), compatibilityMode);
         int k = popup(m, id);
         if (k == 90) {
             if (!guide_open(FALSE)) MessageBoxW(mainwin,tr(L"busy"),tr(L"guideTitle"),MB_OK);
@@ -1447,7 +1423,7 @@ static void command(int id) {
         else if (k == 2) {
             SendMessageW(logview, EM_SETSEL, 0, -1);
             SendMessageW(logview, WM_COPY, 0, 0);
-        } else if (k == 76 && !cn_only()) {
+        } else if (k == 76) {
             if (compatibilityMode && !confirm_disable_compatibility())
                 break;
             DWORD value = !compatibilityMode;
@@ -1495,10 +1471,7 @@ static void command(int id) {
         screen_translation(FALSE);
         break;
     case B_PLAY:
-        if (cn_only())
-            begin_action(selected >= 0 && process_id(installed.items[selected].exe) ? OPTIMIZE : TUNE);
-        else
-            begin_action(PLAY);
+        begin_action(PLAY);
         break;
     case B_RAM: {
         if (busy) break;
@@ -1593,9 +1566,8 @@ static void command(int id) {
         break;
     }
     case B_KEEP: {
-        if (cn_only()) break;
         int server = selected_server();
-        if (!busy && compatibilityMode && server >= 0 && server != SERVER_CN && server != SERVER_JP)
+        if (!busy && compatibilityMode && server >= 0 && server != SERVER_JP)
             keepLauncher[server] = !keepLauncher[server];
         break;
     }
@@ -1791,15 +1763,6 @@ static LRESULT CALLBACK proc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (HIWORD(wp) == BN_CLICKED)
             command(LOWORD(wp));
         return 0;
-    case WM_CN_NOTICE:
-        if (cn_only()) {
-            static BOOL shown;
-            if (!shown) {
-                shown = TRUE;
-                prompt(tr(L"cnLaunchPaused"), tr(L"cnLaunchAdvice"), NULL, NULL, NULL, NULL, TRUE);
-            }
-        }
-        return 0;
     case WM_LOG:
         append_log((const wchar_t *)lp);
         free((void *)lp);
@@ -1826,7 +1789,6 @@ static LRESULT CALLBACK proc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
                                                     : L"failed"));
         append_log(status);
         refresh_buttons();
-        if (active == SCAN && cn_only()) PostMessageW(wnd, WM_CN_NOTICE, 0, 0);
         InvalidateRect(btn[B_CLIENT - B_THEME], NULL, TRUE);
         if (!wp && lp != ERROR_CANCELLED)
             export_log(TRUE);

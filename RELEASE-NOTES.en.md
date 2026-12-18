@@ -10,7 +10,7 @@ Choose Quick start on the left. In the game, select Very High graphics and 120 F
 
 Advanced opens a confirmation with Go back selected. Choose Continue, then confirm twice after two separate three-second waits. The guide covers graphics, cache migration, RAM disk, recording and recovery steps.
 
-For mainland China, launch with the official launcher and select Optimize only after entering the game.
+Select your CN client and click **Optimize & launch game**. The default uses the official launcher. To start the game directly, disable **Compatibility mode (official launcher)** in Settings and confirm. If a distribution requires its launcher for updates or sign-in, turn compatibility mode back on. You can also start the game manually and apply optimization from Performance. Direct launch has been tested with simulated clients only.
 
 Close the game and launcher first. Setup, manual start and logon rebuild check for migrated cache links before mounting the RAM disk. Recognized paths return to normal directories under the current user’s %TEMP%. The old migration repair task is disabled and files on the original drive stay intact. Conflicting backups or unknown links stop the operation.
 
