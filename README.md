@@ -320,3 +320,7 @@ py -3.12 -m venv .venv312
 可在 PowerShell 中执行 `[Environment]::SetEnvironmentVariable("AZUR_FOXO_HOME", "Foxo 的实际目录", "User")`，然后重新打开优化器。未设置时，工具会查找优化器目录同级的 `work\Foxo`。选项 5 会检查 Python 3.12 和部分核心依赖，失败时显示提示并返回模式菜单。普通启动选项无需 Foxo。
 
 在 Foxo 设置日语转简体中文并选择翻译服务。联网服务会接收识别出的文字，服务限制及隐私政策请查看相应提供方。游戏实际画面的识别效果、译文位置与延迟仍需在本机确认。
+
+## 日服屏幕翻译
+
+[下载 Foxo v0.7.1 完整便携包（Windows x64）](https://github.com/ExpGiftia/Foxo/releases/download/v0.7.1/Foxo-OCR-JP-win-x64-v0.7.1.zip)，将日服游戏界面翻译为简体中文。解压后运行 `Foxo.exe`，选择「应用窗口翻译」并绑定游戏窗口。基础词库和两款 OCR 模型可直接使用，扩展词库需单独密钥。
