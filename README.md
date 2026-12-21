@@ -323,4 +323,4 @@ py -3.12 -m venv .venv312
 
 ## 日服屏幕翻译
 
-[下载 Foxo v0.7.1 完整便携包（Windows x64）](https://github.com/ExpGiftia/Foxo/releases/download/v0.7.1/Foxo-OCR-JP-win-x64-v0.7.1.zip)，将日服游戏界面翻译为简体中文。解压后运行 `Foxo.exe`，选择「应用窗口翻译」并绑定游戏窗口。基础词库和两款 OCR 模型可直接使用，扩展词库需单独密钥。
+[下载 Foxo v0.7.1 完整便携包（Windows x64）](https://github.com/ExpGiftia/Foxo/releases/download/v0.7.1/Foxo-OCR-JP-win-x64-v0.7.1.zip)，将日服游戏界面翻译为简体中文。解压后运行 `Foxo.exe`，选择「应用窗口翻译」并绑定游戏窗口。便携包内含两款日文 OCR 模型和中日对照词库，词库将日文原文与简体中文译文逐条配对。
