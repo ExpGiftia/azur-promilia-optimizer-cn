@@ -1,10 +1,16 @@
 name: mirrorchyan_release
+run-name: Mirror酱 · ${{ inputs.audit_run && '只读复查' || '上传与校验' }} · ${{ inputs.tag || github.event.release.tag_name || 'latest' }}
 
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (leave empty for the latest release)'
+        description: 'Release tag (required for a read-only audit)'
+        default: ''
+        required: false
+        type: string
+      audit_run:
+        description: 'Read-only audit of an upload run ID. Leave empty to UPLOAD.'
         default: ''
         required: false
         type: string
@@ -13,50 +19,76 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   mirrorchyan:
-    if: ${{ github.repository_owner == 'ExpGiftia' && !github.event.release.draft && !github.event.release.prerelease }}
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - rid: azur-promilia-optimizer-cn
-            os: win
-            filename: AzurPromilia-CN-Optimizer-GUI-*-zh-CN.zip
-          - rid: azur-promilia-optimizer-en
-            os: win
-            filename: AzurPromilia-CN-Optimizer-GUI-*-en.zip
-          - rid: azur-promilia-optimizer-cn
-            os: macos
-            filename: 'mac*.zip'
+    if: ${{ github.repository == 'ExpGiftia/azur-promilia-optimizer-cn' && !github.event.release.draft && !github.event.release.prerelease }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     steps:
-      # Windows and Mac packages can be published in separate releases.
-      - name: Check for matching release asset
-        id: asset
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: 'python -m pip install --only-binary=:all: lief==1.0.0'
+      - name: Verify both signed Windows popup packages
+        id: check
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag || github.event.release.tag_name }}
-          PATTERN: ${{ matrix.filename }}
+          AUDIT_RUN: ${{ inputs.audit_run }}
+        run: python .github/mirror/check.py prepare
+      - name: Upload azur-promilia-optimizer-cn
+        id: upload_cn
+        if: ${{ !inputs.audit_run && steps.check.outputs.windows == 'true' }}
+        uses: MirrorChyan/uploading-action@65d6a715a242c8c37216347e238b99a4928717f4 # v1
+        with:
+          filetype: local
+          filename: ${{ steps.check.outputs.cn }}
+          version_name: ${{ steps.check.outputs.tag }}
+          mirrorchyan_rid: azur-promilia-optimizer-cn
+          os: win
+          arch: x64
+          channel: stable
+          upload_token: ${{ secrets.MirrorChyanUploadToken }}
+      - name: Upload azur-promilia-optimizer-en
+        id: upload_en
+        if: ${{ !inputs.audit_run && steps.check.outputs.windows == 'true' }}
+        uses: MirrorChyan/uploading-action@65d6a715a242c8c37216347e238b99a4928717f4 # v1
+        with:
+          filetype: local
+          filename: ${{ steps.check.outputs.en }}
+          version_name: ${{ steps.check.outputs.tag }}
+          mirrorchyan_rid: azur-promilia-optimizer-en
+          os: win
+          arch: x64
+          channel: stable
+          upload_token: ${{ secrets.MirrorChyanUploadToken }}
+      - name: Confirm uploads and check both stable and beta channels
+        if: steps.check.outputs.windows == 'true'
+        env:
+          TAG: ${{ steps.check.outputs.tag }}
+          RECEIPTS: ${{ inputs.audit_run != '' || (steps.upload_cn.outcome == 'success' && steps.upload_en.outcome == 'success') }}
         run: |
-          assets=$(gh release view ${TAG:+"$TAG"} --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
-          while IFS= read -r name; do
-            if [[ "$name" == $PATTERN ]]; then
-              echo "found=true" >> "$GITHUB_OUTPUT"
-              break
-            fi
-          done <<< "$assets"
-      - uses: MirrorChyan/uploading-action@v1
-        if: steps.asset.outputs.found == 'true'
+          test "$RECEIPTS" = true
+          python .github/mirror/check.py channels
+      - name: Upload macOS when present
+        if: ${{ !inputs.audit_run && steps.check.outputs.mac == 'true' }}
+        uses: MirrorChyan/uploading-action@65d6a715a242c8c37216347e238b99a4928717f4 # v1
         with:
           filetype: latest-release
-          filename: ${{ matrix.filename }}
-          mirrorchyan_rid: ${{ matrix.rid }}
-          tag: ${{ inputs.tag || github.event.release.tag_name }}
-          os: ${{ matrix.os }}
+          filename: 'mac*.zip'
+          mirrorchyan_rid: azur-promilia-optimizer-cn
+          tag: ${{ steps.check.outputs.tag }}
+          os: macos
           arch: x64
           owner: ExpGiftia
           repo: azur-promilia-optimizer-cn
-          github_token: ${{ secrets.GITHUB_TOKEN }}
+          github_token: ${{ github.token }}
           upload_token: ${{ secrets.MirrorChyanUploadToken }}
+      - name: Report failure
+        if: failure()
+        run: echo '❌ Mirror酱上传或检查未通过。请查看失败步骤，暂停手动换包。' >> "$GITHUB_STEP_SUMMARY"
