@@ -1,3 +1,8 @@
+> [!WARNING]
+> **请重新下载 [v2.3.0 LTSC 的 ZIP 附件](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.3.0)。已修复内存盘后台任务偶尔弹出 PowerShell 窗口的问题。**
+>
+> 版本号不变。请解压到新目录，运行新版 `Optimizer.exe`。已安装内存盘的用户，请先退出游戏和启动器，再选择「内存盘 → 启动内存盘」一次，更新已有计划任务。
+
 <div align="center">
 
 <img src="docs/assets/project-logo.png" width="144" height="144" alt="Azur Promilia Optimizer" />

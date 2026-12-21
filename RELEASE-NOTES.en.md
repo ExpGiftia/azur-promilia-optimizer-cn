@@ -1,3 +1,8 @@
+> [!WARNING]
+> **Please [download the v2.3.0 LTSC ZIP again](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.3.0). This update fixes a PowerShell window that could briefly appear during background RAM disk tasks.**
+>
+> The version number is the same. Extract the ZIP into a new folder and run the new `Optimizer.exe`. If you already use a RAM disk, close the game and launcher, then select **RAM disk → Start RAM disk** once to update the scheduled tasks.
+
 ## v2.3.0 LTSC
 
 > Windows x64 GUI stable release. Verify the ZIP against SHA256SUMS.txt. Extract into a new folder and run Optimizer.exe. Keep your previous installation and recovery files. This build uses the project’s original self-signed certificate. Windows may show an untrusted publisher by default. This package excludes Foxo and BAT tools.
