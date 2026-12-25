@@ -23,6 +23,8 @@ Apply performance settings to the Chinese PC client on Windows. Manage the shade
 
 [en ZIP](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.3.0/AzurPromilia-CN-Optimizer-GUI-v2.3.0-en.zip) · [zh-CN ZIP](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.3.0/AzurPromilia-CN-Optimizer-GUI-v2.3.0-zh-CN.zip)
 
+Foxo only v0.7.2 · [Portable ZIP](https://github.com/ExpGiftia/Foxo/releases/download/v0.7.2/Foxo-OCR-JP-win-x64-v0.7.2.zip) · [Update EXE](https://github.com/ExpGiftia/Foxo/releases/download/v0.7.2/Foxo.exe)
+
 > Complete the in-window guide before using the dashboard. Closing it early brings it back on the next launch. Replay it from Settings.
 
 1. Choose Quick start on the left. In the game, select Very High graphics and 120 FPS, turn off VSync and DLSS, and select FSR. The guide leaves your settings unchanged.
@@ -116,9 +118,9 @@ The toolkit changes Windows settings and manages the shader cache. It does not i
 
 ## Screen translation with Foxo
 
-Use **Translate screen** to open Foxo v0.6.2 independently. This release translates Japanese into Simplified Chinese.
+**Translate screen** opens your configured copy of Foxo. To use v0.7.2, download it separately and select its folder.
 
-1. If you chose the full ZIP, skip the separate download. Otherwise, extract the [Foxo ZIP](https://github.com/ExpGiftia/Foxo/releases/download/v0.6.2/Foxo-OCR-JP-win-x64-v0.6.2.zip) to a writable folder.
+1. If you already have Foxo v0.7.2, skip this step. Otherwise, extract the [Foxo ZIP](https://github.com/ExpGiftia/Foxo/releases/download/v0.7.2/Foxo-OCR-JP-win-x64-v0.7.2.zip) to a writable folder.
 2. The portable ZIP includes the Japanese–Simplified Chinese glossary and both Japanese OCR models.
 3. Click **Translate screen**. If prompted, choose **Select folder and start** and select the folder containing `Foxo.exe`. The optimizer remembers it for the next launch. If you move Foxo, use **Foxo setup and location** in Options.
 

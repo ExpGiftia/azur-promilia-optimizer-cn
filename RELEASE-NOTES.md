@@ -7,6 +7,8 @@
 
 > Windows x64 图形界面正式版。请用 SHA256SUMS.txt 核对 ZIP，解压至新目录后运行 Optimizer.exe。保留原版和还原记录。本次构建使用项目原自签证书。Windows 默认可能提示发行者不受信任。此版本不包含 Foxo 和 BAT 工具。
 
+**Foxo v0.7.2** · 日文转简体中文 · [Windows x64 完整便携包](https://github.com/ExpGiftia/Foxo/releases/download/v0.7.2/Foxo-OCR-JP-win-x64-v0.7.2.zip) · [更新程序](https://github.com/ExpGiftia/Foxo/releases/download/v0.7.2/Foxo.exe)
+
 **简体中文** · [English](RELEASE-NOTES.en.md)
 
 首次打开时，请先完成主窗口内的新手教程。中途退出，下次仍会打开教程。完成后可在「设置 → 新手教程」重看。

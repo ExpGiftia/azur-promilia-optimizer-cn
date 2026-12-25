@@ -7,6 +7,8 @@
 
 > Windows x64 GUI stable release. Verify the ZIP against SHA256SUMS.txt. Extract into a new folder and run Optimizer.exe. Keep your previous installation and recovery files. This build uses the project’s original self-signed certificate. Windows may show an untrusted publisher by default. This package excludes Foxo and BAT tools.
 
+**Foxo v0.7.2** · Japanese to Simplified Chinese · [Windows x64 portable ZIP](https://github.com/ExpGiftia/Foxo/releases/download/v0.7.2/Foxo-OCR-JP-win-x64-v0.7.2.zip) · [Update EXE](https://github.com/ExpGiftia/Foxo/releases/download/v0.7.2/Foxo.exe)
+
 [简体中文](RELEASE-NOTES.md) · **English**
 
 Complete the in-window guide before using the dashboard. Closing it early brings it back on the next launch. Replay it from Settings.

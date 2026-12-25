@@ -23,6 +23,8 @@
 
 [en ZIP](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.3.0/AzurPromilia-CN-Optimizer-GUI-v2.3.0-en.zip) · [zh-CN ZIP](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.3.0/AzurPromilia-CN-Optimizer-GUI-v2.3.0-zh-CN.zip)
 
+单独下载 Foxo v0.7.2 · [完整便携包](https://github.com/ExpGiftia/Foxo/releases/download/v0.7.2/Foxo-OCR-JP-win-x64-v0.7.2.zip) · [更新程序](https://github.com/ExpGiftia/Foxo/releases/download/v0.7.2/Foxo.exe)
+
 > 首次打开时，请先完成主窗口内的新手教程。中途退出，下次仍会打开教程。完成后可在「设置 → 新手教程」重看。
 
 1. 推荐从左侧「快速开始」进入。按提示把游戏画质设为「极高」，帧率上限设为 120 FPS，关闭垂直同步和 DLSS，选择 FSR。画质需要在游戏里手动设置。
@@ -116,9 +118,9 @@
 
 ## 用 Foxo 进行屏幕翻译
 
-主界面的「屏幕翻译」可独立打开 Foxo v0.6.2。此版将日文翻译成简体中文。
+主界面的「屏幕翻译」会打开已配置的 Foxo。要使用 v0.7.2，请单独下载新版并选择其目录。
 
-1. 已下载优化器完整包可跳过此步。仅下载优化器的用户，请将 [Foxo 便携包](https://github.com/ExpGiftia/Foxo/releases/download/v0.6.2/Foxo-OCR-JP-win-x64-v0.6.2.zip) 解压到可写目录。
+1. 已安装 Foxo v0.7.2 可跳过此步。请将 [Foxo 便携包](https://github.com/ExpGiftia/Foxo/releases/download/v0.7.2/Foxo-OCR-JP-win-x64-v0.7.2.zip) 解压到可写目录。
 2. 便携版已包含日中词库和两款日文 OCR 模型。
 3. 点击「屏幕翻译」。首次提示安装时，点「选择目录并启动」，选中包含 `Foxo.exe` 的目录。以后点击按钮即可直接启动。移动程序后，可在「设置」里的「Foxo 安装与位置」重新选择。
 
@@ -323,4 +325,4 @@ py -3.12 -m venv .venv312
 
 ## 日服屏幕翻译
 
-[下载 Foxo v0.7.1 完整便携包（Windows x64）](https://github.com/ExpGiftia/Foxo/releases/download/v0.7.1/Foxo-OCR-JP-win-x64-v0.7.1.zip)，将日服游戏界面翻译为简体中文。解压后运行 `Foxo.exe`，选择「应用窗口翻译」并绑定游戏窗口。便携包内含两款日文 OCR 模型和中日对照词库，词库将日文原文与简体中文译文逐条配对。
+[下载 Foxo v0.7.2 完整便携包（Windows x64）](https://github.com/ExpGiftia/Foxo/releases/download/v0.7.2/Foxo-OCR-JP-win-x64-v0.7.2.zip)，将日服游戏界面翻译为简体中文。解压后运行 `Foxo.exe`，选择「应用窗口翻译」并绑定游戏窗口。便携包内含两款日文 OCR 模型和中日对照词库，词库将日文原文与简体中文译文逐条配对。
