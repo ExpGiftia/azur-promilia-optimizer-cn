@@ -1,7 +1,9 @@
-> [!WARNING]
-> **请重新下载 [v2.3.0 LTSC 的 ZIP 附件](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.3.0)。已修复内存盘后台任务偶尔弹出 PowerShell 窗口的问题。**
+> [!IMPORTANT]
+> **v2.3.1 LTSC · Mirror酱限制版 · 仅优化**
 >
-> 版本号不变。请解压到新目录，运行新版 `Optimizer.exe`。已安装内存盘的用户，请先退出游戏和启动器，再选择「内存盘 → 启动内存盘」一次，更新已有计划任务。
+> 请自行通过官方启动器进入国服，再点「仅优化」。未识别到游戏路径时仍可应用系统优化。内存盘后台任务可能弹出 PowerShell 窗口。
+>
+> 完整解压 ZIP，保留同目录的 Optimizer.exe、SHA256SUMS.txt 和 SHA256SUMS.txt.p7s。启动时离线验证清单签名和程序本体。自检失败时，请重新下载官方完整包并解压到新目录，保留上一版用于回退。
 
 <div align="center">
 
@@ -19,16 +21,16 @@
 
 </div>
 
-### [Windows x64 v2.3.0 LTSC · 正式版](./RELEASE-NOTES.md) · [GitHub](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.3.0) · [SHA-256](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.3.0/SHA256SUMS.txt)
+### [Windows x64 v2.3.1 LTSC · 正式版](./RELEASE-NOTES.md) · [GitHub](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.3.1) · [SHA-256](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.3.1/SHA256SUMS.txt)
 
-[en ZIP](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.3.0/AzurPromilia-CN-Optimizer-GUI-v2.3.0-en.zip) · [zh-CN ZIP](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.3.0/AzurPromilia-CN-Optimizer-GUI-v2.3.0-zh-CN.zip)
+[en ZIP](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.3.1/AzurPromilia-CN-Optimizer-GUI-v2.3.1-en.zip) · [zh-CN ZIP](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.3.1/AzurPromilia-CN-Optimizer-GUI-v2.3.1-zh-CN.zip)
 
 单独下载 Foxo v0.7.2 · [完整便携包](https://github.com/ExpGiftia/Foxo/releases/download/v0.7.2/Foxo-OCR-JP-win-x64-v0.7.2.zip) · [更新程序](https://github.com/ExpGiftia/Foxo/releases/download/v0.7.2/Foxo.exe)
 
 > 首次打开时，请先完成主窗口内的新手教程。中途退出，下次仍会打开教程。完成后可在「设置 → 新手教程」重看。
 
 1. 推荐从左侧「快速开始」进入。按提示把游戏画质设为「极高」，帧率上限设为 120 FPS，关闭垂直同步和 DLSS，选择 FSR。画质需要在游戏里手动设置。
-2. 选择国服客户端，点击「优化并启动游戏」。默认使用官方启动器。要直接启动游戏，请在「设置」中关闭「兼容模式（使用官方启动器）」并确认。
+2. 请自行通过官方启动器进入国服，再点「仅优化」。未识别到游戏路径时仍可应用系统优化。内存盘后台任务可能弹出 PowerShell 窗口。
 3. 选择「高级设置」会先弹出确认框。默认按钮为「返回」。点击「继续」后，需依次确认两次，每次等待 3 秒。随后可逐项查看画质、缓存迁移、内存盘、性能记录和还原说明。
 
 材质选「极高」，模型至少选「高」，关闭体积雾。低配求稳可选 60 FPS。若游戏内不限制帧率，建议在显卡控制面板按显示器刷新率限帧。FSR 可将 1280 × 720 的画面重建到 1920 × 1080，实际渲染分辨率取决于档位。其余特效可自行调整。
@@ -36,7 +38,7 @@
 退出游戏和启动器后再操作内存盘。创建、手动启动和登录重建前，工具会检查缓存路径。识别到已迁移的链接时，先将路径还原为当前用户 %TEMP% 下的普通目录，停用对应的旧迁移自愈任务，保留迁移盘原文件。遇到备份冲突或无法确认的链接时停止。 旧版已安装内存盘的用户，请先用旧版还原，再用新版重新创建，才能更新登录重建脚本。
 
 > [!NOTE]
-> 如果渠道服登录或更新需要官方启动器，请重新开启兼容模式。已手动进入游戏时，可在「性能优化」中单独应用优化。直接启动仅通过模拟客户端测试。
+> Mirror酱提供限制版，GitHub 同步期间也可能提供相同附件。请以解压后 README 中的版本标识为准。
 
 ### [Windows x64 v2.2.7](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.7) · [SHA-256](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.2.7/SHA256SUMS.txt)
 
@@ -50,7 +52,6 @@
 单独下载 Foxo v0.6.2 · [完整便携包](https://github.com/ExpGiftia/Foxo/releases/download/v0.6.2/Foxo-OCR-JP-win-x64-v0.6.2.zip) · [更新程序](https://github.com/ExpGiftia/Foxo/releases/download/v0.6.2/Foxo.exe)
 
 [v2.2.7](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.7) · 历史版本，国服需手动启动。
-
 
 **项目介绍视频 (YouTube)** · [中文](https://youtube.com/watch?v=0kyk1XeCL9o&feature=youtu.be) · [English](https://www.youtube.com/watch?v=WTBhEeQLDuM) · [日本語](https://www.youtube.com/watch?v=DDmrg0ne4tQ)
 
@@ -68,9 +69,8 @@
 
 在「运行日志」右上角点击小箭头，选择「导出日志」。资源管理器会打开保存目录。操作失败时也会自动保存日志。提交 GitHub Issue 时，请写明服务器、复现步骤、预期和实际结果，检查日志里的个人路径后再附上文件。
 
-图形界面的国服、日服、韩服和台服均支持两种启动方式。兼容模式下日服固定保留启动器。旧版国服 PowerShell 工具仍需手动启动游戏。
+请自行通过官方启动器进入国服，再点「仅优化」。未识别到游戏路径时仍可应用系统优化。内存盘后台任务可能弹出 PowerShell 窗口。
 
-关闭兼容模式时会显示确认提示。等待 15 秒后可以确认或取消。
 
 **[国服历史 GUI · v2.0.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.0.0)** · [历史版使用说明](docs/GUI-v2.0.0.md)
 

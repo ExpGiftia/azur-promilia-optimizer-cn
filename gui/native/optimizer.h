@@ -24,6 +24,7 @@
 #define WM_LOG (WM_APP + 1)
 #define WM_DONE (WM_APP + 2)
 #define WM_VERSION (WM_APP + 3)
+#define WM_CN_NOTICE (WM_APP + 4)
 /* 外部程序一律有限等待：超时后结束进程并报错，绝不无限阻塞界面。 */
 #define WAIT_SYSTEM_MS 120000
 #define WAIT_ELEVATED_MS 300000

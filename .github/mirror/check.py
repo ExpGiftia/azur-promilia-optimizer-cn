@@ -93,7 +93,8 @@ def prepare():
         verify(path, tag, True)
         digests[name] = digest
         output(rid, str(path))
-        summary(f'✅ {lang} 签名、包内清单、版本和弹窗标记通过。ZIP SHA-256 `{digest}`')
+        summary(f'✅ {lang} 签名、包内清单、版本、启动限制标记和内存盘弹窗版任务注册静态检查通过。'
+                f'未实测 Windows 弹窗。ZIP SHA-256 `{digest}`')
     Path('verified.json').write_text(json.dumps(digests))
     output('tag', tag)
     output('windows', 'true')

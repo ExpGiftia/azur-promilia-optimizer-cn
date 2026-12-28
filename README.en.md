@@ -1,7 +1,9 @@
-> [!WARNING]
-> **Please [download the v2.3.0 LTSC ZIP again](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.3.0). This update fixes a PowerShell window that could briefly appear during background RAM disk tasks.**
+> [!IMPORTANT]
+> **v2.3.1 LTSC · MirrorChyan · Optimize only**
 >
-> The version number is the same. Extract the ZIP into a new folder and run the new `Optimizer.exe`. If you already use a RAM disk, close the game and launcher, then select **RAM disk → Start RAM disk** once to update the scheduled tasks.
+> Start the CN game in the official launcher, then select **Optimize only**. A missing game path does not block system tuning. RAM disk tasks may show a PowerShell window.
+>
+> Keep Optimizer.exe, SHA256SUMS.txt and SHA256SUMS.txt.p7s together. Startup verifies the signed manifest and executable offline. If verification fails, extract a fresh official ZIP into a new folder. Keep your previous version for recovery.
 
 <div align="center">
 
@@ -19,16 +21,16 @@ Apply performance settings to the Chinese PC client on Windows. Manage the shade
 
 </div>
 
-### [Windows x64 v2.3.0 LTSC · Stable release](./RELEASE-NOTES.en.md) · [GitHub](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.3.0) · [SHA-256](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.3.0/SHA256SUMS.txt)
+### [Windows x64 v2.3.1 LTSC · Stable release](./RELEASE-NOTES.en.md) · [GitHub](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.3.1) · [SHA-256](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.3.1/SHA256SUMS.txt)
 
-[en ZIP](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.3.0/AzurPromilia-CN-Optimizer-GUI-v2.3.0-en.zip) · [zh-CN ZIP](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.3.0/AzurPromilia-CN-Optimizer-GUI-v2.3.0-zh-CN.zip)
+[en ZIP](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.3.1/AzurPromilia-CN-Optimizer-GUI-v2.3.1-en.zip) · [zh-CN ZIP](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.3.1/AzurPromilia-CN-Optimizer-GUI-v2.3.1-zh-CN.zip)
 
 Foxo only v0.7.2 · [Portable ZIP](https://github.com/ExpGiftia/Foxo/releases/download/v0.7.2/Foxo-OCR-JP-win-x64-v0.7.2.zip) · [Update EXE](https://github.com/ExpGiftia/Foxo/releases/download/v0.7.2/Foxo.exe)
 
 > Complete the in-window guide before using the dashboard. Closing it early brings it back on the next launch. Replay it from Settings.
 
 1. Choose Quick start on the left. In the game, select Very High graphics and 120 FPS, turn off VSync and DLSS, and select FSR. The guide leaves your settings unchanged.
-2. Select your CN client and click **Optimize & launch game**. The default uses the official launcher. To start the game directly, disable **Compatibility mode (official launcher)** in Settings and confirm.
+2. Start the CN game in the official launcher, then select **Optimize only**. A missing game path does not block system tuning. RAM disk tasks may show a PowerShell window.
 3. Advanced opens a confirmation with Go back selected. Choose Continue, then confirm twice after two separate three-second waits. The guide covers graphics, cache migration, RAM disk, recording and recovery steps.
 
 Set textures to Very High and models to High or higher. Turn off volumetric fog. Try 60 FPS for stability on slower PCs. If you uncap the game, consider matching the driver frame cap to your refresh rate. FSR can reconstruct 1920 × 1080 from 1280 × 720. The internal resolution varies by preset. Adjust other effects to taste.
@@ -36,7 +38,7 @@ Set textures to Very High and models to High or higher. Turn off volumetric fog.
 Close the game and launcher first. Setup, manual start and logon rebuild check for migrated cache links before mounting the RAM disk. Recognized paths return to normal directories under the current user’s %TEMP%. The old migration repair task is disabled and files on the original drive stay intact. Conflicting backups or unknown links stop the operation. If you installed a RAM disk with an earlier version, restore it with that version and set it up again to update the logon worker.
 
 > [!NOTE]
-> If a distribution requires its launcher for updates or sign-in, turn compatibility mode back on. You can also start the game manually and apply optimization from Performance. Direct launch has been tested with simulated clients only.
+> MirrorChyan carries the restricted build. GitHub may also serve it during synchronization. Check the build label in the extracted README before use.
 
 ### [Windows x64 v2.2.7](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.7) · [SHA-256](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.2.7/SHA256SUMS.txt)
 
@@ -50,7 +52,6 @@ Extract one ZIP to a new folder and run `Optimizer.exe`. The full ZIP includes F
 Foxo only v0.6.2 · [Portable ZIP](https://github.com/ExpGiftia/Foxo/releases/download/v0.6.2/Foxo-OCR-JP-win-x64-v0.6.2.zip) · [Update EXE](https://github.com/ExpGiftia/Foxo/releases/download/v0.6.2/Foxo.exe)
 
 [v2.2.7](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.7) · Older release with manual CN startup.
-
 
 **Project overview videos (YouTube)** · [中文](https://youtube.com/watch?v=0kyk1XeCL9o&feature=youtu.be) · [English](https://www.youtube.com/watch?v=WTBhEeQLDuM) · [日本語](https://www.youtube.com/watch?v=DDmrg0ne4tQ)
 
@@ -68,9 +69,8 @@ This branch uses the GPU to draw the dashboard. If hardware rendering is unavail
 
 Click the arrow in the upper-right corner of **Activity log** and choose **Export log**. File Explorer opens the folder containing the file. A failed operation also saves a log. When reporting it on GitHub, include your server, the steps you took, and the expected and actual results. Check the log for personal paths before attaching it.
 
-The GUI supports both launch modes for CN, JP, KR and TW. In compatibility mode, JP always keeps the launcher open. The legacy CN PowerShell tools still require manual game startup.
+Start the CN game in the official launcher, then select **Optimize only**. A missing game path does not block system tuning. RAM disk tasks may show a PowerShell window.
 
-When turning off compatibility mode, wait 15 seconds in the confirmation dialog, then confirm or cancel.
 
 **[Archived CN GUI v2.0.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.0.0)** · [Archived user guide](docs/GUI-v2.0.0.en.md)
 

@@ -2,7 +2,7 @@
 $ErrorActionPreference='Stop'
 [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
 $ProgressPreference='SilentlyContinue'
-$publisher='5363DEB7FEFA6A34F4354A020887521F16FCDF34'
+$publisher='281E42AD58BAC17DAD58DDD3B3B2CD06DCFF8AC18C953733686CC77A1021CE82'
 Add-Type -AssemblyName System.IO.Compression.FileSystem,System.Security
 function VersionKey([string]$v){
     if($v -cnotmatch '^v?(\d{1,7})\.(\d{1,7})\.(\d{1,7})(?:-(alpha|beta|rc)\.(\d{1,7}))?$'){throw 'version'}
@@ -55,25 +55,52 @@ function Format-OfferNotes([string]$Text) {
     }
     return $plain
 }
-function ReadManifest($folder){
-    $list=Join-Path $folder 'SHA256SUMS.txt'
-    $cms=[Security.Cryptography.Pkcs.SignedCms]::new([Security.Cryptography.Pkcs.ContentInfo]::new([IO.File]::ReadAllBytes($list)),$true)
-    $cms.Decode([IO.File]::ReadAllBytes("$list.p7s"))
+function BytesHash([byte[]]$bytes) {
+    $sha=[Security.Cryptography.SHA256]::Create()
+    try { return [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-','') }
+    finally { $sha.Dispose() }
+}
+function ReadBounded([string]$path) {
+    $file=[IO.File]::Open($path,'Open','Read','Read')
+    try {
+        if ($file.Length -lt 1 -or $file.Length -gt 1MB) { throw 'manifest size' }
+        $reader=[IO.BinaryReader]::new($file)
+        $bytes=$reader.ReadBytes([int]$file.Length)
+        if ($bytes.Length -ne $file.Length) { throw 'manifest size' }
+        return ,$bytes
+    } finally { $file.Dispose() }
+}
+function ReadManifest($folder,[switch]$IncludeSignature){
+    $raw=ReadBounded (UpdatePath $folder 'SHA256SUMS.txt')
+    $sig=ReadBounded (UpdatePath $folder 'SHA256SUMS.txt.p7s')
+    $cms=[Security.Cryptography.Pkcs.SignedCms]::new([Security.Cryptography.Pkcs.ContentInfo]::new($raw),$true)
+    $cms.Decode($sig)
+    if($cms.SignerInfos.Count -ne 1){throw 'publisher'}
+    $signer=$cms.SignerInfos[0]
+    if(!$signer.Certificate -or (BytesHash $signer.Certificate.RawData) -cne $publisher -or
+       $signer.DigestAlgorithm.Value -ne '2.16.840.1.101.3.4.2.1'){throw 'publisher'}
     $cms.CheckSignature($true)
-    if($cms.SignerInfos.Count -ne 1 -or $cms.SignerInfos[0].Certificate.Thumbprint -ne $publisher){throw 'publisher'}
+    # Never reopen the signed list to parse a second, potentially different file.
+    $text=[Text.UTF8Encoding]::new($false,$true).GetString($raw)
+    if($text.Length -and $text[0] -eq [char]0xFEFF){$text=$text.Substring(1)}
+    $lines=[IO.StringReader]::new($text)
     $files=@{}
-    foreach($line in [IO.File]::ReadAllLines($list)){
+    while($null -ne ($line=$lines.ReadLine())){
         if($line -notmatch '^([a-f0-9]{64})  (.+)$'){throw 'manifest'}
         $hash=$Matches[1]; $name=$Matches[2].Replace('\','/')
         Assert-UpdateName $name
         if($files.ContainsKey($name) -or $name -in 'SHA256SUMS.txt','SHA256SUMS.txt.p7s'){throw 'manifest'}
         $files[$name]=$hash
     }
-    if(!$files.ContainsKey('Optimizer.exe')){throw 'executable'}
+    if($files.Keys -cnotcontains 'Optimizer.exe'){throw 'executable'}
+    if($IncludeSignature){
+        $files['SHA256SUMS.txt']=BytesHash $raw
+        $files['SHA256SUMS.txt.p7s']=BytesHash $sig
+    }
     return $files
 }
 function VerifyPackage($folder){
-    $files=ReadManifest $folder
+    $files=ReadManifest $folder -IncludeSignature
     foreach($entry in (Get-ChildItem -LiteralPath $folder -File -Force -Recurse)){
         $name=$entry.FullName.Substring($folder.Length+1).Replace('\','/')
         if($name -notin 'SHA256SUMS.txt','SHA256SUMS.txt.p7s' -and !$files.ContainsKey($name)){throw 'extra files'}
@@ -81,7 +108,7 @@ function VerifyPackage($folder){
     foreach($name in $files.Keys){
         if((FileDigest (UpdatePath $folder $name)) -ne $files[$name]){throw 'checksum'}
     }
-    foreach($name in 'SHA256SUMS.txt','SHA256SUMS.txt.p7s'){$files[$name]=FileDigest (Join-Path $folder $name)}
+    if($files['AzurPromilia-CodeSigning.cer'] -ne $publisher){throw 'publisher'}
     return $files
 }
 function Assert-UpdateName([string]$name) {
@@ -188,11 +215,6 @@ function RecoverIfNeeded($root) {
         try { RestoreUpdate $root } catch { throw 'recovery required' } finally { $lock.Dispose() }
     }
 }
-function IsSignedOptimizer($exe) {
-    $auth=Get-AuthenticodeSignature -LiteralPath $exe
-    return ($auth.Status -in 'Valid','NotTrusted','UnknownError' -and $auth.SignerCertificate.Thumbprint -eq $publisher -and
-        [Diagnostics.FileVersionInfo]::GetVersionInfo($exe).FileDescription -eq 'Azur Promilia Optimizer')
-}
 function ApplyVerifiedPackage($source,$root,$work,$next,$version) {
     $lock=PackageLock $root
     try {
@@ -200,19 +222,13 @@ function ApplyVerifiedPackage($source,$root,$work,$next,$version) {
         $exe=UpdatePath $root 'Optimizer.exe'
         if (![IO.File]::Exists($exe)) { throw 'local conflict' }
         $installed=[Diagnostics.FileVersionInfo]::GetVersionInfo($exe).ProductVersion
-        $incoming=[Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $source 'Optimizer.exe')).ProductVersion
+        $info=[Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $source 'Optimizer.exe'))
+        if ($Package -notin 'cn','en' -or $info.InternalName -cne "CN-$Package-popup") { throw 'package identity' }
+        $incoming=$info.ProductVersion
         if ((VersionKey $incoming) -cne (VersionKey $version)) { throw 'package version' }
         if ([string]::CompareOrdinal((VersionKey $installed),(VersionKey $incoming)) -ge 0) { throw 'already installed' }
-        $list=UpdatePath $root 'SHA256SUMS.txt'
-        $sig=UpdatePath $root 'SHA256SUMS.txt.p7s'
-        if ([IO.File]::Exists($list) -or [IO.File]::Exists($sig)) {
-            $old=ReadManifest $root
-            $old['SHA256SUMS.txt']=FileDigest $list
-            $old['SHA256SUMS.txt.p7s']=FileDigest $sig
-        } else {
-            if (!(IsSignedOptimizer $exe)) { throw 'local conflict' }
-            $old=@{'Optimizer.exe'=(FileDigest $exe)}
-        }
+        $old=ReadManifest $root -IncludeSignature
+        if ((FileDigest $exe) -ne $old['Optimizer.exe']) { throw 'local conflict' }
         $pending=Join-Path $work 'pending'
         [void][IO.Directory]::CreateDirectory($pending)
         $files=[Collections.Generic.List[object]]::new()
@@ -223,8 +239,7 @@ function ApplyVerifiedPackage($source,$root,$work,$next,$version) {
             $target=UpdatePath $root $name
             $digest=FileDigest $target
             if ($digest -eq $next[$name]) { continue }
-            if ($digest -and $digest -ne $old[$name] -and
-                !($name -eq 'Optimizer.exe' -and (IsSignedOptimizer $exe))) { throw 'local conflict' }
+            if ($digest -and $digest -ne $old[$name]) { throw 'local conflict' }
             if ($digest) {
                 $backup=Join-Path $pending ($files.Count.ToString()+'.bak')
                 [IO.File]::Copy($target,$backup)
@@ -247,7 +262,13 @@ function ApplyVerifiedPackage($source,$root,$work,$next,$version) {
                 $target=UpdatePath $root $op.name
                 if ((FileDigest $target) -ne $op.old) { throw 'local conflict' }
                 [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target))
-                InstallFile (Join-Path $source $op.name) $target
+                $incomingFile=UpdatePath $source $op.name
+                if ((FileDigest $incomingFile) -ne $op.new) { throw 'checksum' }
+                InstallFile $incomingFile $target
+                if ((FileDigest $target) -ne $op.new) { throw 'checksum' }
+            }
+            foreach($name in $next.Keys){
+                if ((FileDigest (UpdatePath $root $name)) -ne $next[$name]) { throw 'checksum' }
             }
             [IO.File]::WriteAllText((Join-Path $state 'done'),'installed')
         } catch {
@@ -285,8 +306,13 @@ function InstallFull($data,$parent){
         if((Get-FileHash -LiteralPath $zip).Hash -ne $data.sha256){throw 'download digest'}
         $archive=[IO.Compression.ZipFile]::OpenRead($zip)
         try{
+            $seen=@{}
             [long]$total = 0
             foreach($e in $archive.Entries){
+                $entryName=$e.FullName.Replace('\','/').TrimEnd('/')
+                Assert-UpdateName $entryName
+                if ($seen.ContainsKey($entryName)) { throw 'archive entry' }
+                $seen[$entryName]=$true
                 $total += $e.Length
                 if($total -gt 2GB -or $archive.Entries.Count -gt 10000){throw 'archive size'}
                 $parts=$e.FullName.TrimEnd('/','\') -split '[/\\]'
@@ -366,10 +392,10 @@ if($MyInvocation.InvocationName -ne '.'){
 }
 
 # SIG # Begin signature block
-# MIId0wYJKoZIhvcNAQcCoIIdxDCCHcACAQExDzANBglghkgBZQMEAgEFADB5Bgor
+# MIIe4AYJKoZIhvcNAQcCoIIe0TCCHs0CAQExDzANBglghkgBZQMEAgEFADB5Bgor
 # BgEEAYI3AgEEoGswaTA0BgorBgEEAYI3AgEeMCYCAwEAAAQQH8w7YFlLCE63JNLG
-# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCCKQ6AfzFTLBDu8
-# bFKh7ml9sPTtsDY26pzUVfP+n9KrJKCCF4AwggRCMIICqqADAgECAhAkrpYa0MrH
+# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCD8OMQ65DwtJrm0
+# qgYGDJXU610GDguO6+7Q/PFwSabYoqCCBEYwggRCMIICqqADAgECAhAkrpYa0MrH
 # uEf6P6t3S1+IMA0GCSqGSIb3DQEBCwUAMDkxNzA1BgNVBAMMLkV4cEdpZnRpYSBB
 # enVyIFByb21pbGlhIE9wdGltaXplciBDb2RlIFNpZ25pbmcwHhcNMjYxMTMwMjMz
 # ODEzWhcNMjkxMTMwMjM0ODEzWjA5MTcwNQYDVQQDDC5FeHBHaWZ0aWEgQXp1ciBQ
@@ -392,138 +418,143 @@ if($MyInvocation.InvocationName -ne '.'){
 # SkGJDrwSl/rmiGjRzhmABkL4L6xDIJAgixMk0+t/tb8EddjmN3xBCy2LV7XdugDm
 # OIL+Yzmq+KaWIxq2gxgjBhkhMHe0j0KMTKOOywtcXPZ0y4XYNicKbqoxouLFuiX0
 # 7qsJ30BmyfidG2uhhFb7Chn7mMWkq7Iel96b1fo2PTO7Asei9sqqb787QJzqkL7l
-# MwhWJMCeOup41EXo1TV7eDCCBY0wggR1oAMCAQICEA6bGI750C3n79tQ4ghAGFow
-# DQYJKoZIhvcNAQEMBQAwZTELMAkGA1UEBhMCVVMxFTATBgNVBAoTDERpZ2lDZXJ0
-# IEluYzEZMBcGA1UECxMQd3d3LmRpZ2ljZXJ0LmNvbTEkMCIGA1UEAxMbRGlnaUNl
-# cnQgQXNzdXJlZCBJRCBSb290IENBMB4XDTIyMDgwMTAwMDAwMFoXDTMxMTEwOTIz
-# NTk1OVowYjELMAkGA1UEBhMCVVMxFTATBgNVBAoTDERpZ2lDZXJ0IEluYzEZMBcG
-# A1UECxMQd3d3LmRpZ2ljZXJ0LmNvbTEhMB8GA1UEAxMYRGlnaUNlcnQgVHJ1c3Rl
-# ZCBSb290IEc0MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAv+aQc2je
-# u+RdSjwwIjBpM+zCpyUuySE98orYWcLhKac9WKt2ms2uexuEDcQwH/MbpDgW61bG
-# l20dq7J58soR0uRf1gU8Ug9SH8aeFaV+vp+pVxZZVXKvaJNwwrK6dZlqczKU0RBE
-# EC7fgvMHhOZ0O21x4i0MG+4g1ckgHWMpLc7sXk7Ik/ghYZs06wXGXuxbGrzryc/N
-# rDRAX7F6Zu53yEioZldXn1RYjgwrt0+nMNlW7sp7XeOtyU9e5TXnMcvak17cjo+A
-# 2raRmECQecN4x7axxLVqGDgDEI3Y1DekLgV9iPWCPhCRcKtVgkEy19sEcypukQF8
-# IUzUvK4bA3VdeGbZOjFEmjNAvwjXWkmkwuapoGfdpCe8oU85tRFYF/ckXEaPZPfB
-# aYh2mHY9WV1CdoeJl2l6SPDgohIbZpp0yt5LHucOY67m1O+SkjqePdwA5EUlibaa
-# RBkrfsCUtNJhbesz2cXfSwQAzH0clcOP9yGyshG3u3/y1YxwLEFgqrFjGESVGnZi
-# fvaAsPvoZKYz0YkH4b235kOkGLimdwHhD5QMIR2yVCkliWzlDlJRR3S+Jqy2QXXe
-# eqxfjT/JvNNBERJb5RBQ6zHFynIWIgnffEx1P2PsIV/EIFFrb7GrhotPwtZFX50g
-# /KEexcCPorF+CiaZ9eRpL5gdLfXZqbId5RsCAwEAAaOCATowggE2MA8GA1UdEwEB
-# /wQFMAMBAf8wHQYDVR0OBBYEFOzX44LScV1kTN8uZz/nupiuHA9PMB8GA1UdIwQY
-# MBaAFEXroq/0ksuCMS1Ri6enIZ3zbcgPMA4GA1UdDwEB/wQEAwIBhjB5BggrBgEF
-# BQcBAQRtMGswJAYIKwYBBQUHMAGGGGh0dHA6Ly9vY3NwLmRpZ2ljZXJ0LmNvbTBD
-# BggrBgEFBQcwAoY3aHR0cDovL2NhY2VydHMuZGlnaWNlcnQuY29tL0RpZ2lDZXJ0
-# QXNzdXJlZElEUm9vdENBLmNydDBFBgNVHR8EPjA8MDqgOKA2hjRodHRwOi8vY3Js
-# My5kaWdpY2VydC5jb20vRGlnaUNlcnRBc3N1cmVkSURSb290Q0EuY3JsMBEGA1Ud
-# IAQKMAgwBgYEVR0gADANBgkqhkiG9w0BAQwFAAOCAQEAcKC/Q1xV5zhfoKN0Gz22
-# Ftf3v1cHvZqsoYcs7IVeqRq7IviHGmlUIu2kiHdtvRoU9BNKei8ttzjv9P+Aufih
-# 9/Jy3iS8UgPITtAq3votVs/59PesMHqai7Je1M/RQ0SbQyHrlnKhSLSZy51PpwYD
-# E3cnRNTnf+hZqPC/Lwum6fI0POz3A8eHqNJMQBk1RmppVLC4oVaO7KTVPeix3P0c
-# 2PR3WlxUjG/voVA9/HYJaISfb8rbII01YBwCA8sgsKxYoA5AY8WYIsGyWfVVa88n
-# q2x2zm8jLfR+cWojayL/ErhULSd+2DrZ8LaHlv1b0VysGMNNn3O3AamfV6peKOK5
-# lDCCBrQwggScoAMCAQICEA3HrFcF/yGZLkBDIgw6SYYwDQYJKoZIhvcNAQELBQAw
-# YjELMAkGA1UEBhMCVVMxFTATBgNVBAoTDERpZ2lDZXJ0IEluYzEZMBcGA1UECxMQ
-# d3d3LmRpZ2ljZXJ0LmNvbTEhMB8GA1UEAxMYRGlnaUNlcnQgVHJ1c3RlZCBSb290
-# IEc0MB4XDTI1MDUwNzAwMDAwMFoXDTM4MDExNDIzNTk1OVowaTELMAkGA1UEBhMC
-# VVMxFzAVBgNVBAoTDkRpZ2lDZXJ0LCBJbmMuMUEwPwYDVQQDEzhEaWdpQ2VydCBU
-# cnVzdGVkIEc0IFRpbWVTdGFtcGluZyBSU0E0MDk2IFNIQTI1NiAyMDI1IENBMTCC
-# AiIwDQYJKoZIhvcNAQEBBQADggIPADCCAgoCggIBALR4MdMKmEFyvjxGwBysdduj
-# Rmh0tFEXnU2tjQ2UtZmWgyxU7UNqEY81FzJsQqr5G7A6c+Gh/qm8Xi4aPCOo2N8S
-# 9SLrC6Kbltqn7SWCWgzbNfiR+2fkHUiljNOqnIVD/gG3SYDEAd4dg2dDGpeZGKe+
-# 42DFUF0mR/vtLa4+gKPsYfwEu7EEbkC9+0F2w4QJLVSTEG8yAR2CQWIM1iI5PHg6
-# 2IVwxKSpO0XaF9DPfNBKS7Zazch8NF5vp7eaZ2CVNxpqumzTCNSOxm+SAWSuIr21
-# Qomb+zzQWKhxKTVVgtmUPAW35xUUFREmDrMxSNlr/NsJyUXzdtFUUt4aS4CEeIY8
-# y9IaaGBpPNXKFifinT7zL2gdFpBP9qh8SdLnEut/GcalNeJQ55IuwnKCgs+nrpuQ
-# NfVmUB5KlCX3ZA4x5HHKS+rqBvKWxdCyQEEGcbLe1b8Aw4wJkhU1JrPsFfxW1gao
-# u30yZ46t4Y9F20HHfIY4/6vHespYMQmUiote8ladjS/nJ0+k6MvqzfpzPDOy5y6g
-# qztiT96Fv/9bH7mQyogxG9QEPHrPV6/7umw052AkyiLA6tQbZl1KhBtTasySkuJD
-# psZGKdlsjg4u70EwgWbVRSX1Wd4+zoFpp4Ra+MlKM2baoD6x0VR4RjSpWM8o5a6D
-# 8bpfm4CLKczsG7ZrIGNTAgMBAAGjggFdMIIBWTASBgNVHRMBAf8ECDAGAQH/AgEA
-# MB0GA1UdDgQWBBTvb1NK6eQGfHrK4pBW9i/USezLTjAfBgNVHSMEGDAWgBTs1+OC
-# 0nFdZEzfLmc/57qYrhwPTzAOBgNVHQ8BAf8EBAMCAYYwEwYDVR0lBAwwCgYIKwYB
-# BQUHAwgwdwYIKwYBBQUHAQEEazBpMCQGCCsGAQUFBzABhhhodHRwOi8vb2NzcC5k
-# aWdpY2VydC5jb20wQQYIKwYBBQUHMAKGNWh0dHA6Ly9jYWNlcnRzLmRpZ2ljZXJ0
-# LmNvbS9EaWdpQ2VydFRydXN0ZWRSb290RzQuY3J0MEMGA1UdHwQ8MDowOKA2oDSG
-# Mmh0dHA6Ly9jcmwzLmRpZ2ljZXJ0LmNvbS9EaWdpQ2VydFRydXN0ZWRSb290RzQu
-# Y3JsMCAGA1UdIAQZMBcwCAYGZ4EMAQQCMAsGCWCGSAGG/WwHATANBgkqhkiG9w0B
-# AQsFAAOCAgEAF877FoAc/gc9EXZxML2+C8i1NKZ/zdCHxYgaMH9Pw5tcBnPw6O6F
-# TGNpoV2V4wzSUGvI9NAzaoQk97frPBtIj+ZLzdp+yXdhOP4hCFATuNT+ReOPK0mC
-# efSG+tXqGpYZ3essBS3q8nL2UwM+NMvEuBd/2vmdYxDCvwzJv2sRUoKEfJ+nN57m
-# QfQXwcAEGCvRR2qKtntujB71WPYAgwPyWLKu6RnaID/B0ba2H3LUiwDRAXx1Neq9
-# ydOal95CHfmTnM4I+ZI2rVQfjXQA1WSjjf4J2a7jLzWGNqNX+DF0SQzHU0pTi4dB
-# wp9nEC8EAqoxW6q17r0z0noDjs6+BFo+z7bKSBwZXTRNivYuve3L2oiKNqetRHdq
-# fMTCW/NmKLJ9M+MtucVGyOxiDf06VXxyKkOirv6o02OoXN4bFzK0vlNMsvhlqgF2
-# puE6FndlENSmE+9JGYxOGLS/D284NHNboDGcmWXfwXRy4kbu4QFhOm0xJuF2EZAO
-# k5eCkhSxZON3rGlHqhpB/8MluDezooIs8CVnrpHMiD2wL40mm53+/j7tFaxYKIqL
-# 0Q4ssd8xHZnIn/7GELH3IdvG2XlM9q7WP/UwgOkw/HQtyRN62JK4S1C8uw3PdBun
-# vAZapsiI5YKdvlarEvf8EA+8hcpSM9LHJmyrxaFtoza2zNaQ9k+5t1wwggbtMIIE
-# 1aADAgECAhAIT9wzT35FTtvDD4/5khg1MA0GCSqGSIb3DQEBCwUAMGkxCzAJBgNV
-# BAYTAlVTMRcwFQYDVQQKEw5EaWdpQ2VydCwgSW5jLjFBMD8GA1UEAxM4RGlnaUNl
-# cnQgVHJ1c3RlZCBHNCBUaW1lU3RhbXBpbmcgUlNBNDA5NiBTSEEyNTYgMjAyNSBD
-# QTEwHhcNMjYwODA1MDAwMDAwWhcNMzcxMTA0MjM1OTU5WjBjMQswCQYDVQQGEwJV
-# UzEXMBUGA1UEChMORGlnaUNlcnQsIEluYy4xOzA5BgNVBAMTMkRpZ2lDZXJ0IFNI
-# QTI1NiBSU0E0MDk2IFRpbWVzdGFtcCBSZXNwb25kZXIgMjAyNiAxMIICIjANBgkq
-# hkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAtnum8sn+zUr41JtMZbP9OMYw+HwJDpG5
-# xkIu/lqcfNYmMX81YmsUiHLbh9ykpeWBGKTLhYBrAN9Tdg/QEzG32XcObmgIblnr
-# 0CoQ3WSAeDZ6nH6X6VkFyYkJw3QBJREwvm4UhLzSxmwPA7cFKRTEOMsmEEj6qJk/
-# dqLEAL+oQYuOwE2UuiX1Vnul8YReIyWd4kgLn9gq6LNXM0UplkR6jL/QHxmb6fMo
-# GBJYbnaUI7XD6cKDpekK2SVMld4iDbzeHDtOaaxldH5IxuNusQ69nd8/ZXEiB5Hb
-# xj3RlK13cX1W4DlFXKdv/CEhM8Cj1vvlmvhNroyPdRGbbpBlgyf8Wdu5N6ByhFwU
-# Rn0U6ozlPoxN22v+fviUhP+6DR547OZnpBMWDfei1f5sVGwiiW/KQTWOK97g+4RJ
-# pPzPNV4VYMAwO2jM2Aty2QYPVmOQTJm0msuXnJrSbl2gf9JylpkJlWXqk1Q4LJsx
-# z+TELoQCZIljbgvTJgoPU2R12ydv8i1UqL/adelA0y7U9Pmmtbze9Xx3rtajC5Sz
-# Qd1jgfwAwsa90v9YcSPdmeoyoBBA/27cCL237l5DTYYPDLQ4ON3OLTGWnvRb6jDr
-# f/T75gMRfUzSLCBQfBusm9+mSWRlC/Df6S/e9Q8i13CuhzOT2Jx+V/nlbXM4QoBw
-# lUAhelwwJT0CAwEAAaOCAZUwggGRMAwGA1UdEwEB/wQCMAAwHQYDVR0OBBYEFBTJ
-# Y4owLtRK+26U8+bjQH717M3iMB8GA1UdIwQYMBaAFO9vU0rp5AZ8esrikFb2L9RJ
-# 7MtOMA4GA1UdDwEB/wQEAwIHgDAWBgNVHSUBAf8EDDAKBggrBgEFBQcDCDCBlQYI
-# KwYBBQUHAQEEgYgwgYUwJAYIKwYBBQUHMAGGGGh0dHA6Ly9vY3NwLmRpZ2ljZXJ0
-# LmNvbTBdBggrBgEFBQcwAoZRaHR0cDovL2NhY2VydHMuZGlnaWNlcnQuY29tL0Rp
-# Z2lDZXJ0VHJ1c3RlZEc0VGltZVN0YW1waW5nUlNBNDA5NlNIQTI1NjIwMjVDQTEu
-# Y3J0MF8GA1UdHwRYMFYwVKBSoFCGTmh0dHA6Ly9jcmwzLmRpZ2ljZXJ0LmNvbS9E
-# aWdpQ2VydFRydXN0ZWRHNFRpbWVTdGFtcGluZ1JTQTQwOTZTSEEyNTYyMDI1Q0Ex
-# LmNybDAgBgNVHSAEGTAXMAgGBmeBDAEEAjALBglghkgBhv1sBwEwDQYJKoZIhvcN
-# AQELBQADggIBAI3FOmEenVIK35msCYB+fShAsWvSYvLBItoNdAgQ2jIqrGsVsluX
-# MJU/+mRebBc52s6lbKAvOVPXaizmKkMLLflEEKDZQx4CkS2t8aHPjkXha3hYZ010
-# htFa3dhNgmalH5vuWvh3tTCf4frTS7gPtGc4Z/xaPhQ2AB1mR8eEe/WbH0RWHvVI
-# l6VwQ3+g5FKNfN2N/DWJkf13w2H+2GfqEfbd35Ww8CvoYBjLNIDTadcPWdgsjsiO
-# aK/7EsKJgLjUNIVgvcaFOLLQ/GlrA+0ZHJoFUbOr5SJN8zykPspXIXlpDJY/gqFU
-# ZRROeab9GVgmhbdOJcD/63RhxPahFUGbckRONqMe6DYAv6/mOG0pWd3cPStsdcS7
-# buj5DyniwRY8yooMH6ptx5vpP/pZzBPBeZD2U4IsthyxB5Jaa8qrOkB5z160TXiM
-# 5ADMspZ0TfD9MJoq0tFpFPssKRFhWeEDYPvcUuN7U7lvcdHl4ezQ3NT/7Ffs1sR1
-# yh/LRbdZ3B3Vc6q2WmD8mDC0p9kzl2o73iVtS946IkEj7FkRsZGww1teYxERROC7
-# 45xrtjvcw9ZyyUjHZWGRIpJeMNsPquCDf0fkyHtB+J4AiNZqCQk23rxh+KbpyMTN
-# VKItJ5l92Svl20U9NbqMBOVYl1h54NEYLJq1/xHWFKPNK903zJZA9P2DMYIFqTCC
-# BaUCAQEwTTA5MTcwNQYDVQQDDC5FeHBHaWZ0aWEgQXp1ciBQcm9taWxpYSBPcHRp
-# bWl6ZXIgQ29kZSBTaWduaW5nAhAkrpYa0MrHuEf6P6t3S1+IMA0GCWCGSAFlAwQC
-# AQUAoIGEMBgGCisGAQQBgjcCAQwxCjAIoAKAAKECgAAwGQYJKoZIhvcNAQkDMQwG
-# CisGAQQBgjcCAQQwHAYKKwYBBAGCNwIBCzEOMAwGCisGAQQBgjcCARUwLwYJKoZI
-# hvcNAQkEMSIEIMsJR3zB3VmPN6TxqomgEkdadEYbICB7LnoPA/qutXJUMA0GCSqG
-# SIb3DQEBAQUABIIBgDdRpb455XOaEuAjlSEM7z3KRT0dz/BIRJGNyc93UmqYbWUH
-# fIM31GNt3Eb6BCQKnvZRtpNG2dVJDpZ1wZIjcUSqNxtnjE2AkGEV+bbLjzolROYb
-# aT1RrMogWrCSRPMi612KrF3LSbdrNWCyNWbarEEXzdMB0lUh/nophvbyhBsLvxck
-# bLV0/cFyt1Cole4N+F4AKapnVNG3Q3D44U+5IhEfpKLw9sWjfR7Oh6G4+3d+B9F6
-# tpct4UkiHD8Er2YtWR43BlfT37IPVvwcwyIaQ5lmsSt8UqQMJNNFrDV1Q/baXr1u
-# /yCrlCXJEkDmHrznnCj+IY1/nJPcipwOuMuCjjbeq13MxlRCgZ2mFOla+jZMXCib
-# 3i5oIbUjMGc249vL5LKrluyqMqikBL1gIj5rEXF+SwugDh9gtRV+6LX6lIbMvGZk
-# 5zgTfTmt+I3ZtZPblF/tdvr11yEgKIaOoqI9lYhxBfyHtq6U1/+iqYqciFc1ojxw
-# DNlHxhUj5Uq69ubK4aGCAyYwggMiBgkqhkiG9w0BCQYxggMTMIIDDwIBATB9MGkx
-# CzAJBgNVBAYTAlVTMRcwFQYDVQQKEw5EaWdpQ2VydCwgSW5jLjFBMD8GA1UEAxM4
-# RGlnaUNlcnQgVHJ1c3RlZCBHNCBUaW1lU3RhbXBpbmcgUlNBNDA5NiBTSEEyNTYg
-# MjAyNSBDQTECEAhP3DNPfkVO28MPj/mSGDUwDQYJYIZIAWUDBAIBBQCgaTAYBgkq
-# hkiG9w0BCQMxCwYJKoZIhvcNAQcBMBwGCSqGSIb3DQEJBTEPFw0yNjEyMDQwNzQy
-# MzFaMC8GCSqGSIb3DQEJBDEiBCBVLuyVnSOtwfvufelpvBzOAYJQpZf0tXtIy2e4
-# oc/H4DANBgkqhkiG9w0BAQEFAASCAgCOuCWgujokQDAZGPeYisxQcXJ3cEa4h7MS
-# WJnizFhbwCqBJNPpCdmmTAp+3473XUZxluCwTPffLsJ4+a9mOt5LUiSnlrPNThmu
-# XMSCyHTNkjKaAEIxzSKpf5i4hbOBAQQKFD/MuDbwlsHiMqM9aisy8eTSpUug20f3
-# Zi0IQiAp6FhhSJqTm0hd12z1qn34OjH/oqsaJntcfO4lovFRbSZ08CrSGyLsLpQH
-# jIvUcpxD1DXU0YrWOch1BBv/yPNkCJ9e59HLzCF/fJNpdsE1ZCfN5Cn2Jye1qGfh
-# kcSEPSGBQA2Fqb+YaKHgjhOWILwe2Qj4Mwd/DDDgqWYb885UoFv9FcgZanpK+xvL
-# tgMB8YEz07fTLLgl32kakKb2KDQB9IHUP36qndgzUvUUjifEbkXG8L7y1dZMZyfl
-# 11T2hNEVSjrKxVStYZRkT19jRcvuuTNNnR0djCTI5BhYSIpWn1AKcHmSceh/NJw0
-# qFjpghE/b4tKsN5FpsWNG2S/+3ONQZr9fvabhViTWnc82T6qc337mCryrzWVn+cI
-# FDzt9VQ6NR+YEyrgGfONoL1vJ6e9m5V3qC/r9QEHMb3kDWUsBBYpbnqAwp9ByEKz
-# cAL4NOAq1n+5AkdC68u5+31OBH502dgl3Vsio12XHcGiA6Xcvna8XZZjDAfDrTii
-# SoOeB8sOqg==
+# MwhWJMCeOup41EXo1TV7eDGCGfAwghnsAgEBME0wOTE3MDUGA1UEAwwuRXhwR2lm
+# dGlhIEF6dXIgUHJvbWlsaWEgT3B0aW1pemVyIENvZGUgU2lnbmluZwIQJK6WGtDK
+# x7hH+j+rd0tfiDANBglghkgBZQMEAgEFAKB8MBAGCisGAQQBgjcCAQwxAjAAMBkG
+# CSqGSIb3DQEJAzEMBgorBgEEAYI3AgEEMBwGCisGAQQBgjcCAQsxDjAMBgorBgEE
+# AYI3AgEVMC8GCSqGSIb3DQEJBDEiBCDaHt3u9d2yPoY2iLSmEgVQKxh2ah8+Q39M
+# pu0gzO60cDANBgkqhkiG9w0BAQEFAASCAYBxe0NA4En5Wbm0wrBAKHZJo6eMJQIn
+# W39lhnb027wDxbTSRSpa7nvad+iC8Db15t98gV3fBARiThYcvWOM9LGcC4MNp1bw
+# nMSAsyY+KpddEsPl40QGPuFYYzu+KsqNnNZvarvhsnOYsLfZ2A+qFpxjyKORp6UY
+# /28irdMNIVt5D1+rm4zhq9gpWbk4u7ZruIGZ+Tyw18pErO/mf67wgyQ2e5wCrXXR
+# NjUiI93IfOYXcrhiTppmfaRiwt2HzFSkwXBswbE1Cm5JgcFnuF39lcsbUeYCEYsF
+# 3b4gbsWYC6miDsbjqDeD3I/atcTvzeNdnIUWiXcMfGqmRdDpHeTtkM5BBBnPPhrX
+# Y2z1mOia+CDbu2POBocxTBE3IBZ8MBUf0WrlawcUVrfoeyncZ2mrT7QtYEnQY9fW
+# 1GqZMMT2Rr057gimf3+A0S+C4jlSEXzujfZE/DDPC5+SlQ3Z+Lctwb9yJTJr75mF
+# o2J0VRtLPpS0leXW3t8DxW+zdAsbPOu2Dqehghd2MIIXcgYKKwYBBAGCNwMDATGC
+# F2IwghdeBgkqhkiG9w0BBwKgghdPMIIXSwIBAzEPMA0GCWCGSAFlAwQCAQUAMHcG
+# CyqGSIb3DQEJEAEEoGgEZjBkAgEBBglghkgBhv1sBwEwMTANBglghkgBZQMEAgEF
+# AAQgIu/fSL24Apu1y8yjvNbZ+wXY9SwYvLr05lZvDFBZuVMCEAQVx/ATyYdH/Dzw
+# l7DBtkMYDzIwMjYxMjI4MTkwNDQ3WqCCEzowggbtMIIE1aADAgECAhAIT9wzT35F
+# TtvDD4/5khg1MA0GCSqGSIb3DQEBCwUAMGkxCzAJBgNVBAYTAlVTMRcwFQYDVQQK
+# Ew5EaWdpQ2VydCwgSW5jLjFBMD8GA1UEAxM4RGlnaUNlcnQgVHJ1c3RlZCBHNCBU
+# aW1lU3RhbXBpbmcgUlNBNDA5NiBTSEEyNTYgMjAyNSBDQTEwHhcNMjYwODA1MDAw
+# MDAwWhcNMzcxMTA0MjM1OTU5WjBjMQswCQYDVQQGEwJVUzEXMBUGA1UEChMORGln
+# aUNlcnQsIEluYy4xOzA5BgNVBAMTMkRpZ2lDZXJ0IFNIQTI1NiBSU0E0MDk2IFRp
+# bWVzdGFtcCBSZXNwb25kZXIgMjAyNiAxMIICIjANBgkqhkiG9w0BAQEFAAOCAg8A
+# MIICCgKCAgEAtnum8sn+zUr41JtMZbP9OMYw+HwJDpG5xkIu/lqcfNYmMX81YmsU
+# iHLbh9ykpeWBGKTLhYBrAN9Tdg/QEzG32XcObmgIblnr0CoQ3WSAeDZ6nH6X6VkF
+# yYkJw3QBJREwvm4UhLzSxmwPA7cFKRTEOMsmEEj6qJk/dqLEAL+oQYuOwE2UuiX1
+# Vnul8YReIyWd4kgLn9gq6LNXM0UplkR6jL/QHxmb6fMoGBJYbnaUI7XD6cKDpekK
+# 2SVMld4iDbzeHDtOaaxldH5IxuNusQ69nd8/ZXEiB5Hbxj3RlK13cX1W4DlFXKdv
+# /CEhM8Cj1vvlmvhNroyPdRGbbpBlgyf8Wdu5N6ByhFwURn0U6ozlPoxN22v+fviU
+# hP+6DR547OZnpBMWDfei1f5sVGwiiW/KQTWOK97g+4RJpPzPNV4VYMAwO2jM2Aty
+# 2QYPVmOQTJm0msuXnJrSbl2gf9JylpkJlWXqk1Q4LJsxz+TELoQCZIljbgvTJgoP
+# U2R12ydv8i1UqL/adelA0y7U9Pmmtbze9Xx3rtajC5SzQd1jgfwAwsa90v9YcSPd
+# meoyoBBA/27cCL237l5DTYYPDLQ4ON3OLTGWnvRb6jDrf/T75gMRfUzSLCBQfBus
+# m9+mSWRlC/Df6S/e9Q8i13CuhzOT2Jx+V/nlbXM4QoBwlUAhelwwJT0CAwEAAaOC
+# AZUwggGRMAwGA1UdEwEB/wQCMAAwHQYDVR0OBBYEFBTJY4owLtRK+26U8+bjQH71
+# 7M3iMB8GA1UdIwQYMBaAFO9vU0rp5AZ8esrikFb2L9RJ7MtOMA4GA1UdDwEB/wQE
+# AwIHgDAWBgNVHSUBAf8EDDAKBggrBgEFBQcDCDCBlQYIKwYBBQUHAQEEgYgwgYUw
+# JAYIKwYBBQUHMAGGGGh0dHA6Ly9vY3NwLmRpZ2ljZXJ0LmNvbTBdBggrBgEFBQcw
+# AoZRaHR0cDovL2NhY2VydHMuZGlnaWNlcnQuY29tL0RpZ2lDZXJ0VHJ1c3RlZEc0
+# VGltZVN0YW1waW5nUlNBNDA5NlNIQTI1NjIwMjVDQTEuY3J0MF8GA1UdHwRYMFYw
+# VKBSoFCGTmh0dHA6Ly9jcmwzLmRpZ2ljZXJ0LmNvbS9EaWdpQ2VydFRydXN0ZWRH
+# NFRpbWVTdGFtcGluZ1JTQTQwOTZTSEEyNTYyMDI1Q0ExLmNybDAgBgNVHSAEGTAX
+# MAgGBmeBDAEEAjALBglghkgBhv1sBwEwDQYJKoZIhvcNAQELBQADggIBAI3FOmEe
+# nVIK35msCYB+fShAsWvSYvLBItoNdAgQ2jIqrGsVsluXMJU/+mRebBc52s6lbKAv
+# OVPXaizmKkMLLflEEKDZQx4CkS2t8aHPjkXha3hYZ010htFa3dhNgmalH5vuWvh3
+# tTCf4frTS7gPtGc4Z/xaPhQ2AB1mR8eEe/WbH0RWHvVIl6VwQ3+g5FKNfN2N/DWJ
+# kf13w2H+2GfqEfbd35Ww8CvoYBjLNIDTadcPWdgsjsiOaK/7EsKJgLjUNIVgvcaF
+# OLLQ/GlrA+0ZHJoFUbOr5SJN8zykPspXIXlpDJY/gqFUZRROeab9GVgmhbdOJcD/
+# 63RhxPahFUGbckRONqMe6DYAv6/mOG0pWd3cPStsdcS7buj5DyniwRY8yooMH6pt
+# x5vpP/pZzBPBeZD2U4IsthyxB5Jaa8qrOkB5z160TXiM5ADMspZ0TfD9MJoq0tFp
+# FPssKRFhWeEDYPvcUuN7U7lvcdHl4ezQ3NT/7Ffs1sR1yh/LRbdZ3B3Vc6q2WmD8
+# mDC0p9kzl2o73iVtS946IkEj7FkRsZGww1teYxERROC745xrtjvcw9ZyyUjHZWGR
+# IpJeMNsPquCDf0fkyHtB+J4AiNZqCQk23rxh+KbpyMTNVKItJ5l92Svl20U9NbqM
+# BOVYl1h54NEYLJq1/xHWFKPNK903zJZA9P2DMIIGtDCCBJygAwIBAgIQDcesVwX/
+# IZkuQEMiDDpJhjANBgkqhkiG9w0BAQsFADBiMQswCQYDVQQGEwJVUzEVMBMGA1UE
+# ChMMRGlnaUNlcnQgSW5jMRkwFwYDVQQLExB3d3cuZGlnaWNlcnQuY29tMSEwHwYD
+# VQQDExhEaWdpQ2VydCBUcnVzdGVkIFJvb3QgRzQwHhcNMjUwNTA3MDAwMDAwWhcN
+# MzgwMTE0MjM1OTU5WjBpMQswCQYDVQQGEwJVUzEXMBUGA1UEChMORGlnaUNlcnQs
+# IEluYy4xQTA/BgNVBAMTOERpZ2lDZXJ0IFRydXN0ZWQgRzQgVGltZVN0YW1waW5n
+# IFJTQTQwOTYgU0hBMjU2IDIwMjUgQ0ExMIICIjANBgkqhkiG9w0BAQEFAAOCAg8A
+# MIICCgKCAgEAtHgx0wqYQXK+PEbAHKx126NGaHS0URedTa2NDZS1mZaDLFTtQ2oR
+# jzUXMmxCqvkbsDpz4aH+qbxeLho8I6jY3xL1IusLopuW2qftJYJaDNs1+JH7Z+Qd
+# SKWM06qchUP+AbdJgMQB3h2DZ0Mal5kYp77jYMVQXSZH++0trj6Ao+xh/AS7sQRu
+# QL37QXbDhAktVJMQbzIBHYJBYgzWIjk8eDrYhXDEpKk7RdoX0M980EpLtlrNyHw0
+# Xm+nt5pnYJU3Gmq6bNMI1I7Gb5IBZK4ivbVCiZv7PNBYqHEpNVWC2ZQ8BbfnFRQV
+# ESYOszFI2Wv82wnJRfN20VRS3hpLgIR4hjzL0hpoYGk81coWJ+KdPvMvaB0WkE/2
+# qHxJ0ucS638ZxqU14lDnki7CcoKCz6eum5A19WZQHkqUJfdkDjHkccpL6uoG8pbF
+# 0LJAQQZxst7VvwDDjAmSFTUms+wV/FbWBqi7fTJnjq3hj0XbQcd8hjj/q8d6ylgx
+# CZSKi17yVp2NL+cnT6Toy+rN+nM8M7LnLqCrO2JP3oW//1sfuZDKiDEb1AQ8es9X
+# r/u6bDTnYCTKIsDq1BtmXUqEG1NqzJKS4kOmxkYp2WyODi7vQTCBZtVFJfVZ3j7O
+# gWmnhFr4yUozZtqgPrHRVHhGNKlYzyjlroPxul+bgIspzOwbtmsgY1MCAwEAAaOC
+# AV0wggFZMBIGA1UdEwEB/wQIMAYBAf8CAQAwHQYDVR0OBBYEFO9vU0rp5AZ8esri
+# kFb2L9RJ7MtOMB8GA1UdIwQYMBaAFOzX44LScV1kTN8uZz/nupiuHA9PMA4GA1Ud
+# DwEB/wQEAwIBhjATBgNVHSUEDDAKBggrBgEFBQcDCDB3BggrBgEFBQcBAQRrMGkw
+# JAYIKwYBBQUHMAGGGGh0dHA6Ly9vY3NwLmRpZ2ljZXJ0LmNvbTBBBggrBgEFBQcw
+# AoY1aHR0cDovL2NhY2VydHMuZGlnaWNlcnQuY29tL0RpZ2lDZXJ0VHJ1c3RlZFJv
+# b3RHNC5jcnQwQwYDVR0fBDwwOjA4oDagNIYyaHR0cDovL2NybDMuZGlnaWNlcnQu
+# Y29tL0RpZ2lDZXJ0VHJ1c3RlZFJvb3RHNC5jcmwwIAYDVR0gBBkwFzAIBgZngQwB
+# BAIwCwYJYIZIAYb9bAcBMA0GCSqGSIb3DQEBCwUAA4ICAQAXzvsWgBz+Bz0RdnEw
+# vb4LyLU0pn/N0IfFiBowf0/Dm1wGc/Do7oVMY2mhXZXjDNJQa8j00DNqhCT3t+s8
+# G0iP5kvN2n7Jd2E4/iEIUBO41P5F448rSYJ59Ib61eoalhnd6ywFLerycvZTAz40
+# y8S4F3/a+Z1jEMK/DMm/axFSgoR8n6c3nuZB9BfBwAQYK9FHaoq2e26MHvVY9gCD
+# A/JYsq7pGdogP8HRtrYfctSLANEBfHU16r3J05qX3kId+ZOczgj5kjatVB+NdADV
+# ZKON/gnZruMvNYY2o1f4MXRJDMdTSlOLh0HCn2cQLwQCqjFbqrXuvTPSegOOzr4E
+# Wj7PtspIHBldNE2K9i697cvaiIo2p61Ed2p8xMJb82Yosn0z4y25xUbI7GIN/TpV
+# fHIqQ6Ku/qjTY6hc3hsXMrS+U0yy+GWqAXam4ToWd2UQ1KYT70kZjE4YtL8Pbzg0
+# c1ugMZyZZd/BdHLiRu7hAWE6bTEm4XYRkA6Tl4KSFLFk43esaUeqGkH/wyW4N7Oi
+# gizwJWeukcyIPbAvjSabnf7+Pu0VrFgoiovRDiyx3zEdmcif/sYQsfch28bZeUz2
+# rtY/9TCA6TD8dC3JE3rYkrhLULy7Dc90G6e8BlqmyIjlgp2+VqsS9/wQD7yFylIz
+# 0scmbKvFoW2jNrbM1pD2T7m3XDCCBY0wggR1oAMCAQICEA6bGI750C3n79tQ4ghA
+# GFowDQYJKoZIhvcNAQEMBQAwZTELMAkGA1UEBhMCVVMxFTATBgNVBAoTDERpZ2lD
+# ZXJ0IEluYzEZMBcGA1UECxMQd3d3LmRpZ2ljZXJ0LmNvbTEkMCIGA1UEAxMbRGln
+# aUNlcnQgQXNzdXJlZCBJRCBSb290IENBMB4XDTIyMDgwMTAwMDAwMFoXDTMxMTEw
+# OTIzNTk1OVowYjELMAkGA1UEBhMCVVMxFTATBgNVBAoTDERpZ2lDZXJ0IEluYzEZ
+# MBcGA1UECxMQd3d3LmRpZ2ljZXJ0LmNvbTEhMB8GA1UEAxMYRGlnaUNlcnQgVHJ1
+# c3RlZCBSb290IEc0MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAv+aQ
+# c2jeu+RdSjwwIjBpM+zCpyUuySE98orYWcLhKac9WKt2ms2uexuEDcQwH/MbpDgW
+# 61bGl20dq7J58soR0uRf1gU8Ug9SH8aeFaV+vp+pVxZZVXKvaJNwwrK6dZlqczKU
+# 0RBEEC7fgvMHhOZ0O21x4i0MG+4g1ckgHWMpLc7sXk7Ik/ghYZs06wXGXuxbGrzr
+# yc/NrDRAX7F6Zu53yEioZldXn1RYjgwrt0+nMNlW7sp7XeOtyU9e5TXnMcvak17c
+# jo+A2raRmECQecN4x7axxLVqGDgDEI3Y1DekLgV9iPWCPhCRcKtVgkEy19sEcypu
+# kQF8IUzUvK4bA3VdeGbZOjFEmjNAvwjXWkmkwuapoGfdpCe8oU85tRFYF/ckXEaP
+# ZPfBaYh2mHY9WV1CdoeJl2l6SPDgohIbZpp0yt5LHucOY67m1O+SkjqePdwA5EUl
+# ibaaRBkrfsCUtNJhbesz2cXfSwQAzH0clcOP9yGyshG3u3/y1YxwLEFgqrFjGESV
+# GnZifvaAsPvoZKYz0YkH4b235kOkGLimdwHhD5QMIR2yVCkliWzlDlJRR3S+Jqy2
+# QXXeeqxfjT/JvNNBERJb5RBQ6zHFynIWIgnffEx1P2PsIV/EIFFrb7GrhotPwtZF
+# X50g/KEexcCPorF+CiaZ9eRpL5gdLfXZqbId5RsCAwEAAaOCATowggE2MA8GA1Ud
+# EwEB/wQFMAMBAf8wHQYDVR0OBBYEFOzX44LScV1kTN8uZz/nupiuHA9PMB8GA1Ud
+# IwQYMBaAFEXroq/0ksuCMS1Ri6enIZ3zbcgPMA4GA1UdDwEB/wQEAwIBhjB5Bggr
+# BgEFBQcBAQRtMGswJAYIKwYBBQUHMAGGGGh0dHA6Ly9vY3NwLmRpZ2ljZXJ0LmNv
+# bTBDBggrBgEFBQcwAoY3aHR0cDovL2NhY2VydHMuZGlnaWNlcnQuY29tL0RpZ2lD
+# ZXJ0QXNzdXJlZElEUm9vdENBLmNydDBFBgNVHR8EPjA8MDqgOKA2hjRodHRwOi8v
+# Y3JsMy5kaWdpY2VydC5jb20vRGlnaUNlcnRBc3N1cmVkSURSb290Q0EuY3JsMBEG
+# A1UdIAQKMAgwBgYEVR0gADANBgkqhkiG9w0BAQwFAAOCAQEAcKC/Q1xV5zhfoKN0
+# Gz22Ftf3v1cHvZqsoYcs7IVeqRq7IviHGmlUIu2kiHdtvRoU9BNKei8ttzjv9P+A
+# ufih9/Jy3iS8UgPITtAq3votVs/59PesMHqai7Je1M/RQ0SbQyHrlnKhSLSZy51P
+# pwYDE3cnRNTnf+hZqPC/Lwum6fI0POz3A8eHqNJMQBk1RmppVLC4oVaO7KTVPeix
+# 3P0c2PR3WlxUjG/voVA9/HYJaISfb8rbII01YBwCA8sgsKxYoA5AY8WYIsGyWfVV
+# a88nq2x2zm8jLfR+cWojayL/ErhULSd+2DrZ8LaHlv1b0VysGMNNn3O3AamfV6pe
+# KOK5lDGCA3wwggN4AgEBMH0waTELMAkGA1UEBhMCVVMxFzAVBgNVBAoTDkRpZ2lD
+# ZXJ0LCBJbmMuMUEwPwYDVQQDEzhEaWdpQ2VydCBUcnVzdGVkIEc0IFRpbWVTdGFt
+# cGluZyBSU0E0MDk2IFNIQTI1NiAyMDI1IENBMQIQCE/cM09+RU7bww+P+ZIYNTAN
+# BglghkgBZQMEAgEFAKCB0TAaBgkqhkiG9w0BCQMxDQYLKoZIhvcNAQkQAQQwHAYJ
+# KoZIhvcNAQkFMQ8XDTI2MTIyODE5MDQ0N1owKwYLKoZIhvcNAQkQAgwxHDAaMBgw
+# FgQUUdmr2gNJc9hPQmaspIJI5rNpxDkwLwYJKoZIhvcNAQkEMSIEIFZu4yi7IyaR
+# HN4WQ1bEcDe3zetAPKcMwXeYe+tH5aBKMDcGCyqGSIb3DQEJEAIvMSgwJjAkMCIE
+# IC2gnaf0Ex+f5y22xebpyWVnVa8EPx6nQswNISDhQev8MA0GCSqGSIb3DQEBAQUA
+# BIICAEi25DM7i0z5d83GKozMi1zrewvPq4/BffeHf9ZsF7pWJ50PkhIOTA2hVTr4
+# B6J7GW1k4Zuh9IAVZo1wsrFDTzHFeqJRcR1AU4OL8wYl7Yt42jfgL2iQm+ddtC8C
+# +VnQ6s4+wIz3Vq0nmXh1eG6yrx8Ycas3VDeSZxOb2fmE+fJVpLhWe+6o4UcsuJKQ
+# ygAF6tGBwg1xptioWDwJ/AfdePihoFUdUU5AaQKpzpwotKE1F2ajwA6+ZnKlD03H
+# flprrG6os5nGArsRfjjhvftBt4g0PWgbPL1wQNNcxXVyPHpIymJA1GWEE3Zw3jnI
+# XNA14i+nS0PfEzjrYny/gwnBzCiRWGH6PmsrkocjfUpnX7GhLQZ34bL85JybRt+y
+# 3ILZMEdHuSNyNPpTbEBXwvkYk19F+X3yA7JP8UM+2N9VLUgy67y/P9CA++CJEtWp
+# /nE7ZmDU0vjUgfHhBsk9OvAX0Ml1Aj5mmvN463pGM6adM6dzbbu6wVcJHz9Nro96
+# iioHy39e9cWLMsUq77ixsUghRTxuxJ8Eoh2D4PagLr/q5QxGAHxHJN+vY192/1r+
+# MdDEj65hldCBznzTohRR9fNFjFF90jSAbBeZ4f3qrTGza283aW6JCmr6zddLL9Kh
+# yaO7AaYO1k22+3M1NyCxXf8EInEzlVL1VXLECinX6GLSfVfE
 # SIG # End signature block

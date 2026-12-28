@@ -13,6 +13,8 @@ int wmain(void) {
     CoInitializeEx(NULL,COINIT_APARTMENTTHREADED);
     resource_text(h,101); resource_text(h,102);
     CHECK_GUIDE(ntexts<COUNT(texts));
+    CHECK_GUIDE(selected < 0 && cn_only() && keep_selected_launcher());
+    CHECK_GUIDE(primary_label() == tr(L"cnOptimizeOnly"));
     load_ui_fonts(h);
     LoadLibraryExW(L"Msftedit.dll",NULL,LOAD_LIBRARY_SEARCH_SYSTEM32);
     WNDCLASSW wc={0}; wc.hInstance=h;wc.lpfnWndProc=proc;wc.lpszClassName=L"AP.Guide.Test";
