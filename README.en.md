@@ -1,9 +1,9 @@
 > [!IMPORTANT]
-> **v2.3.1 LTSC · MirrorChyan · Optimize only**
+> **v2.3.1 LTSC · Official launcher or direct launch**
 >
-> Start the CN game in the official launcher, then select **Optimize only**. A missing game path does not block system tuning. RAM disk tasks may show a PowerShell window.
+> **Optimize & launch game** opens the official launcher by default. Turn off compatibility mode to start the game directly. The built-in `RamTask.exe` runs scheduled RAM disk tasks in the background. You don’t need to download or start it separately.
 >
-> Keep Optimizer.exe, SHA256SUMS.txt and SHA256SUMS.txt.p7s together. Startup verifies the signed manifest and executable offline. If verification fails, extract a fresh official ZIP into a new folder. Keep your previous version for recovery.
+> Keep `Optimizer.exe`, `SHA256SUMS.txt` and `SHA256SUMS.txt.p7s` together. Startup verifies the signed manifest and executable offline. If verification fails, extract a fresh official ZIP into a new folder. Keep your previous version for recovery.
 
 <div align="center">
 
@@ -27,18 +27,29 @@ Apply performance settings to the Chinese PC client on Windows. Manage the shade
 
 Foxo only v0.7.2 · [Portable ZIP](https://github.com/ExpGiftia/Foxo/releases/download/v0.7.2/Foxo-OCR-JP-win-x64-v0.7.2.zip) · [Update EXE](https://github.com/ExpGiftia/Foxo/releases/download/v0.7.2/Foxo.exe)
 
-> Complete the in-window guide before using the dashboard. Closing it early brings it back on the next launch. Replay it from Settings.
+### Quick start
 
-1. Choose Quick start on the left. In the game, select Very High graphics and 120 FPS, turn off VSync and DLSS, and select FSR. The guide leaves your settings unchanged.
-2. Start the CN game in the official launcher, then select **Optimize only**. A missing game path does not block system tuning. RAM disk tasks may show a PowerShell window.
-3. Advanced opens a confirmation with Go back selected. Choose Continue, then confirm twice after two separate three-second waits. The guide covers graphics, cache migration, RAM disk, recording and recovery steps.
+1. Download the [English ZIP](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.3.1/AzurPromilia-CN-Optimizer-GUI-v2.3.1-en.zip), extract all files to a new folder you can write to, and double-click `Optimizer.exe`.
+2. On first launch, select **Quick start** on the left and complete the guide. If you close it early, it opens again next time. To replay it later, choose **Options → Getting started**.
+3. Select your CN installation under **Game client**, click **Optimize & launch game**, then start the game from the official launcher.
+
+**Direct launch**
+
+Before launching, open **Options** and uncheck **Compatibility mode (official launcher)**. Wait 15 seconds, confirm, then click **Optimize & launch game**. Turn compatibility mode back on if you need the launcher to sign in or update the game. Direct launch has been tested only with simulated clients.
+
+If the game is already running, click **Performance** to apply the settings without restarting it.
+
+**Graphics and advanced settings**
+
+Adjust the graphics settings in the game. Start with Very High, set the frame rate cap to 120 FPS, turn off VSync and DLSS, and select FSR.
+
+Selecting **Advanced** opens a dialog with **Go back** selected by default. Choose **Continue**, then confirm twice, waiting three seconds each time. The guide covers graphics, cache migration, RAM disk, recording and recovery steps.
 
 Set textures to Very High and models to High or higher. Turn off volumetric fog. Try 60 FPS for stability on slower PCs. If you uncap the game, consider matching the driver frame cap to your refresh rate. FSR can reconstruct 1920 × 1080 from 1280 × 720. The internal resolution varies by preset. Adjust other effects to taste.
 
-Close the game and launcher first. Setup, manual start and logon rebuild check for migrated cache links before mounting the RAM disk. Recognized paths return to normal directories under the current user’s %TEMP%. The old migration repair task is disabled and files on the original drive stay intact. Conflicting backups or unknown links stop the operation. If you installed a RAM disk with an earlier version, restore it with that version and set it up again to update the logon worker.
+**RAM disk**
 
-> [!NOTE]
-> MirrorChyan carries the restricted build. GitHub may also serve it during synchronization. Check the build label in the extracted README before use.
+Close the game and launcher before changing RAM disk settings. The optimizer checks for migrated cache folders before it creates, starts or rebuilds the RAM disk at sign-in. Recognized paths return to normal directories under the current user’s `%TEMP%` folder. The old migration repair task is disabled and files on the original drive stay intact. Conflicting backups or unknown links stop the operation. If you installed a RAM disk with an earlier version, restore it with that version and set it up again to update the background component that rebuilds the disk at sign-in.
 
 ### [Windows x64 v2.2.7](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.2.7) · [SHA-256](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/download/v2.2.7/SHA256SUMS.txt)
 
@@ -69,12 +80,11 @@ This branch uses the GPU to draw the dashboard. If hardware rendering is unavail
 
 Click the arrow in the upper-right corner of **Activity log** and choose **Export log**. File Explorer opens the folder containing the file. A failed operation also saves a log. When reporting it on GitHub, include your server, the steps you took, and the expected and actual results. Check the log for personal paths before attaching it.
 
-Start the CN game in the official launcher, then select **Optimize only**. A missing game path does not block system tuning. RAM disk tasks may show a PowerShell window.
-
+The GUI supports both launch modes for CN, JP, KR and TW. In compatibility mode, JP always keeps the launcher open.
 
 **[Archived CN GUI v2.0.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v2.0.0)** · [Archived user guide](docs/GUI-v2.0.0.en.md)
 
-In builds with MirrorChyan support, open **Settings → Software updates → Check for updates**. The optimizer checks the release channel and language of the installed package. Version checks are free. For mirror downloads, enter your personal CDK under **MirrorChyan CDK** in the same menu. Windows encrypts the CDK for your account and retains it across updates. Saving a blank field keeps the existing key. Use **Clear saved CDK** to remove it. GitHub Releases is also available. The updater stages the ZIP inside the installation folder, verifies its hash and signed manifest, and replaces changed release files. Restart to use the new version. Conflicting local edits are preserved and reported.
+In builds with MirrorChyan support, open **Options → Software updates → Check for updates**. The optimizer checks the release channel and language of the installed package. Version checks are free. For mirror downloads, enter your personal CDK under **MirrorChyan CDK** in the same menu. Windows encrypts the CDK for your account and retains it across updates. Saving a blank field keeps the existing key. Use **Clear saved CDK** to remove it. GitHub Releases is also available. The updater stages the ZIP inside the installation folder, verifies its hash and signed manifest, and replaces changed release files. Restart to use the new version. Conflicting local edits are preserved and reported.
 
 [Stable scripts v1.1.0](https://github.com/ExpGiftia/azur-promilia-optimizer-cn/releases/tag/v1.1.0)
 
@@ -107,7 +117,7 @@ In builds with MirrorChyan support, open **Settings → Software updates → Che
 
 </details>
 
-On 64-bit Windows, extract the ZIP for your language to a writable folder and open `Optimizer.exe`. Select English in Options if needed. To investigate combat stutter, select the CN client, set a one-second sampling interval, and choose **Record metrics**. For a longer comparison, select 360 or 480 minutes and revisit the same scene after a fresh start, after extended play, and after restarting the game.
+To investigate combat stutter, select the CN client, set a one-second sampling interval, and choose **Record metrics**. For a longer comparison, select 360 or 480 minutes and revisit the same scene after a fresh start, after extended play, and after restarting the game.
 
 One-click PowerShell toolkit for the **mainland-CN server** of Azur Promilia (蓝色星原：旅谣, operated by Manjuu) that fixes two well-known PC issues:
 
@@ -148,7 +158,11 @@ Check for model files in `models/ocr/` next to `Foxo.exe`. If missing, extract t
 
 This project is **CN-first** (Manjuu, client `AzurPromilia.exe` / `launcher.exe`, cache `%TEMP%\manjuu`; legacy `%TEMP%\manju` also handled) and has been tested on a real CN install.
 
-## What's included
+## Legacy PowerShell scripts
+
+The instructions below apply to the BAT and PowerShell files in the repository. The v2.3.1 GUI ZIP does not include BAT files. Follow [Quick start](#quick-start) to run `Optimizer.exe`.
+
+### Script overview
 
 Double-click `性能监控.bat` while playing to capture CPU, memory, and GPU metrics for five minutes. The CSV is saved in the project folder.
 
@@ -160,9 +174,9 @@ Double-click `性能监控.bat` while playing to capture CPU, memory, and GPU me
 - **登录自愈** — logon scheduled task that auto-repairs the junctions
 - **缓存监控 / 性能诊断** — measure cache writes and find your bottleneck
 
-## Quick start
+### Using the script menu
 
-Extract the entire ZIP, double-click `一键启动.bat`, then choose **1** in the tools list. After an operation, the mode menu reopens. Enter **0** to return to the tools list.
+In the scripts folder, double-click `一键启动.bat`, then choose **1** in the tools list. After an operation, the mode menu reopens. Enter **0** to return to the tools list.
 
 For CN, open the official launcher yourself and select **4** in the mode menu to apply performance settings. The tool reads back the current user Game DVR capture setting to verify the value is 0. This check does not confirm that an active recording has stopped.
 
